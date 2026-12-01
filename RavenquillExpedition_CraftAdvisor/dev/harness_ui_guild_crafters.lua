@@ -289,5 +289,27 @@ check(UIx.RecipeGrouping().key == "slot" and UIx.groupSwitch._text == "Group by:
 H.nativeMode.dropdown = "ok"
 UIx.frame:Hide()
 
+section("Alchemy: a guildmate's flasks and elixirs are on the list")
+H.ns.locale = "enUS"
+EQUIP_LOC[13510], EQUIP_LOC[13511], EQUIP_LOC[2457] = "", "", ""
+GCA:StoreCrafter("Cora Vale", 300, { Alchemy = { rank = 300, ids = { 3230, 17635, 17636 } } })
+advance(1)
+openCrafters()
+crafterRow("Cora Vale")._scripts.OnClick(crafterRow("Cora Vale"))
+check(listKinds(UIx.recipeList) == "#Other:3,17636,17635,3230" and plain(recipeRow(17635).sub._text) == "Alchemy"
+  and recipeRow(17635).data.name == "Flask of the Titans",
+  "Cora's Alchemy recipes under Other, highest skill first, the row names Alchemy: " .. listKinds(UIx.recipeList))
+menuOf(UIx.groupSwitch)[2]:click()
+check(catTitles() == "Alchemy" and listKinds(UIx.recipeList) == "#Alchemy:3,17636,17635,3230",
+  "grouped by profession: an Alchemy group: " .. listKinds(UIx.recipeList))
+UIx.crafterList.pools.all[1]._scripts.OnClick(UIx.crafterList.pools.all[1])
+check(catTitles() == "Leatherworking,Engineering,Enchanting,Alchemy", "on All crafters, Alchemy comes after the others: " .. catTitles())
+H.ns.locale = "deDE"
+UIx:RefreshCrafters()
+check(catTitles() == "Lederverarbeitung,Ingenieurskunst,Verzauberkunst,Alchemie", "German group title Alchemie: " .. catTitles())
+H.ns.locale = "enUS"
+menuOf(UIx.groupSwitch)[1]:click()
+UIx.frame:Hide()
+
 check((UIx.errorCount or 0) == 0, "no error reported")
 H.finish()

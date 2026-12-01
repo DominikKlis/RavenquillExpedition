@@ -8,9 +8,13 @@ GCA.PROFESSIONS = {
   { key = "Tailoring", skillLine = 197, icon = "Interface\\Icons\\Trade_Tailoring", crafter = "a tailor" },
   { key = "Engineering", skillLine = 202, icon = "Interface\\Icons\\Trade_Engineering", crafter = "an engineer", spec = true },
   { key = "Enchanting", skillLine = 333, icon = "Interface\\Icons\\Trade_Engraving", crafter = "an enchanter" },
+  { key = "Alchemy", skillLine = 171, icon = "Interface\\Icons\\Trade_Alchemy", crafter = "an alchemist", commissionOnly = true },
 }
-GCA.PROF_BY_KEY, GCA.PROF_BY_LINE = {}, {}
-for _, p in ipairs(GCA.PROFESSIONS) do GCA.PROF_BY_KEY[p.key], GCA.PROF_BY_LINE[p.skillLine] = p, p end
+GCA.PROF_BY_KEY, GCA.PROF_BY_LINE, GCA.MAKE_PROFESSIONS = {}, {}, {}
+for _, p in ipairs(GCA.PROFESSIONS) do
+  GCA.PROF_BY_KEY[p.key], GCA.PROF_BY_LINE[p.skillLine] = p, p
+  if not p.commissionOnly then GCA.MAKE_PROFESSIONS[#GCA.MAKE_PROFESSIONS + 1] = p end
+end
 GCA.DEFAULT_PROFESSION = "Leatherworking"
 GCA.PROF_TRUST_DELAY = 10
 
@@ -83,7 +87,9 @@ end
 
 function GCA:HasCraftingProfession()
   local own, trusted = self:ReadProfessions()
-  return next(own) ~= nil or not trusted
+  if not trusted then return true end
+  for _, p in ipairs(self.MAKE_PROFESSIONS) do if own[p.key] then return true end end
+  return false
 end
 
 function GCA:IsBrowse(prof)
@@ -92,16 +98,23 @@ function GCA:IsBrowse(prof)
   return prof ~= nil and trusted and not own[prof] or false
 end
 
-function GCA:SelectedProfession()
+local function SavedChoice(self)
   local sel = self.db and self.db.profSel and self.charKey and self.db.profSel[self.charKey]
-  if sel and self.PROF_BY_KEY[sel] then return sel end
+  local p = sel and self.PROF_BY_KEY[sel]
+  return p and not p.commissionOnly and sel or nil
+end
+
+function GCA:SelectedProfession()
+  local saved = SavedChoice(self)
+  if saved then return saved end
   local own, trusted = self:OwnProfessions()
-  for _, p in ipairs(self.PROFESSIONS) do if own[p.key] then return p.key end end
+  for _, p in ipairs(self.MAKE_PROFESSIONS) do if own[p.key] then return p.key end end
   return not trusted and self.DEFAULT_PROFESSION or nil
 end
 
 function GCA:SelectProfession(prof)
-  if not self.PROF_BY_KEY[prof] or not (self.db and self.charKey) then return end
+  local chosen = self.PROF_BY_KEY[prof]
+  if not chosen or chosen.commissionOnly or not (self.db and self.charKey) then return end
   self.db.profSel = self.db.profSel or {}
   self.db.profSel[self.charKey] = prof
   self:OnProfessionChanged()

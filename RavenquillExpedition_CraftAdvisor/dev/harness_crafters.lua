@@ -306,7 +306,7 @@ section("Malformed K and R: dropped without errors, nothing stored, nothing sent
 local now36 = GCA.b36(A.GCA:Now())
 local malformed = { "K;", "K;!!;1/1;4l;8c;2", "K;" .. now36 .. ";0/1;4l;8c;2", "K;" .. now36 .. ";2/1;4l;8c;2",
   "K;" .. now36 .. ";1/9;4l;8c;2", "K;" .. GCA.b36(A.GCA:Now() + 9999) .. ";1/1;4l;8c;2", "K;" .. now36 .. ";1/1;4l;zzzz;2",
-  "K;" .. now36 .. ";1/1;4l;8c;20", "K;" .. now36 .. ";1/1;4l;8c;2;x", "K;" .. now36 .. ";1/1;4r;8c;2", "R;!!", "R;a;b" }
+  "K;" .. now36 .. ";1/1;4l;8c;20", "K;" .. now36 .. ";1/1;4l;8c;2;x", "K;" .. now36 .. ";1/1;52;8c;2", "R;!!", "R;a;b" }
 local errs = 0
 t0 = sched.t
 for _, m in ipairs(malformed) do
@@ -318,7 +318,7 @@ advance(400)
 check(errs == 0 and #A.errors == 0 and A.GCA:CrafterEntries()["Dora Field"] == nil and #setTimes(t0, "Bert Hill") == 0,
   #malformed .. " bad messages (an unknown profession among them): no error, nothing stored, Bert sends nothing")
 A.fire("CHAT_MSG_ADDON", "GCAdv1", "K;" .. now36 .. ";1/2;4l;8c;2", "GUILD", "Dora Field-Realm")
-A.fire("CHAT_MSG_ADDON", "GCAdv1", "K;" .. now36 .. ";2/2;4r;1;2", "GUILD", "Dora Field-Realm")
+A.fire("CHAT_MSG_ADDON", "GCAdv1", "K;" .. now36 .. ";2/2;52;1;2", "GUILD", "Dora Field-Realm")
 check(canCraft(A, 2) == "Dora Field-", "a set from a newer version with an unknown profession: the known one is kept")
 
 section("Dropping the profession: one clear; an asker holding the old set gets it too")

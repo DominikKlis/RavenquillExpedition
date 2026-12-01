@@ -8,7 +8,7 @@ local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n 
 local function isInt(v, lo, hi) return math.type(v) == "integer" and v >= lo and (not hi or v <= hi) end
 local function readAll(p) local h = assert(io.open(p, "rb")); local s = h:read("a"); h:close(); return s end
 
-local PROFS = { Leatherworking = 165, Blacksmithing = 164, Tailoring = 197, Engineering = 202, Enchanting = 333 }
+local PROFS = { Leatherworking = 165, Blacksmithing = 164, Tailoring = 197, Engineering = 202, Enchanting = 333, Alchemy = 171 }
 
 section("every Data file of the .toc runs with no globals at all")
 local dataFiles = {}
@@ -24,7 +24,7 @@ check(#touched == 0, "no Data file reads or writes a global (another addon's tab
 
 section("recipe rows (Data/<Profession>.lua)")
 local R, META = ns.Recipes or {}, ns.RecipeMeta or {}
-local EXPECT = { Leatherworking = 501, Blacksmithing = 438, Tailoring = 398, Engineering = 251, Enchanting = 62 }
+local EXPECT = { Leatherworking = 501, Blacksmithing = 438, Tailoring = 398, Engineering = 251, Enchanting = 62, Alchemy = 184 }
 for prof, line in pairs(PROFS) do
   local rows = R[prof] or {}
   check(count(rows) == EXPECT[prof] and META[prof] and META[prof].rows == EXPECT[prof] and META[prof].skillLine == line,
@@ -61,11 +61,20 @@ do
   for prof, rows in pairs(R) do
     local byItem = {}
     for id, r in pairs(rows) do
-      if byItem[r.item] then dup[#dup + 1] = prof .. ":" .. r.item end
-      byItem[r.item] = id
+      local transmute = r.name:find("^Transmute: ") ~= nil
+      if byItem[r.item] and not transmute then dup[#dup + 1] = prof .. ":" .. r.item end
+      if not transmute then byItem[r.item] = id end
     end
   end
-  check(#dup == 0, "no item is made by two recipes of the same profession " .. table.concat(dup, ", "))
+  check(#dup == 0, "no item is made by two recipes of the same profession, transmutes aside " .. table.concat(dup, ", "))
+end
+do
+  local A = R.Alchemy
+  check(A[17635].name == "Flask of the Titans" and A[17635].item == 13510 and A[17635].skill == 300 and A[17635].src == "pattern"
+    and A[2329].name == "Elixir of Minor Strength" and A[2329].src == "trainer" and A[2329].skill == 15,
+    "Alchemy: Flask of the Titans (pattern, 300), Elixir of Minor Strength (trainer, 15)")
+  check(A[17561].item == 7080 and A[17563].item == 7080 and A[17560].item == 7076 and A[17565].item == 7076,
+    "two transmutes each make Essence of Water (7080) and Essence of Earth (7076): both kept")
 end
 check(R.Engineering[12720] and R.Engineering[12720].name == 'Goblin "Boom" Box' and R.Engineering[12720].item == 10580,
   "Goblin \"Boom\" Box present, escaped quotes round-trip")

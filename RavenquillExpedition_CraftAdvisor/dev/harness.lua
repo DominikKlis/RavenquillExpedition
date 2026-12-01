@@ -300,6 +300,21 @@ do
   GCA:Open()
   check(UIx.view == "commission", "a browse pick does not change where the window opens without a crafting profession")
   GCA.db.profSel[GCA.charKey] = nil
+  env.GetProfessionInfo = function() return "Alchemy", nil, 300, 300, nil, nil, 171 end
+  GCA:RefreshKnown()
+  GCA:SelectProfession("Alchemy")
+  local picker = {}
+  for _, p in ipairs(GCA.MAKE_PROFESSIONS) do picker[#picker + 1] = p.key end
+  UIx.frame:Hide()
+  GCA:Open()
+  check(not GCA:HasCraftingProfession() and GCA:SelectedProfession() == nil and UIx.view == "commission"
+    and GCA:OwnProfessions().Alchemy and not table.concat(picker, ","):find("Alchemy", 1, true),
+    "only Alchemy: no profession to craft gear with, Alchemy cannot be picked for Craft, the window opens on Get crafted: "
+    .. table.concat(picker, ","))
+  local alchemySet = GCA:OwnRecipeSet()
+  check(#alchemySet == 1 and alchemySet[1].prof == "Alchemy" and alchemySet[1].line == 171 and alchemySet[1].rank == 300,
+    "the Alchemy rank is still shared with the guild")
+  GCA.db.profSel[GCA.charKey] = nil
   env.GetProfessions, env.GetProfessionInfo = ownProfessions, ownProfessionInfo
   GCA:RefreshKnown()
   UIx.frame:Hide()

@@ -172,7 +172,7 @@ end
 local function SplitProfessions()
   local own, trusted = GCA:OwnProfessions()
   local mine, others = {}, {}
-  for _, p in ipairs(GCA.PROFESSIONS) do
+  for _, p in ipairs(GCA.MAKE_PROFESSIONS) do
     if not trusted or own[p.key] then mine[#mine + 1] = p.key else others[#others + 1] = p.key end
   end
   return mine, others
