@@ -45,6 +45,7 @@ local function World(env, c)
     HasRecapEvents = function(id) return c.recaps[id] ~= nil end,
     GetRecapEvents = function(id) return c.recaps[id] end,
   }
+  env.EventRegistry = { RegisterCallback = function(_, event, fn) if event == "SetItemRef" then c.itemRef = fn end end }
   env.StaticPopupDialogs = {}
   env.StaticPopup_Show = function(which, arg1, _, data) c.popups[#c.popups + 1] = { which = which, arg1 = arg1, data = data } end
 end
@@ -153,7 +154,7 @@ section("A listed player shows up")
 a.units.target = { name = "Evil Guy", class = "ROGUE" }
 local soundsBefore = #a.sounds
 a.fire("PLAYER_TARGET_CHANGED")
-check(a.printedMatch("Raven food: Evil Guy (camps the flight master in Goldshire) spotted (your target)") ~= nil, "chat warning with the note")
+check(a.printedMatch("[Raven Food]:|r |cffff3030Evil Guy (camps the flight master in Goldshire) spotted (your target)") ~= nil, "chat warning with the note")
 check(#a.banners == 1 and #a.sounds == soundsBefore + 1, "warning on screen and a sound")
 a.fire("PLAYER_TARGET_CHANGED")
 a.units.mouseover = { name = "Evil Guy" }
@@ -191,52 +192,78 @@ local function Die(cl, who, opts)
       event = "SPELL_DAMAGE", hideCaster = opts.hidden or false }
   end
   if not opts.noRecap then cl.recaps[#cl.recaps + 1] = events end
+  cl.diedAt = #cl.printed
   cl.fire("PLAYER_DEAD")
   sched:advance(2)
 end
-check(#a.recaps == 0 and not ka:IsListed("Kristallrückenbasilisk"), "dying to a creature lists nobody")
+local function Asked(cl)
+  for i = (cl.diedAt or 0) + 1, #cl.printed do
+    local text = cl.printed[i].text
+    local id = text:match("|Haddon:RavenquillRabenfutter:(%d+)|h")
+    if id then return "addon:RavenquillRabenfutter:" .. id, text end
+  end
+end
+local function Answer(cl, link) cl.itemRef(nil, link) end
+check(#a.recaps == 0 and not ka:IsListed("Kristallrückenbasilisk") and not Asked(a), "dying to a creature offers nothing")
+check(type(a.itemRef) == "function", "chat link clicks are heard")
+local popups = #a.popups
 a.guids["Player-2-99"] = { class = "PRIEST", race = "Scourge" }
 Die(a, "Ganker Gus")
+local link, line = Asked(a)
+check(link and line:find("Ganker Gus (Untoter Priester) killed you.", 1, true) and line:find("|h[Put on the list]|h", 1, true),
+  "a player killing you: the chat names them with a link to list them")
+check(#a.popups == popups, "no window opens")
+check(not ka:IsListed("Ganker Gus") and kb:Entry("Ganker Gus") == nil, "nothing is listed or shared before you click")
+Answer(a, "addon:SomeoneElse:1")
+Answer(a, "addon:RavenquillRabenfutter:999")
+check(not ka:IsListed("Ganker Gus") and #a.errors == 0, "other links and unknown offers do nothing")
+Answer(a, link)
 local gus = ka:Entry("Ganker Gus")
-check(gus and gus.note == "Killed me in Elwynn Forest", "the player in the death recap is listed with where it happened")
+check(gus and gus.note == "Killed me in Elwynn Forest" and a.printedMatch("Ganker Gus is now on the list.") ~= nil,
+  "answering yes lists the player with where it happened")
 check(gus and gus.class == "PRIEST" and gus.race == 5 and gus.level == nil, "with class and race from the recap's GUID")
-check(a.printedMatch("Ganker Gus killed you and is now on the list.") ~= nil, "and you're told")
+local listedAt = gus and gus.t
+Answer(a, link)
+check(ka:Entry("Ganker Gus").t == listedAt, "a second click on the same link does nothing")
 sched:advance(30)
 check(kb:IsListed("Ganker Gus") and kb:Entry("Ganker Gus").race == 5 and kb:Entry("Ganker Gus").class == "PRIEST",
   "the guild learns about it, class and race included")
 a.guids["Player-2-99"] = nil
 a.units.nameplate7 = { name = "Ganker Gus", class = "PRIEST", race = 5, level = 61, guid = "Player-2-99" }
 Die(a, "Ganker Gus")
-check(a.printedMatch("Ganker Gus killed you (already on the list).") ~= nil, "killed again: no second entry")
+check(a.printedMatch("Ganker Gus killed you (already on the list).") ~= nil and not Asked(a), "killed again: told, no link")
 check(ka:Entry("Ganker Gus").level == 61 and ka:Entry("Ganker Gus").race == 5, "but the level is learned from the killer's nameplate")
 a.units.nameplate7 = nil
 a.units.target = { name = "Tall Tom", class = "WARRIOR", level = 57, guid = "Player-2-98" }
 a.guids["Player-2-98"] = { class = "WARRIOR", race = "Orc" }
 Die(a, "Tall Tom", { guid = "Player-2-98" })
+local tomLink, tomLine = Asked(a)
+check(tomLine and tomLine:find("Tall Tom (57 Ork Krieger)", 1, true), "the chat line shows the level when it's known")
+Answer(a, tomLink)
 local tom = ka:Entry("Tall Tom")
 check(tom and tom.level == 57 and tom.race == 2 and tom.class == "WARRIOR", "a killer still in sight is listed with level, race and class")
 a.units.target, a.guids["Player-2-98"] = nil, nil
 Die(a, "Old Hit", { ago = 30 })
-check(not ka:IsListed("Old Hit"), "a hit long before the death doesn't count")
+check(not ka:IsListed("Old Hit") and not Asked(a), "a hit long before the death doesn't count")
 Die(a, "Mob Boss", { guid = "Creature-0-2" })
-check(not ka:IsListed("Mob Boss"), "creatures don't count")
+check(not ka:IsListed("Mob Boss") and not Asked(a), "creatures don't count")
 Die(a, "Bert Hill")
-check(not ka:IsListed("Bert Hill"), "guildmates don't count")
+check(not ka:IsListed("Bert Hill") and not Asked(a), "guildmates don't count")
 Die(a, "Shady Shade", { hidden = true })
-check(not ka:IsListed("Shady Shade"), "a hidden caster doesn't count")
+check(not ka:IsListed("Shady Shade") and not Asked(a), "a hidden caster doesn't count")
 Die(a, "Stale Sam", { noRecap = true })
-check(not ka:IsListed("Stale Sam"), "no new recap: the old one isn't read again")
+check(not ka:IsListed("Stale Sam") and not Asked(a), "no new recap: the old one isn't read again")
 a.recaps[#a.recaps + 1] = { { timestamp = a.env.time() - 600, sourceGUID = "Player-2-5", sourceName = "Past Pete" } }
 sched:advance(1)
 Die(a, nil, { noRecap = true })
-check(not ka:IsListed("Past Pete"), "a recap from long ago doesn't count")
+check(not ka:IsListed("Past Pete") and not Asked(a), "a recap from long ago doesn't count")
 a.instance = true
 Die(a, "Arena Andy")
-check(not ka:IsListed("Arena Andy"), "battlegrounds and dungeons don't count")
+check(not ka:IsListed("Arena Andy") and not Asked(a), "battlegrounds and dungeons don't count")
 a.instance = false
 ka:Option("killers").set(false)
 Die(a, "Quiet Quinn")
-check(not ka:IsListed("Quiet Quinn"), "the option turns it off")
+check(not ka:IsListed("Quiet Quinn") and not Asked(a), "the option turns it off")
 ka:Option("killers").set(true)
 
 section("Right-click menu and note popup")

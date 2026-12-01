@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 local L = {
   LOCALE = "enUS",
-  TITLE = "Guild Highlights",
+  TITLE = "Guild Highlights", CHAT_NAME = "Highlights",
   FMT_DAY = "%Y-%m-%d",
   EMPTY = "Nothing logged yet – nothing counted as a highlight since you installed it.\n\nWhat counts is explained under /rq hl. Guildies running Ravenquill show up here too.",
 
@@ -129,7 +129,7 @@ local L = {
 local deDE = {
   LOCALE = "deDE",
   FMT_DAY = "%d.%m.%Y",
-  TITLE = "Gilden-Highlights",
+  TITLE = "Gilden-Highlights", CHAT_NAME = "Highlights",
   EMPTY = "Noch nichts protokolliert – seit der Installation zählte noch nichts als Highlight.\n\nWas zählt, steht unter /rq hl. Gildenmitglieder mit Ravenquill erscheinen hier auch.",
   GEAR = "%s  +%d",
   GEAR_EPIC = "%s  (episch)",

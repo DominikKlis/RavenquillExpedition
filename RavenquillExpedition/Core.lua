@@ -75,10 +75,45 @@ function GS:Call(fn, ...)
   return unpack(r, 2, r.n)
 end
 
+GS.CHAT = { OWN = "ffc69cff", SUITE = "Ravenquill", GUILD = "Guild", GUILD_RGB = { 0.25, 1, 0.25 } }
+
+local function Joined(...)
+  local parts = {}
+  for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
+  return table.concat(parts, " ")
+end
+
+local function Head(channel, tag)
+  if tag then return "[" .. channel .. "] [" .. tag .. "]:" end
+  return "[" .. channel .. "]:"
+end
+
+local function Tap(line)
+  if GS.chatTap then GS.chatTap(line) end
+end
+
 function GS.Print(tag, ...)
-  local head = "|cff33ff99Ravenquill Expedition|r"
-  if tag then head = head .. " |cffbbbbbb" .. tag .. "|r" end
-  print(head .. ":", ...)
+  local line = "|c" .. GS.CHAT.OWN .. Head(GS.CHAT.SUITE, tag) .. "|r " .. Joined(...)
+  Tap(line)
+  print(line)
+end
+
+local function GuildColor()
+  local info = type(ChatTypeInfo) == "table" and ChatTypeInfo.GUILD
+  local r = type(info) == "table" and GS.Plain(info.r, "number")
+  local g = r and GS.Plain(info.g, "number")
+  local b = g and GS.Plain(info.b, "number")
+  if b then return r, g, b end
+  return unpack(GS.CHAT.GUILD_RGB)
+end
+
+function GS.PrintGuild(tag, ...)
+  local channel = GS.Plain(CHAT_MSG_GUILD, "string") or GS.CHAT.GUILD
+  local line = Head(channel, tag) .. " " .. Joined(...)
+  Tap(line)
+  local frame = DEFAULT_CHAT_FRAME
+  if not (frame and frame.AddMessage) then return print(line) end
+  frame:AddMessage(line, GuildColor())
 end
 
 local build = select(4, GetBuildInfo()) or 0

@@ -2,7 +2,7 @@ local ADDON, ns = ...
 ns.Locales = ns.Locales or {}
 
 ns.Locales.deDE = {
-  ADDON_TITLE = "Gildenwerkstatt",
+  ADDON_TITLE = "Gildenwerkstatt", CHAT_NAME = "Werkstatt",
   LEVEL = "Stufe",
   FRIENDS_LIST_ONLINE = "Online",
   FRIENDS_LIST_OFFLINE = "Offline",

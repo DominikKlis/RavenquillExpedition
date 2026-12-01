@@ -8,7 +8,9 @@ local Proto = {}
 local ProtoMeta = { __index = Proto }
 ns.ModuleProto = Proto
 
-function Proto:Print(...) GS.Print(self.title or self.name, ...) end
+function Proto:ChatName() return self.chat or self.title or self.name end
+function Proto:Print(...) GS.Print(self:ChatName(), ...) end
+function Proto:PrintGuild(...) GS.PrintGuild(self:ChatName(), ...) end
 
 function Proto:RegisterEvent(event, handler)
   local f = rawget(self, "eventFrame")

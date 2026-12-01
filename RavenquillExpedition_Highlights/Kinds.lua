@@ -286,7 +286,7 @@ local function TellLine(self, e)
   local line = self:LineOf(e)
   if not line or toldLines[line.id] then return end
   toldLines[line.id] = true
-  self:Print(self:Format(line))
+  self:PrintGuild(self:Format(line))
 end
 
 function H:Announce(e)
@@ -297,10 +297,10 @@ function H:Announce(e)
   end
   if e.item and not Plain(e.link, "string") and not self:ItemCached(e.item) then
     self.RequestItemData(e.item)
-    C_Timer.After(2, function() GS:Call(function() self:Print(self:Format(e)) end) end)
+    C_Timer.After(2, function() GS:Call(function() self:PrintGuild(self:Format(e)) end) end)
     return
   end
-  self:Print(self:Format(e))
+  self:PrintGuild(self:Format(e))
 end
 
 

@@ -45,11 +45,15 @@ function Dev.Clear()
   db.log = { head = 1, n = 0, max = Dev.LOG_MAX, e = {} }
 end
 
+RQ.chatTap = function(text)
+  if not (db and db.chatAll) then pcall(Dev.Add, "chat", text) end
+end
+
 if DEFAULT_CHAT_FRAME and hooksecurefunc then
   hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, text)
     pcall(function()
       if type(text) ~= "string" or RQ.IsSecret(text) then return end
-      if (db and db.chatAll) or text:find("Ravenquill Expedition", 1, true) then Dev.Add("chat", text) end
+      if db and db.chatAll then Dev.Add("chat", text) end
     end)
   end)
 end

@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 local L = {
-  TITLE = "Guild Map",
+  TITLE = "Guild Map", CHAT_NAME = "Map",
   NOTICE = "Guild Map shares your position with your guild (only guildmates who run it see it). You can turn this off in |cffffff00/rq|r → Map.",
 
   TT_LEVEL_CLASS = "Level %d %s",
@@ -55,7 +55,7 @@ local L = {
 }
 
 local deDE = {
-  TITLE = "Gildenkarte",
+  TITLE = "Gildenkarte", CHAT_NAME = "Karte",
   NOTICE = "Die Gildenkarte teilt deine Position mit deiner Gilde (nur Gildenmitglieder, die sie nutzen, sehen sie). Abschalten kannst du das unter |cffffff00/rq|r → Karte.",
 
   TT_LEVEL_CLASS = "Stufe %d %s",

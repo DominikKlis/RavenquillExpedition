@@ -34,7 +34,7 @@ function ns.G(name, key)
 end
 
 ns.Locales.enUS = {
-  ADDON_TITLE = "Guild Workshop",
+  ADDON_TITLE = "Guild Workshop", CHAT_NAME = "Workshop",
   LEVEL = "Level",
   FRIENDS_LIST_ONLINE = "Online",
   FRIENDS_LIST_OFFLINE = "Offline",

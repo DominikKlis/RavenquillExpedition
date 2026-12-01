@@ -216,7 +216,9 @@ local function InstallEngine(env, c, sched, opts)
     After = function(t, fn) sched:at(sched.t + t, function() if c.online then fn() end end) end,
     NewTicker = function(t, fn) return sched:at(sched.t + t, function() if c.online then fn() end end, t) end,
   }
-  env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) c.printed[#c.printed + 1] = { t = sched.t, text = tostring(text) } end }
+  env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text, r, g, b)
+    c.printed[#c.printed + 1] = { t = sched.t, text = tostring(text), rgb = r and { r, g, b } or nil }
+  end }
   env.print = function(...)
     local t = {}
     for i = 1, select("#", ...) do t[#t + 1] = tostring(select(i, ...)) end

@@ -4,7 +4,8 @@ local GS = RavenquillExpedition
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
 local C = { KILL_WINDOW = 10, RECAP_DELAY = 1, RECAP_FRESH = 60, RECAP_SCAN = 50, NAMEPLATES = 40, RAID_WARNING_SOUND = 8959 }
-local W = { lastAlert = {}, recap = 0, races = nil }
+local W = { lastAlert = {}, recap = 0, races = nil, offers = {}, offerCount = 0 }
+local LINK = "RavenquillRabenfutter"
 K.watch = W
 
 local function IsPlayerGUID(guid) return type(guid) == "string" and guid:sub(1, 7) == "Player-" end
@@ -21,8 +22,10 @@ local function Sound()
 end
 
 function K:Alert(key, e, how)
-  local text = (e.note and e.note ~= "") and L.ALERT_NOTE:format(key, e.note) or L.ALERT:format(key)
-  self:Print("|cffff3030" .. L.ALERT_WHERE:format(text, L["SEEN_" .. how] or how) .. "|r")
+  local noted = e.note and e.note ~= ""
+  local text = noted and L.ALERT_NOTE:format(key, e.note) or L.ALERT:format(key)
+  local who = noted and L.KILLER_WHO:format(key, e.note) or key
+  self:Print("|cffff3030" .. L.ALERT_WHERE:format(who, L["SEEN_" .. how] or how) .. "|r")
   Banner("|cffff3030" .. text .. "|r")
   Sound()
 end
@@ -135,8 +138,40 @@ function K:ReadRecap()
     self:Learn(key, info)
     return self:Print(L.KILLED_BY_LISTED:format(key))
   end
-  self:Write(key, true, L.NOTE_KILLED:format(Zone()), info)
-  self:Print(L.KILLED_BY:format(key))
+  self:OfferKiller(key, info, L.NOTE_KILLED:format(Zone()))
+end
+
+local function Described(key, info)
+  local Page = K.PageView
+  local level = info.level and tostring(info.level)
+  local who = Page and Page.Who(info) or ""
+  local text = level and (who ~= "" and level .. " " .. who or level) or who
+  if text == "" then return key end
+  return L.KILLER_WHO:format(key, text)
+end
+
+function K:OfferKiller(key, info, note)
+  W.offerCount = W.offerCount + 1
+  W.offers[W.offerCount] = { key = key, info = info, note = note }
+  local link = ("|cff71d5ff|Haddon:%s:%d|h[%s]|h|r"):format(LINK, W.offerCount, L.LINK_ADD)
+  self:Print(L.KILLED_BY_OFFER:format(Described(key, info), link))
+end
+
+function K:TakeOffer(link)
+  local id = type(link) == "string" and tonumber(link:match("^addon:" .. LINK .. ":(%d+)$"))
+  local offer = id and W.offers[id]
+  if not offer then return false end
+  W.offers[id] = nil
+  if self:IsListed(offer.key) then
+    self:Print(L.OFFER_GONE:format(offer.key))
+    return false
+  end
+  self:Mark(offer.key, offer.note, offer.info)
+  return true
+end
+
+if type(EventRegistry) == "table" and EventRegistry.RegisterCallback then
+  EventRegistry:RegisterCallback("SetItemRef", function(_, link) GS:Call(K.TakeOffer, K, link) end, K)
 end
 
 function K:OnDeath()

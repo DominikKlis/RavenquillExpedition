@@ -678,7 +678,7 @@ local st = mod:OverviewStatus()
 check(st:find("^On the map: 1 ") and st:find("getting through"), "overview: status counts guildmates, warns when slow")
 wc.RQ.CommState = commState
 wc.advance(10)
-check(anyPrinted(wc, "Ravenquill Expedition|r |cffbbbbbbGuild Map"), "printing goes through the core (module title)")
+check(anyPrinted(wc, "|cffc69cff[Ravenquill] [Map]:|r"), "printing goes through the core (Ravenquill purple, module chat name)")
 check(#wc.errors == 0, "core run: no Lua errors")
 
 local wt = NewWorld()

@@ -132,7 +132,7 @@ Dev.GAME_GLOBALS = {
   "LOCALIZED_CLASS_NAMES_MALE", "LOOT_ITEM", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE",
   "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED_SELF_MULTIPLE", "IsMounted", "GetUnitSpeed",
   "GetBattlefieldWinner",
-  "ChatTypeInfo", "C_DeathRecap", "C_CreatureInfo", "GetPlayerInfoByGUID", "UnitRace", "GetZoneText", "Menu", "RaidNotice_AddMessage", "RaidWarningFrame",
+  "ChatTypeInfo", "CHAT_MSG_GUILD", "EventRegistry", "C_DeathRecap", "C_CreatureInfo", "GetPlayerInfoByGUID", "UnitRace", "GetZoneText", "Menu", "RaidNotice_AddMessage", "RaidWarningFrame",
   "SOUNDKIT", "StaticPopup_Show",
   "C_MajorFactions", "GetText", "PlaySound", "UnitSex",
   "LibStub", "LoadAddOn", "MAINHANDSLOT", "MenuUtil", "MinimalSliderWithSteppersMixin", "Minimap", "NECKSLOT",
@@ -454,6 +454,41 @@ Dev:Register("probe.questdone", function(t)
   end
   local completed = rawget(_G, "GetQuestsCompleted")
   t:note("GetQuestsCompleted is " .. type(completed))
+  t:done()
+end)
+
+local function CountKeys(t)
+  local n = 0
+  for _ in pairs(type(t) == "table" and t or {}) do n = n + 1 end
+  return n
+end
+
+local function NewestPeer(peers)
+  local who, at = "-", 0
+  for k, v in pairs(peers or {}) do
+    if type(v) == "number" and v > at then who, at = k, v end
+  end
+  return who, at
+end
+
+Dev:Register("probe.peers", function(t)
+  local now = RQ:Now()
+  t:note(("guild key now %s, cached %s, in guild %s"):format(tostring(RQ:GuildKey()), tostring(RQ.guildKey),
+    tostring(IsInGuild and IsInGuild())))
+  t:note(("db is the saved global: %s, logged in %s"):format(tostring(rawequal(RQ.db, rawget(_G, "RavenquillExpeditionDB"))),
+    tostring(RQ.loggedIn)))
+  local peers = RQ:Peers()
+  local who, at = NewestPeer(peers)
+  t:note(("peers %d, newest %s %d s ago"):format(CountKeys(peers), who, now - at))
+  t:note(("roster %d entries, GetNumGuildMembers %s, online %s"):format(CountKeys(RQ.roster),
+    tostring(GetNumGuildMembers and GetNumGuildMembers()), tostring(RQ:OnlineCount())))
+  local name, _, _, _, _, _, _, _, online = GetGuildRosterInfo(1)
+  t:note(("roster row 1: %s (%s), normalized %s, online %s"):format(tostring(name), type(name),
+    tostring(RQ:NormName(name)), tostring(online)))
+  t:note("overview line: " .. RQ:OverviewPeersLine())
+  RQ:NotePeer("Probe Peer")
+  t:ok(type(peers) == "table" and peers["Probe Peer"] == now, "NotePeer writes into the peer table")
+  if peers then peers["Probe Peer"] = nil end
   t:done()
 end)
 

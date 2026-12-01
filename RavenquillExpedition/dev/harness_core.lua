@@ -33,6 +33,27 @@ function mod:OnLoad() order[#order + 1] = "OnLoad:" .. tostring(self.db and self
 check(getmetatable(mod) and mod.Print and mod.RegisterEvent and mod.GuildStore, "the module gets the module methods")
 fire("ADDON_LOADED", "TestAddon")
 local db = env.TestModDB
+
+section("Chat lines: your own in Ravenquill purple, guild news like a guild line")
+mod.chat = "Testmodul"
+mod:Print("selbst", 3)
+local own = me.printed[#me.printed]
+check(own.text == "|cffc69cff[Ravenquill] [Testmodul]:|r selbst 3" and own.rgb == nil, "own: purple [Ravenquill] [module] head, white text")
+RQ.Print(nil, "Sync")
+check(me.printed[#me.printed].text == "|cffc69cff[Ravenquill]:|r Sync", "the suite itself: [Ravenquill] alone")
+env.CHAT_MSG_GUILD = "Gilde"
+env.ChatTypeInfo = { GUILD = { r = 0.2, g = 0.9, b = 0.3 } }
+mod:PrintGuild("|cfff48cbaAtropea|r  ·  Stufe 60")
+local guild = me.printed[#me.printed]
+check(guild.text == "[Gilde] [Testmodul]: |cfff48cbaAtropea|r  ·  Stufe 60", "guild news: the game's own [Gilde] name, then the module")
+check(guild.rgb and guild.rgb[1] == 0.2 and guild.rgb[2] == 0.9 and guild.rgb[3] == 0.3, "in the player's guild chat colour")
+env.CHAT_MSG_GUILD, env.ChatTypeInfo = nil, nil
+mod:PrintGuild("x")
+guild = me.printed[#me.printed]
+check(guild.text == "[Guild] [Testmodul]: x" and guild.rgb[1] == 0.25 and guild.rgb[2] == 1, "without them: [Guild] in the default guild green")
+mod.chat = nil
+mod:Print("y")
+check(me.printed[#me.printed].text:find("[Ravenquill] [Test]:", 1, true) ~= nil, "no chat name: the module's name")
 check(table.concat(order, ",") == "2,3,OnLoad:4", "migrations 2 and 3 ran in order from v+1, then OnLoad (" .. table.concat(order, ",") .. ")")
 check(db.v == 4 and db.renamed and db.old == nil and db.who == "Test", "db.v = dbVersion; migrations got db, cdb, mod")
 check(mod.db == db and mod.settings == db.settings, "mod.db and mod.settings ready in OnLoad")

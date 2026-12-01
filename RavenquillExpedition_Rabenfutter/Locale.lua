@@ -15,7 +15,8 @@ local L = {
   REMOVED = "%s is no longer on the list.",
   GUILD_ADDED = "%s put %s on the list: %s",
   GUILD_ADDED_PLAIN = "%s put %s on the list.",
-  KILLED_BY = "%s killed you and is now on the list.",
+  KILLED_BY_OFFER = "%s killed you. %s",
+  KILLER_WHO = "%s (%s)", LINK_ADD = "Put on the list", OFFER_GONE = "%s is already on the list.",
   KILLED_BY_LISTED = "%s killed you (already on the list).",
   NOTE_KILLED = "Killed me in %s",
   ZONE_UNKNOWN = "an unknown place",
@@ -43,8 +44,8 @@ local L = {
   TT_GAP = "Minutes until the same player can warn you again.",
   GAP_FORMAT = "%d min",
   HEADER_DEATH = "After a PvP death",
-  SETTING_KILLERS = "Put whoever killed me on the list",
-  TT_KILLERS = "Only in the open world, not in battlegrounds or dungeons. The note says where it happened; you can change or remove it on the list.",
+  SETTING_KILLERS = "Offer to list whoever killed me",
+  TT_KILLERS = "After a player kills you, the chat names them with a [Put on the list] link. Only in the open world, not in battlegrounds or dungeons. The note says where it happened; you can change it on the list.",
 }
 
 local deDE = {
@@ -62,7 +63,8 @@ local deDE = {
   REMOVED = "%s steht nicht mehr auf der Liste.",
   GUILD_ADDED = "%s hat %s auf die Liste gesetzt: %s",
   GUILD_ADDED_PLAIN = "%s hat %s auf die Liste gesetzt.",
-  KILLED_BY = "%s hat dich getötet und steht jetzt auf der Liste.",
+  KILLED_BY_OFFER = "%s hat dich getötet. %s",
+  KILLER_WHO = "%s (%s)", LINK_ADD = "Auf die Liste", OFFER_GONE = "%s steht schon auf der Liste.",
   KILLED_BY_LISTED = "%s hat dich getötet (steht schon auf der Liste).",
   NOTE_KILLED = "Hat mich in %s getötet",
   ZONE_UNKNOWN = "einem unbekannten Gebiet",
@@ -90,8 +92,8 @@ local deDE = {
   TT_GAP = "Minuten, bis derselbe Spieler dich wieder warnen kann.",
   GAP_FORMAT = "%d Min.",
   HEADER_DEATH = "Nach einem PvP-Tod",
-  SETTING_KILLERS = "Wer mich getötet hat, kommt auf die Liste",
-  TT_KILLERS = "Nur in der offenen Welt, nicht in Schlachtfeldern oder Dungeons. Die Notiz sagt, wo es passiert ist; du kannst sie auf der Liste ändern oder den Eintrag entfernen.",
+  SETTING_KILLERS = "Anbieten, wer mich getötet hat einzutragen",
+  TT_KILLERS = "Wenn dich ein Spieler tötet, nennt der Chat ihn mit einem Link [Auf die Liste]. Nur in der offenen Welt, nicht in Schlachtfeldern oder Dungeons. Die Notiz sagt, wo es passiert ist; du kannst sie auf der Liste ändern.",
 }
 
 ns.Locales = { enUS = L, deDE = deDE }

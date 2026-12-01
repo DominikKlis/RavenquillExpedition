@@ -195,8 +195,10 @@ check(count() == 0 and #H.cdb.activity == 0 and sentKind("g") == 0,
   "putting on gear, a rare upgrade or an epic, is no highlight, no activity and never sent")
 fire("PLAYER_LEVEL_UP", 10); advance(1)
 check(count() == 1 and last().k == "level" and lastPrinted():find("Stufe 10", 1, true), "a level highlight is printed in chat")
-local chatHead = "|cff33ff99Ravenquill Expedition|r |cffbbbbbbGilden-Highlights|r: "
-check(lastPrinted():sub(1, #chatHead) == chatHead, "highlight chat lines start with the suite and module title")
+local chatHead = "[Guild] [Highlights]: "
+local lastLine = printed[#printed]
+check(lastPrinted():sub(1, #chatHead) == chatHead and lastLine.rgb and lastLine.rgb[2] == 1 and lastLine.rgb[1] < 0.5,
+  "highlight chat lines read like a guild line: [Guild] [Highlights], in the guild colour")
 fire("PLAYER_LEVEL_UP", 20); advance(3)
 fire("PLAYER_LEVEL_UP", 30); advance(3)
 local CC = GS.CommConst

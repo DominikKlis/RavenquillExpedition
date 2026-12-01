@@ -4,7 +4,7 @@ local GS = RavenquillExpedition
 local IsSecret, SafeCall, Bool, Plain = GS.IsSecret, GS.SafeCall, GS.Bool, GS.Plain
 
 local M = GS:NewModule("Map", {
-  addon = ADDON, api = 2, slash = "map", title = L.TITLE, icon = "Interface\\Icons\\INV_Misc_Map_01",
+  addon = ADDON, api = 2, slash = "map", title = L.TITLE, chat = L.CHAT_NAME, icon = "Interface\\Icons\\INV_Misc_Map_01",
   sv = "RavenquillExpeditionMapDB", dbVersion = 1, locale = ns.Locales,
   defaults = {
     share = true,
