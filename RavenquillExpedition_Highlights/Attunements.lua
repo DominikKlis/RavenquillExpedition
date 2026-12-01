@@ -135,57 +135,32 @@ local function Listing(key, member, facts)
   return "rows"
 end
 
-local function Score(raids)
-  local s = 0
-  for _, st in ipairs(raids) do s = s + st.n / st.m end
-  return s
-end
-
-local function Ahead(a, b)
-  if a.score ~= b.score then return a.score > b.score end
-  if a.level ~= b.level then return a.level > b.level end
-  return a.who < b.who
-end
-
 function H:ReadinessModel()
   local raids, facts = H.RaidsFor(H.MyFaction()), self:AttunementFacts()
   local model = { raids = raids, rows = {}, low = 0, away = 0, mine = H.Readiness(facts[GS:PlayerKey() or ""], raids) }
   for key, member in GS:EachMember() do
     local list = Listing(key, member, facts)
     if list == "rows" then
-      local status = H.Readiness(facts[key], raids)
-      model.rows[#model.rows + 1] = { who = key, class = member.class, level = member.level, raids = status, score = Score(status) }
+      model.rows[#model.rows + 1] = { who = key, class = member.class, level = member.level, raids = H.Readiness(facts[key], raids) }
     else
       model[list] = model[list] + 1
     end
   end
-  table.sort(model.rows, Ahead)
   return model
 end
 
-local function Column(model, raid)
+function H.RaidColumn(model, raid)
   for i, a in ipairs(model.raids) do
     if a.raid == raid then return i end
   end
-  return 1
 end
 
-local function MissingFirst(a, b)
-  if a.n ~= b.n then return a.n > b.n end
-  return a.i < b.i
-end
-
-function H.RaidSummary(model, raid)
-  local col = Column(model, raid)
-  local s = { raid = model.raids[col].raid, done = 0, almost = 0, total = #model.rows, missing = {} }
-  for i, row in ipairs(model.rows) do
-    local st = row.raids[col]
-    if st.state == "done" then s.done = s.done + 1 end
-    if st.state == "partial" then s.almost = s.almost + 1 end
-    if st.state ~= "done" then
-      s.missing[#s.missing + 1] = { who = row.who, class = row.class, step = st.next, n = st.n, i = i }
-    end
+function H.AttunedCount(model, col)
+  local done = 0
+  for _, row in ipairs(model.rows) do
+    if row.raids[col].state == "done" then done = done + 1 end
   end
-  table.sort(s.missing, MissingFirst)
-  return s
+  return done, #model.rows
 end
+
+function H.AtRaidLevel() return (Plain(SafeCall(UnitLevel, "player"), "number") or 0) >= H.RAID_LEVEL end

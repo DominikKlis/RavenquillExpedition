@@ -132,14 +132,13 @@ end
 
 local MC = { name = "Geschmolzener Kern", itype = "raid", id = 409 }
 
-section("Raid boss kills: kept for the weekly raid goal, but no line in the chronicle, the paper or chat")
+section("Raid boss kills: kept as records, but no line in the chronicle, the paper or chat")
 do
   local w = World()
-  local ole = w.join("Ole Fichtental", { rank = OFFICER })
+  w.join("Ole Fichtental", { rank = OFFICER })
   local rika, lyra = w.join("Rika Steinbeck"), w.join("Lyra Distelbach")
   w.bus:member("Bodo Kesselring", "PALADIN", 60)
   w.start()
-  ole.RQ:SetGoal({ kind = "raid", raid = "mc" })
   Known(w, { 663, 664 })
   lyra.H:Settings().chat = true
   w.settle(10)
@@ -158,8 +157,6 @@ do
     "neither kill is a line in her chronicle or her paper")
   check(#lyra.printed == printedBefore and lyra.H:NewSinceLastLook() == 0,
     "no chat line and nothing new to read, although chat is on")
-  local done, total = lyra.H:GoalProgress(lyra.RQ:Goal())
-  check(done == 2 and total == 10, "the weekly raid goal counts both: " .. tostring(done) .. " of " .. tostring(total))
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 
@@ -197,7 +194,6 @@ do
   local lyra = w.join("Lyra Distelbach", { rank = OFFICER })
   local ole, hanne, tamo = w.join("Ole Fichtental"), w.join("Hanne Moosgrund"), w.join("Tamo Eichengrund")
   w.start()
-  lyra.RQ:SetGoal({ kind = "runs", target = 5 })
   hanne.H:Settings().chat = true
   local party = { ole, hanne, tamo }
   w.group(party)
@@ -220,7 +216,6 @@ do
     "the line names all three and the dungeon, new to all of them, without a boss count: " .. text)
   check(lyra.H:NewSinceLastLook() == 1 and hanne.H:NewSinceLastLook() == 0 and tamo.H:NewSinceLastLook() == 0,
     "it is new to Lyra, who was not there, and not to the ones who were")
-  check(select(1, lyra.H:GoalProgress(lyra.RQ:Goal())) == 1, "the weekly runs goal counts the run once")
   local lead = Story(lyra)
   check(lead.k == "group" and ((lead.head or ""):find("Die Todesminen", 1, true) or (lead.head or ""):find("Ole Fichtental", 1, true)),
     "the paper tells it as a guild group story: " .. tostring(lead.head))
@@ -380,7 +375,7 @@ do
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 
-section("Raidbereit: the last attunement step is one line for the guild, with or without a weekly goal; a tick is none")
+section("Raidbereit: the last attunement step is one line for the guild, whether it is the next raid or not; a tick is none")
 do
   local w = World()
   local mira, lyra = w.join("Mira Sturmfeder"), w.join("Lyra Distelbach")
@@ -396,7 +391,7 @@ do
   check(#ready == 1 and ready[1]:find("Mira Sturmfeder  ·  raidbereit für |cffffd100Onyxias Hort|r", 1, true),
     "the third step makes Mira raid ready for Onyxia, one line on Lyra's side: " .. tostring(ready[1]))
   check(Sent(w, "y") == 1 and Count(Lines(lyra), OfKind("attune")) == 0, "one message; the Blackwing tick has no line")
-  check(lyra.RQ:Goal() == nil and Count(PaperEntries(lyra), OfKind("ready")) == 1, "no weekly goal is set, the paper still has it")
+  check(lyra.RQ:Goal() == nil and Count(PaperEntries(lyra), OfKind("ready")) == 1, "no next raid is set, the paper still has it")
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 
@@ -595,7 +590,7 @@ do
   check(Count(PaperEntries(lyra), OfKind("group")) == 1 and Count(PaperEntries(lyra), OfKind("run")) == 1 and Story(lyra).k == "group",
     "the Rabenblatt leads with the guild group, Mira's first run is in it too (" .. tostring(Story(lyra).head) .. ")")
   local feed = FeedTexts(lyra)
-  check(#feed == 2 and feed[1] == lines[2] and feed[2] == lines[1], "the home feed has the two lines, newest first")
+  check(#feed == 2 and feed[1] == lines[1] and feed[2] == lines[2], "the home feed has the two lines in the Chronik's order, newest last")
   check(lyra.H:NewSinceLastLook() == 2 and lyra.H:OverviewStatus():find("^2 neu · 2 Einträge · "),
     "they count as two new entries: " .. lyra.H:OverviewStatus())
   check(#lyra.H:Log() == #saved, "the saved log still holds the six run entries")
@@ -1004,8 +999,8 @@ do
   Heard("quest", 4, { qid = 7848, title = "Einstimmung auf den Kern", tag = "special" })
   local feed = lyra.H:OverviewFeed(5)
   local rows = feed and feed.rows or {}
-  check(#rows == 2 and rows[1].highlight and rows[1].text:find("Erster Kill der Gilde", 1, true) and not rows[2].highlight
-    and rows[2].text:find("Stufe 58", 1, true), "the feed has the first (highlighted) and the level, not the kill record or the step ("
+  check(#rows == 2 and not rows[1].highlight and rows[1].text:find("Stufe 58", 1, true) and rows[2].highlight
+    and rows[2].text:find("Erster Kill der Gilde", 1, true), "the feed has the level, then the first (highlighted), not the kill record or the step ("
     .. #rows .. " rows)")
   local lead = lyra.H:PaperLead()
   check(lead and lead.k == "first", "the Rabenblatt card's lead is the first in the guild: " .. tostring(lead and lead.head))

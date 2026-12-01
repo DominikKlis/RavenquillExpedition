@@ -104,18 +104,8 @@ local function Gained(spans)
   return n
 end
 
-function News.LevelsGained(entries) return Gained(Spans(entries)) end
-
 local TOGETHER = { run = true, group = true }
 local function Together(g) return TOGETHER[g.kind] and #g.people >= 2 end
-
-function News.RunsTogether(entries, ctx)
-  local n = 0
-  for _, g in ipairs(News.Groups(entries, ctx)) do
-    if Together(g) then n = n + 1 end
-  end
-  return n
-end
 
 News.WEEK_COUNTS = {
   { key = "levels", count = function(w) return Gained(w.spans) end },

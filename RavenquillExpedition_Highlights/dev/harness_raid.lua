@@ -109,14 +109,8 @@ end
 
 local function Table(model)
   local out = {}
-  for i, row in ipairs(model.rows) do out[i] = Cells(row) end
+  for _, row in ipairs(model.rows) do out[row.who] = Cells(row) end
   return out
-end
-
-local function Missing(summary)
-  local out = {}
-  for i, m in ipairs(summary.missing) do out[i] = m.who .. ">" .. m.step.label end
-  return table.concat(out, ", ")
 end
 
 Kit.section("Readiness: milestone highlights give each member done, partial or none per raid, with the next step")
@@ -133,9 +127,11 @@ do
     "Lyra Distelbach: mc=none>STEP_CORE_FRAGMENT ony=none>STEP_WINDSOR bwl=none>STEP_SEAL",
     "Bodo Kesselring: mc=none>STEP_CORE_FRAGMENT ony=none>STEP_WINDSOR bwl=none>STEP_SEAL",
   }
-  for i = 1, math.max(#want, #got) do
-    check(got[i] == want[i], ("row %d: %s"):format(i, tostring(got[i])))
+  for _, line in ipairs(want) do
+    local who = line:match("^(.-):")
+    check(got[who] == line, who .. ": " .. tostring(got[who]))
   end
+  check(#model.rows == #want, ("five members listed (%d)"):format(#model.rows))
   check(model.low == 1 and model.away == 1,
     "Kael (level 50) and Ilsa (no Ravenquill, nothing heard) are left out of the table, counted (" .. model.low .. ", " .. model.away .. ")")
   local H = lyra.H
@@ -144,23 +140,6 @@ do
     "a Horde guild follows the Horde chain: Rend done, the Tests of Skulls next; Alliance quests do not count")
   check(#H.RaidsFor(nil) == 3 and #H.RaidsFor("Alliance") == 3, "one column per raid, whatever the faction")
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
-end
-
-Kit.section("Readiness summary: who is attuned, who is almost there, and what each one still needs")
-do
-  local w = NewWorld()
-  local lyra = w.join("Lyra Distelbach", { class = "MAGE" })
-  Guild(w, lyra)
-  local model = lyra.H:ReadinessModel()
-  local ony = lyra.H.RaidSummary(model, "ony")
-  check(ony.raid == "ony" and ony.done == 2 and ony.almost == 1 and ony.total == 5,
-    ("Onyxia: 2 attuned, 1 almost, of 5 listed (%d, %d, %d)"):format(ony.done, ony.almost, ony.total))
-  check(Missing(ony) == "Rika Steinbeck>STEP_AMULET, Lyra Distelbach>STEP_WINDSOR, Bodo Kesselring>STEP_WINDSOR",
-    "the almost-attuned come first, each with their next step (" .. Missing(ony) .. ")")
-  local mc = lyra.H.RaidSummary(model, "mc")
-  check(mc.done == 2 and mc.almost == 0 and Missing(mc) == "Tamo Eichengrund>STEP_CORE_FRAGMENT, Lyra Distelbach>STEP_CORE_FRAGMENT, Bodo Kesselring>STEP_CORE_FRAGMENT",
-    "Molten Core: 2 attuned, nobody halfway on a one-step attunement (" .. Missing(mc) .. ")")
-  check(lyra.H.RaidSummary(model, "nope").raid == "mc", "an unknown raid falls back to the first column")
 end
 
 Kit.section("Readiness outlives the log: milestones pruned from the 1500-entry log still count, also after a reload")
@@ -177,7 +156,7 @@ do
   local left = 0
   for _, e in ipairs(H:Log()) do if e.k == "quest" then left = left + 1 end end
   check(left == 0, "setup: every milestone left the log")
-  check(Table(H:ReadinessModel())[1] == "Mira Sturmfeder: mc=done ony=done bwl=1/2>STEP_ORB", "Mira still reads attuned")
+  check(Table(H:ReadinessModel())["Mira Sturmfeder"] == "Mira Sturmfeder: mc=done ony=done bwl=1/2>STEP_ORB", "Mira still reads attuned")
   lyra.fire("PLAYER_LOGOUT")
   lyra.online = false
   local saved = { db = lyra.env.RavenquillExpeditionHighlightsDB, cdb = lyra.env.RavenquillExpeditionHighlightsCharDB }
@@ -185,7 +164,7 @@ do
     env.RavenquillExpeditionHighlightsDB, env.RavenquillExpeditionHighlightsCharDB = saved.db, saved.cdb
   end })
   Roster(w, again)
-  check(#again.H:Log() == 3 and Table(again.H:ReadinessModel())[2] == "Rika Steinbeck: mc=done ony=2/3>STEP_AMULET bwl=none>STEP_SEAL",
+  check(#again.H:Log() == 3 and Table(again.H:ReadinessModel())["Rika Steinbeck"] == "Rika Steinbeck: mc=done ony=2/3>STEP_AMULET bwl=none>STEP_SEAL",
     "after a reload Rika's progress is still there")
 end
 
@@ -311,6 +290,9 @@ local function ViewWorld(locale, level)
     fm.SetShown = function(s, on) if on then s:Show() else s:Hide() end end
   end })
   Guild(w, lyra)
+  local t = lyra.env.time() - 3600
+  Milestone(lyra, "Lyra Distelbach", 7848, t)
+  Milestone(lyra, "Lyra Distelbach", 4322, t + 60)
   return w, lyra
 end
 
@@ -348,23 +330,79 @@ local function Under(region, root)
   return region == root
 end
 
-local function TableRows(view)
+local function BarText(bar)
+  return bar._shown and Plain(bar.text._text) or ""
+end
+
+local function CellText(cell)
+  local check = Plain(cell.check._text)
+  return check ~= "" and check or BarText(cell.bar)
+end
+
+local function ListRows(view)
   local rows, at = {}, {}
   for i, d in ipairs(view.list.data or {}) do at[d] = i end
   for _, r in ipairs(view.list.content._children) do
-    if r._shown and r.row and at[r.row] then
-      local line = { Plain(r.name._text), Plain(r.level._text) }
-      for _, cell in ipairs(r.cells) do line[#line + 1] = Plain(cell._text) end
-      rows[at[r.row]] = table.concat(line, " | ")
-    end
+    if r._shown and r.row and at[r.row] then rows[at[r.row]] = r end
   end
   return rows
 end
 
+local function TableRows(view)
+  local rows = {}
+  for i, r in ipairs(ListRows(view)) do
+    local line = { Plain(r.name._text), Plain(r.level._text) }
+    for _, cell in ipairs(r.cells) do line[#line + 1] = CellText(cell) end
+    rows[i] = table.concat(line, " | ")
+  end
+  return rows
+end
+
+local function Names(view)
+  local out = {}
+  for i, r in ipairs(ListRows(view)) do out[i] = Plain(r.name._text) end
+  return table.concat(out, ", ")
+end
+
+local function Marked(view)
+  local out = {}
+  for _, r in ipairs(ListRows(view)) do
+    if r.own._shown then out[#out + 1] = Plain(r.name._text) end
+  end
+  return table.concat(out, ", ")
+end
+
 local function Heads(view)
   local out = {}
-  for i, b in ipairs(view.heads) do out[i] = Plain(b.label._text) .. (b.underline._shown and "*" or "") end
+  for i, b in ipairs(view.heads) do
+    out[i] = Plain(b.label._text) .. (b.sorted._shown and "*" or "") .. " (" .. Plain(b.count._text) .. ")"
+  end
   return table.concat(out, " | ")
+end
+
+local function Quests(view)
+  local out = {}
+  for _, q in ipairs(view.quests) do
+    if q._shown then
+      local bar = BarText(q.bar)
+      local line = Plain(q.name._text) .. (bar ~= "" and " " .. bar or "") .. (q.tag._shown
+        and " [" .. q.tag._text .. "]" or "") .. " | " .. Plain(q.step._text)
+      if q.check._shown and q.checkText._shown then
+        line = line .. " | [" .. (q.check._checked and "x" or " ") .. "] " .. q.checkText._text
+      end
+      out[#out + 1] = line
+    end
+  end
+  return out
+end
+
+local function Lines(got, want, what)
+  for i = 1, math.max(#got, #want) do check(got[i] == want[i], ("%s %d: %s"):format(what, i, tostring(got[i]))) end
+end
+
+local function TipOf(c, frame)
+  frame._scripts.OnEnter(frame)
+  return c.tip.lines[1]
 end
 
 local function PlaceRows(view)
@@ -439,96 +477,201 @@ do
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
 end
 
-local TABLE_DE = {
-  "Mira Sturmfeder | 60 | ✔ | ✔ | 1 von 2",
-  "Rika Steinbeck | 58 | ✔ | 2 von 3 | –",
-  "Tamo Eichengrund | 57 | – | ✔ | –",
-  "Lyra Distelbach | 60 | – | – | –",
-  "Bodo Kesselring | 56 | – | – | –",
+local MINE_DE = {
+  "Geschmolzener Kern | ✔ Eingestimmt",
+  "Onyxias Hort 1/3 | Als Nächstes: Die große Maskerade (Sturmwind) | [ ] Abgeschlossen",
+  "Pechschwingenhort 0/2 | Als Nächstes: Siegel des Aufstiegs (Schlüssel zur Oberen Schwarzfelsspitze) | [ ] Abgeschlossen",
 }
 
-Kit.section("View: the table and the summary read as the guild's readiness, and every text fits (deDE)")
+local TABLE_DE = {
+  "Lyra Distelbach | 60 | ✔ | 1/3 | 0/2",
+  "Mira Sturmfeder | 60 | ✔ | ✔ | 1/2",
+  "Rika Steinbeck | 58 | ✔ | 2/3 | 0/2",
+  "Tamo Eichengrund | 57 | 0/1 | ✔ | 0/2",
+  "Bodo Kesselring | 56 | 0/1 | 0/3 | 0/2",
+}
+
+local function FillsDown(view, upper)
+  local list, hidden = Layout.Rect(view.list), Layout.Rect(view.hidden)
+  return Below(upper, view.guildLabel) and Below(view.guildLabel, view.heads[1]) and Below(view.heads[1], view.list)
+    and Below(view.list, view.hidden) and list.bottom - hidden.top < 20 and list.height % 20 == 0
+end
+
+Kit.section("View: my attunements on top, the guild as a raid matrix below, and every text fits (deDE)")
 do
   local _, lyra = ViewWorld("deDE")
   local view = Page(lyra)
   PlaceRows(view)
-  local rows = TableRows(view)
-  for i = 1, math.max(#rows, #TABLE_DE) do check(rows[i] == TABLE_DE[i], ("row %d: %s"):format(i, tostring(rows[i]))) end
-  check(Heads(view) == "Gesch. Kern* | Onyxia | Pechschwingen", "the raid columns, Molten Core summed up (" .. Heads(view) .. ")")
+  check(Plain(view.mineLabel._text) == "Deine Einstimmungen" and Plain(view.guildLabel._text) == "Die Gilde" and view.low._off,
+    "two sections, 'Deine Einstimmungen' and 'Die Gilde'; no low-level line at level 60")
+  Lines(Quests(view), MINE_DE, "my raid")
+  Lines(TableRows(view), TABLE_DE, "guild row")
+  check(Heads(view) == "Gesch. Kern* (3 von 5 eingestimmt) | Onyxia (2 von 5 eingestimmt) | Pechschwingen (0 von 5 eingestimmt)",
+    "each raid column counts the attuned, Molten Core sorts the list: " .. Heads(view))
+  check(Marked(view) == "Lyra Distelbach", "only my own row is highlighted (" .. Marked(view) .. ")")
   check(Plain(view.hidden._text) == "Nicht gelistet: 1 unter Stufe 55 · 1 ohne Ravenquill", "the footnote: " .. Plain(view.hidden._text))
-  check(view.head._text == "Bereit für den Gildenraid: Geschmolzener Kern" and view.bar.text._text == "2 eingestimmt · 0 fast",
-    "summary: " .. tostring(view.head._text) .. " / " .. tostring(view.bar.text._text))
-  local missing = Plain(view.missing._text)
-  check(missing == "Tamo Eichengrund fehlt noch: Kernfragment aus den Schwarzfelstiefen.\n"
-    .. "Lyra Distelbach fehlt noch: Kernfragment aus den Schwarzfelstiefen.\n"
-    .. "Bodo Kesselring fehlt noch: Kernfragment aus den Schwarzfelstiefen.", "each missing member with the next step: " .. missing)
-  check(view.bar.done._shown and not view.bar.almost._shown and math.abs(view.bar.done._w - 360 * 2 / 5) < 0.01,
-    "the bar fills two fifths green, nothing amber")
+  check(Plain(view.note._text) == "Einstimmungen zählen ab Installation. Ältere trägt jeder einmal selbst nach.", "the note stays")
+  local old = {}
+  for _, fs in ipairs(OnScreen(lyra, view)) do
+    local text = Plain(fs._text)
+    if text:find("Gildenraid", 1, true) or text:find("fehlt noch", 1, true) or text:find("vorher eingestimmt", 1, true) then old[#old + 1] = text end
+  end
+  check(#old == 0, "no summary block and no tick row any more (" .. table.concat(old, " / ") .. ")")
+  check(FillsDown(view, view.quests[3]), "the guild list starts under my raids and reaches down to the footnote")
   local misfits, seen = Misfits(lyra, view)
-  check(#misfits == 0 and seen >= 39, ("all %d texts lie inside the page, none cut or overlapping (%s)"):format(seen, table.concat(misfits, " / ")))
-  check(Below(view.missing, view.tickLabel), "the missing lines end above the tick row")
+  check(#misfits == 0 and seen == 47, ("all %d texts lie inside the page, none cut or overlapping (%s)"):format(seen, table.concat(misfits, " / ")))
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
 end
 
-Kit.section("View: the same page in English fits too")
+local function RowOfName(view, name)
+  for _, r in ipairs(ListRows(view)) do if Plain(r.name._text) == name then return r end end
+end
+
+local function ShownTicks(bar)
+  local n = 0
+  for _, t in ipairs(bar.ticks) do if t._shown then n = n + 1 end end
+  return n
+end
+
+Kit.section("View: progress is a Blizzard status bar, filled by steps and split between them")
+do
+  local _, lyra = ViewWorld("deDE")
+  local view = Page(lyra)
+  PlaceRows(view)
+  local rika = RowOfName(view, "Rika Steinbeck").cells[2].bar
+  check(rika._shown and rika.fill._shown and math.abs(rika.fill._w - 80 * 2 / 3) < 1e-9 and ShownTicks(rika) == 2
+    and rika.fill._file == "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
+    "Rika's Onyxia bar: the skill-bar texture fills two thirds, two dividers between three steps")
+  local bodo = RowOfName(view, "Bodo Kesselring").cells[1].bar
+  check(bodo._shown and not bodo.fill._shown and ShownTicks(bodo) == 0 and Plain(bodo.text._text) == "0/1",
+    "a one-step raid not begun: an empty bar without dividers, '0/1'")
+  local mira = RowOfName(view, "Mira Sturmfeder").cells[1]
+  check(not mira.bar._shown and Plain(mira.check._text) == "✔", "attuned: the check instead of a bar")
+  check(not view.quests[1].bar._shown and view.quests[2].bar._shown and Plain(view.quests[2].bar.text._text) == "1/3",
+    "my attuned raid has no bar, my open one shows how far I am")
+  check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
+end
+
+Kit.section("View: with Blizzard's atlases the bars get their frame, the sections their header, my row a soft selection")
+do
+  local _, lyra = ViewWorld("deDE")
+  lyra.env.C_Texture = { GetAtlasInfo = function() return { width = 1, height = 1 } end }
+  lyra.frameMethods.SetAtlas = function(t, atlas) t._atlas = atlas end
+  local view = Page(lyra)
+  PlaceRows(view)
+  local me = RowOfName(view, "Lyra Distelbach")
+  local bar = me.cells[2].bar
+  check(bar.bg._atlas == "Professions-skillbar-bg" and bar.frame._atlas == "Professions-skillbar-frame" and bar.frame._shown,
+    "the bar sits in the profession window's skill-bar background and frame")
+  check(me.own._shown and me.own._atlas == "Professions_Recipe_Active" and me.own._alpha == 0.4,
+    "my row is a dimmed recipe selection, no gold stripe")
+  local art = {}
+  for _, t in ipairs(lyra.regions) do if t._parent == view.mineHead and t._atlas then art[#art + 1] = t._atlas end end
+  check(table.concat(art, ",") == "Professions-recipe-header-left,Professions-recipe-header-middle,Professions-recipe-header-right",
+    "'Deine Einstimmungen' is a recipe category header (" .. table.concat(art, ",") .. ")")
+  local misfits = Misfits(lyra, view)
+  check(#misfits == 0, "every text still fits (" .. table.concat(misfits, " / ") .. ")")
+  check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
+end
+
+Kit.section("View: the next raid gets the badge and sorts the guild by default; a click on a head re-sorts, and the choice is kept")
+do
+  local w, lyra = ViewWorld("deDE")
+  w.bus:setRank("Lyra Distelbach", 1)
+  lyra.fire("GUILD_ROSTER_UPDATE")
+  check(lyra.RQ:SetGoal({ kind = "raid", raid = "ony" }), "setup: Onyxia is the next raid")
+  local view = Page(lyra)
+  PlaceRows(view)
+  local mine = Quests(view)
+  check(mine[2] == "Onyxias Hort 1/3 [Nächster Schlachtzug] | Als Nächstes: Die große Maskerade (Sturmwind) | [ ] Abgeschlossen"
+    and mine[3] == MINE_DE[3], "Onyxia, the next raid, carries the badge, Blackwing Lair does not: " .. tostring(mine[2]))
+  check(Heads(view) == "Gesch. Kern (3 von 5 eingestimmt) | Onyxia* (2 von 5 eingestimmt) | Pechschwingen (0 von 5 eingestimmt)",
+    "Onyxia sorts the list: " .. Heads(view))
+  check(Names(view) == "Lyra Distelbach, Mira Sturmfeder, Tamo Eichengrund, Rika Steinbeck, Bodo Kesselring",
+    "me first, then the attuned by level, then Rika at 2 of 3, then Bodo: " .. Names(view))
+  Click(view.heads[3])
+  PlaceRows(view)
+  check(Heads(view):find("| Pechschwingen* (", 1, true) and Names(view)
+    == "Lyra Distelbach, Mira Sturmfeder, Rika Steinbeck, Tamo Eichengrund, Bodo Kesselring",
+    "a click on Blackwing Lair sorts by it: me, Mira at 1 of 2, then by level: " .. Names(view))
+  lyra.RQ:ShowModulePage("Highlights")
+  Page(lyra)
+  check(Heads(view):find("| Pechschwingen* (", 1, true), "back on the page, Blackwing Lair still sorts, over the next raid")
+  check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
+end
+
+Kit.section("View: 'Abgeschlossen' sends the tick once, turns my raid into an attuned one and my cell into a check")
+do
+  local w, lyra = ViewWorld("deDE")
+  local view = Page(lyra)
+  local box = view.quests[2].check
+  check(TipOf(lyra, box) == "Abhaken, wenn du für diesen Raid schon eingestimmt bist, das Addon es aber nicht weiß "
+    .. "(eingestimmt vor der Installation). Geht an die Gilde und lässt sich nicht zurücknehmen.", "the box explains what it does")
+  box:SetChecked(true)
+  Click(box)
+  local mine = Quests(view)
+  check(mine[2] == "Onyxias Hort | ✔ Eingestimmt (selbst nachgetragen)" and mine[1] == MINE_DE[1] and mine[3] == MINE_DE[3],
+    "Onyxia now reads attuned, added by hand, without a box: " .. tostring(mine[2]))
+  PlaceRows(view)
+  check(TableRows(view)[1] == "Lyra Distelbach | 60 | ✔ | ✔ | 0/2" and Heads(view):find("Onyxia (3 von 5 eingestimmt)", 1, true),
+    "my guild row shows the check and Onyxia counts three: " .. tostring(TableRows(view)[1]))
+  w.sched:advance(120)
+  check(w.sent("^H;1;a;%d+;%d+;Lyra Distelbach;60;7;ony$", "Lyra Distelbach") == 1, "one guild message went out for it")
+  check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
+end
+
+Kit.section("View: below level 55 my raids give way to one line, and the guild matrix still shows")
+do
+  local _, low = ViewWorld("deDE", 50)
+  local view = Page(low)
+  PlaceRows(view)
+  check(#Quests(view) == 0 and not view.low._off
+    and Plain(view.low._text) == "Einstimmungen zählen ab Stufe 55. Bis dahin siehst du unten, wie weit die Gilde ist.",
+    "no raid rows, one line instead: " .. Plain(view.low._text))
+  Lines(TableRows(view), { "Mira Sturmfeder | 60 | ✔ | ✔ | 1/2", "Rika Steinbeck | 58 | ✔ | 2/3 | 0/2",
+    "Tamo Eichengrund | 57 | 0/1 | ✔ | 0/2", "Bodo Kesselring | 56 | 0/1 | 0/3 | 0/2" }, "guild row")
+  check(Heads(view) == "Gesch. Kern* (2 von 4 eingestimmt) | Onyxia (2 von 4 eingestimmt) | Pechschwingen (0 von 4 eingestimmt)",
+    "the heads count the four listed: " .. Heads(view))
+  check(Plain(view.hidden._text) == "Nicht gelistet: 2 unter Stufe 55 · 1 ohne Ravenquill", "I count as below level: " .. Plain(view.hidden._text))
+  check(FillsDown(view, view.low), "the guild list starts under the line and reaches down to the footnote")
+  local misfits, seen = Misfits(low, view)
+  check(#misfits == 0 and seen == 33, ("all %d texts fit (%s)"):format(seen, table.concat(misfits, " / ")))
+end
+
+Kit.section("View: the same page in English, with a long guild that scrolls")
 do
   local w, lyra = ViewWorld("enUS")
-  for i = 1, 6 do
+  for i = 1, 10 do
     local name = "Neu Mitglied" .. string.char(64 + i)
     w.bus:member(name, "ROGUE", 60, true)
     lyra.RQ:NotePeer(name)
   end
+  w.bus:setRank("Lyra Distelbach", 1)
   lyra.fire("GUILD_ROSTER_UPDATE")
+  lyra.RQ:SetGoal({ kind = "raid", raid = "bwl" })
   local view = Page(lyra)
   PlaceRows(view)
-  local titles = Tabs(lyra)
-  check(titles == "Overview, Raid readiness, Guild Highlights" and Heads(view) == "Molten Core* | Onyxia | Blackwing",
-    "tabs and columns in English (" .. titles .. "; " .. Heads(view) .. ")")
-  check(view.head._text == "Ready for the guild raid: Molten Core" and view.bar.text._text == "2 attuned · 0 almost",
-    "summary: " .. tostring(view.head._text) .. " / " .. tostring(view.bar.text._text))
-  local missing = Plain(view.missing._text)
-  check(missing:find("^Rika") == nil and missing:find("still needs a Core Fragment from Blackrock Depths.", 1, true)
-    and missing:find("\n… and 6 more.$"), "three missing lines, the rest counted: " .. missing)
-  check(#view.list.data == 11 and view.list.viewH == 8 * 20, "eleven rows scroll in a list eight rows high")
+  check(Tabs(lyra) == "Overview, Raid readiness, Guild Highlights" and Plain(view.mineLabel._text) == "Your attunements"
+    and Plain(view.guildLabel._text) == "The guild", "tabs and sections in English")
+  Lines(Quests(view), { "Molten Core | ✔ Attuned",
+    "Onyxia's Lair 1/3 | Next: the Great Masquerade (Stormwind) | [ ] Completed",
+    "Blackwing Lair 0/2 [Next raid] | Next: the Seal of Ascension (key to Upper Blackrock Spire) | [ ] Completed" }, "my raid")
+  check(Heads(view) == "Molten Core (3 of 15 attuned) | Onyxia (2 of 15 attuned) | Blackwing* (0 of 15 attuned)",
+    "columns in English, the next raid sorts: " .. Heads(view))
+  check(TipOf(lyra, view.quests[2].check) == "Tick it if you are already attuned for this raid but the addon does not know it "
+    .. "(attuned before the install). It goes to the guild and cannot be taken back.", "the box's tooltip in English")
+  check(#view.list.data == 15 and view.list.contentH > view.list.viewH and FillsDown(view, view.quests[3]),
+    "fifteen rows scroll in a list that reaches down to the footnote")
   local misfits, seen = Misfits(lyra, view)
-  check(#misfits == 0 and seen >= 54, ("all %d texts lie inside the page, none cut or overlapping (%s)"):format(seen, table.concat(misfits, " / ")))
-  check(Below(view.missing, view.tickLabel), "the missing lines end above the tick row")
-end
-
-Kit.section("View: a raid header sums up that raid, and the choice is kept")
-do
-  local _, lyra = ViewWorld("deDE")
-  local view = Page(lyra)
-  Click(view.heads[2])
-  check(Heads(view) == "Gesch. Kern | Onyxia* | Pechschwingen" and view.head._text == "Bereit für den Gildenraid: Onyxias Hort"
-    and view.bar.text._text == "2 eingestimmt · 1 fast", "Onyxia: " .. tostring(view.head._text) .. " / " .. tostring(view.bar.text._text))
-  check(Plain(view.missing._text):find("^Rika Steinbeck fehlt noch: Drachenfeueramulett von General Drakkisath %(Obere Schwarzfelsspitze%)%.\n"),
-    "the almost-attuned Rika comes first: " .. Plain(view.missing._text))
-  check(view.bar.done._shown and view.bar.almost._shown and math.abs(view.bar.almost._w - 360 / 5) < 0.01,
-    "one fifth of the bar is amber for her")
-  lyra.RQ:ShowModulePage("Highlights")
-  Page(lyra)
-  check(view.head._text == "Bereit für den Gildenraid: Onyxias Hort", "back on the view, Onyxia is still summed up")
-end
-
-Kit.section("View: ticking a box sends the tick once and leaves it checked and locked")
-do
-  local w, lyra = ViewWorld("deDE")
-  local view = Page(lyra)
-  local box = view.ticks[3]
-  check(box._shown and view.tickLabel._text == "Schon vorher eingestimmt:" and box.text._text == "Pechschwingenhort"
-    and not box._checked and box:IsEnabled(), "a level 60 sees an open box per raid")
-  box:SetChecked(true)
-  Click(box)
-  check(box._checked and not box:IsEnabled(), "after the click the box stays checked and locked")
-  PlaceRows(view)
-  check(TableRows(view)[3] == "Lyra Distelbach | 60 | – | – | ✔", "my row shows the tick (" .. tostring(TableRows(view)[3]) .. ")")
-  w.sched:advance(120)
-  check(w.sent("^H;1;a;%d+;%d+;Lyra Distelbach;60;7;bwl$", "Lyra Distelbach") == 1, "one guild message went out for it")
-  local low = select(2, ViewWorld("deDE", 50))
-  local lowPage = Page(low)
-  check(not lowPage.ticks[1]._shown and not lowPage.tickLabel._shown and Plain(lowPage.note._text):find("^Einstimmungen zählen ab Installation"),
-    "below level 55 there is nothing to tick, only the note")
+  check(#misfits == 0 and seen == 73, ("all %d texts lie inside the page, none cut or overlapping (%s)"):format(seen, table.concat(misfits, " / ")))
+  view.quests[2].check:SetChecked(true)
+  Click(view.quests[2].check)
+  check(Quests(view)[2] == "Onyxia's Lair | ✔ Attuned (added by hand)", "ticked by hand: " .. tostring(Quests(view)[2]))
+  local _, low = ViewWorld("enUS", 50)
+  local lowView = Page(low)
+  check(Plain(lowView.low._text) == "Attunements count from level 55. Until then you see below how far the guild is.",
+    "the low-level line in English: " .. Plain(lowView.low._text))
+  check(#lyra.errors + #low.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1] or low.errors[1]) .. ")")
 end
 
 Kit.section("View: Raidbereitschaft on screen leaves 'new since your last look' alone")
@@ -555,7 +698,7 @@ do
   lyra.fire("GUILD_ROSTER_UPDATE")
   PlaceRows(page)
   local rows = TableRows(page)
-  check(#rows == 6 and rows[4] == "Kael Wintermoor | 55 | ✔ | – | –", "Kael is listed with his Molten Core attunement (" .. tostring(rows[4]) .. ")")
+  check(#rows == 6 and rows[4] == "Kael Wintermoor | 55 | ✔ | 0/3 | 0/2", "Kael is listed with his Molten Core attunement (" .. tostring(rows[4]) .. ")")
 end
 
 Kit.finish()

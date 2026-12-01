@@ -1,14 +1,25 @@
 local ADDON, ns = ...
 local GS = RavenquillExpedition
 local H, L = ns.H, ns.L
-local SafeCall, Plain = GS.SafeCall, GS.Plain
 
-local V = { rowH = 20, rows = 8, listW = 606, nameX = 8, nameW = 172, levelX = 182, levelW = 44, raidX = 232,
-  raidW = 124, bar = { 360, 18 }, missing = 3 }
+local V = { rowH = 20, listW = 606, nameX = 8, nameW = 160, levelX = 170, levelW = 40, raidX = 214, raidW = 130,
+  pageH = 480, labelH = 30, headH = 34, gap = 4, foot = 40, lowH = 20,
+  bar = { w = 120, h = 17, cellW = 84, cellH = 16, inset = 2 },
+  quest = { gap = 4, nameX = 10, barY = -23, stepX = 214, boxW = 118 } }
 local READY = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local CHECK = "|T" .. READY .. ":16:16|t"
-local GOLD = { 1, 0.82, 0 }
-local FILL = { done = { 0.18, 0.5, 0.2 }, almost = { 0.55, 0.42, 0.08 } }
+local GOLD, DIM, DARK = { 1, 0.82, 0 }, { 0.63, 0.63, 0.63 }, { 0.02, 0.016, 0.012 }
+local BAR = { bg = "Professions-skillbar-bg", frame = "Professions-skillbar-frame",
+  fill = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar", tint = { 0.29, 0.53, 1 } }
+local HEAD = { left = "Professions-recipe-header-left", middle = "Professions-recipe-header-middle",
+  right = "Professions-recipe-header-right", cap = 14, h = 26, ink = { 0.2, 0.13, 0.07 } }
+local OWN = { atlas = "Professions_Recipe_Active", alpha = 0.4 }
+local QUEST = {
+  open = { h = 44, name = GOLD, edge = { 0.24, 0.19, 0.13 }, fill = { 0.09, 0.07, 0.05 } },
+  done = { h = 22, name = DIM, edge = { 0.14, 0.27, 0.12 }, fill = { 0.07, 0.09, 0.04 } },
+}
+local MAX_STEPS = 0
+for _, a in ipairs(H.ATTUNEMENTS) do MAX_STEPS = math.max(MAX_STEPS, #a.steps) end
 H.READINESS, H.RAID_ICON = "Readiness", "Interface\\Icons\\INV_Misc_Key_14"
 
 local function Text(parent, font)
@@ -35,19 +46,91 @@ local function Tip(frame, text)
   frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
-local function Underline(owner, fs)
-  local line = owner:CreateTexture(nil, "ARTWORK")
-  line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
-  line:SetHeight(2)
-  line:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -3)
-  line:SetPoint("TOPRIGHT", fs, "BOTTOMRIGHT", 0, -3)
-  return line
+local function Paint(t, c, a) t:SetColorTexture(c[1], c[2], c[3], a or 1) end
+
+local function Boxed(parent, layer)
+  local box = { edge = parent:CreateTexture(nil, layer), fill = parent:CreateTexture(nil, layer, nil, 1) }
+  box.fill:SetPoint("TOPLEFT", box.edge, "TOPLEFT", 1, -1)
+  box.fill:SetPoint("BOTTOMRIGHT", box.edge, "BOTTOMRIGHT", -1, 1)
+  return box
 end
 
-local function CellText(st)
-  if st.state == "done" then return CHECK end
-  if st.state == "partial" then return "|cffffd100" .. L.RAID_PARTIAL:format(st.n, st.m) .. "|r" end
-  return "|cff808080–|r"
+local function PaintBox(box, ink)
+  Paint(box.edge, ink.edge)
+  Paint(box.fill, ink.fill)
+end
+
+local function BarArt(bar)
+  bar.bg = bar:CreateTexture(nil, "BORDER")
+  bar.bg:SetAllPoints()
+  if not GS.SetAtlas(bar.bg, BAR.bg) then Paint(bar.bg, DARK) end
+  bar.frame = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+  bar.frame:SetAllPoints()
+  bar.frame:SetShown(GS.SetAtlas(bar.frame, BAR.frame))
+end
+
+local function Bar(parent, w, h)
+  local bar = CreateFrame("Frame", nil, parent)
+  bar:SetSize(w, h)
+  bar.inner = w - 2 * V.bar.inset
+  BarArt(bar)
+  bar.fill = bar:CreateTexture(nil, "ARTWORK")
+  bar.fill:SetTexture(BAR.fill)
+  bar.fill:SetVertexColor(BAR.tint[1], BAR.tint[2], BAR.tint[3])
+  bar.fill:SetPoint("TOPLEFT", V.bar.inset, -V.bar.inset)
+  bar.fill:SetPoint("BOTTOMLEFT", V.bar.inset, V.bar.inset + 1)
+  bar.ticks = {}
+  for i = 1, MAX_STEPS - 1 do
+    bar.ticks[i] = bar:CreateTexture(nil, "ARTWORK", nil, 1)
+    bar.ticks[i]:SetWidth(1)
+    Paint(bar.ticks[i], { 0, 0, 0 }, 0.7)
+  end
+  bar.text = Text(bar, "GameFontHighlightSmall")
+  bar.text:SetPoint("CENTER", 0, 0)
+  return bar
+end
+
+local function PlaceTick(tick, x)
+  tick:ClearAllPoints()
+  tick:SetPoint("TOPLEFT", x, -V.bar.inset - 1)
+  tick:SetPoint("BOTTOMLEFT", x, V.bar.inset + 2)
+end
+
+local function ShowBar(bar, n, m)
+  bar:SetShown(m > 0)
+  if m == 0 then return end
+  bar.fill:SetShown(n > 0)
+  bar.fill:SetWidth(math.max(1, bar.inner * n / m))
+  for i, tick in ipairs(bar.ticks) do
+    tick:SetShown(i < m)
+    PlaceTick(tick, V.bar.inset + math.floor(bar.inner * i / m))
+  end
+  bar.text:SetText(("%d/%d"):format(n, m))
+end
+
+local function HeadArt(head)
+  local left, middle, right = head:CreateTexture(nil, "BACKGROUND"), head:CreateTexture(nil, "BACKGROUND"),
+    head:CreateTexture(nil, "BACKGROUND")
+  local atlas = GS.SetAtlas(left, HEAD.left) and GS.SetAtlas(middle, HEAD.middle) and GS.SetAtlas(right, HEAD.right)
+  left:SetPoint("TOPLEFT")
+  left:SetSize(HEAD.cap, HEAD.h)
+  right:SetPoint("TOPRIGHT")
+  right:SetSize(HEAD.cap, HEAD.h)
+  middle:SetPoint("TOPLEFT", atlas and HEAD.cap or 0, 0)
+  middle:SetPoint("BOTTOMRIGHT", atlas and -HEAD.cap or 0, 0)
+  left:SetShown(atlas)
+  right:SetShown(atlas)
+  if not atlas then Paint(middle, HEAD.ink, 0.95) end
+end
+
+local function SectionHead(view, text)
+  local head = CreateFrame("Frame", nil, view)
+  head:SetSize(V.listW, HEAD.h)
+  HeadArt(head)
+  local label = Text(head, "GameFontNormal")
+  label:SetPoint("LEFT", HEAD.cap, 0)
+  label:SetText(text)
+  return head, label
 end
 
 local function StatusLine(st)
@@ -66,126 +149,128 @@ local function RowTip(r)
   GameTooltip:Show()
 end
 
+local function Fill(r, layer, sublevel, c, a)
+  local t = r:CreateTexture(nil, layer, nil, sublevel)
+  t:SetAllPoints()
+  Paint(t, c, a)
+  return t
+end
+
 local function CreateRow(content)
   local r = CreateFrame("Button", nil, content)
   r:SetHeight(V.rowH)
-  r.stripe = r:CreateTexture(nil, "BACKGROUND")
-  r.stripe:SetAllPoints()
-  r.stripe:SetColorTexture(1, 1, 1, 0.04)
-  local hover = r:CreateTexture(nil, "HIGHLIGHT")
-  hover:SetAllPoints()
-  hover:SetColorTexture(1, 1, 1, 0.08)
+  r.stripe = Fill(r, "BACKGROUND", 0, { 1, 1, 1 }, 0.04)
+  r.own = Fill(r, "BACKGROUND", 1, GOLD, 0.08)
+  if GS.SetAtlas(r.own, OWN.atlas) then r.own:SetAlpha(OWN.alpha) end
+  Fill(r, "HIGHLIGHT", 0, { 1, 1, 1 }, 0.08)
   r.name = Cell(r, "GameFontHighlight", V.nameX, V.nameW)
   r.level = Cell(r, "GameFontHighlight", V.levelX, V.levelW)
   r.cells = {}
-  for i = 1, #H.RAID_KEYS do r.cells[i] = Cell(r, "GameFontHighlight", RaidX(i), V.raidW - 8) end
+  for i = 1, #H.RAID_KEYS do
+    local bar = Bar(r, V.bar.cellW, V.bar.cellH)
+    bar:SetPoint("LEFT", RaidX(i), 0)
+    r.cells[i] = { check = Cell(r, "GameFontHighlight", RaidX(i), V.raidW - 8), bar = bar }
+  end
   r:SetScript("OnEnter", RowTip)
   r:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return r
+end
+
+local function RenderCell(cell, st)
+  local done = st.state == "done"
+  cell.check:SetText(done and CHECK or "")
+  ShowBar(cell.bar, st.n, done and 0 or st.m)
 end
 
 local function RenderRow(r, row)
   r.row = row
   r.name:SetText(H.ClassColorName(row.who, row.class))
   r.level:SetText(tostring(row.level or ""))
-  for i, cell in ipairs(r.cells) do cell:SetText(row.raids[i] and CellText(row.raids[i]) or "") end
-  r.stripe:SetShown(row.odd or false)
+  for i, cell in ipairs(r.cells) do RenderCell(cell, row.raids[i]) end
+  r.stripe:SetShown(row.odd)
+  r.own:SetShown(row.own)
+end
+
+local function HeadButton(head, i)
+  local b = CreateFrame("Button", nil, head)
+  b:SetPoint("TOPLEFT", RaidX(i) - 4, 0)
+  b:SetSize(V.raidW, V.headH)
+  b.label = Text(b, "GameFontNormal")
+  b.label:SetPoint("TOPLEFT", 4, -1)
+  b.count = Text(b, "GameFontDisableSmall")
+  b.count:SetPoint("BOTTOMLEFT", 4, 4)
+  b.sorted = b:CreateTexture(nil, "BACKGROUND")
+  b.sorted:SetPoint("TOPLEFT")
+  b.sorted:SetPoint("BOTTOMRIGHT", -4, 0)
+  Paint(b.sorted, GOLD, 0.06)
+  b:SetScript("OnClick", function() GS:Call(H.FocusRaid, H, b.raid) end)
+  Tip(b, L.RAID_FOCUS_TIP)
+  return b
 end
 
 local function BuildHeads(view)
   local head = CreateFrame("Frame", nil, view)
-  head:SetPoint("TOPLEFT")
-  head:SetSize(V.listW, V.rowH)
-  Cell(head, "GameFontNormal", V.nameX, V.nameW):SetText(L.COL_NAME)
-  Cell(head, "GameFontNormal", V.levelX, V.levelW):SetText(L.COL_LEVEL)
-  view.heads = {}
-  for i = 1, #H.RAID_KEYS do
-    local b = CreateFrame("Button", nil, head)
-    b:SetPoint("LEFT", RaidX(i) - 4, 0)
-    b:SetSize(V.raidW, V.rowH)
-    b.label = Text(b, "GameFontNormal")
-    b.label:SetPoint("LEFT", 4, 0)
-    b.underline = Underline(b, b.label)
-    b:SetScript("OnClick", function() GS:Call(H.FocusRaid, H, b.raid) end)
-    Tip(b, L.RAID_FOCUS_TIP)
-    view.heads[i] = b
+  head:SetSize(V.listW, V.headH)
+  for _, col in ipairs({ { L.COL_NAME, V.nameX }, { L.COL_LEVEL, V.levelX } }) do
+    local fs = Text(head, "GameFontNormal")
+    fs:SetPoint("BOTTOMLEFT", col[2], 4)
+    fs:SetText(col[1])
   end
+  view.head, view.heads = head, {}
+  for i = 1, #H.RAID_KEYS do view.heads[i] = HeadButton(head, i) end
 end
 
-local function BuildTable(view)
+local function CreateQuest(view)
+  local q = CreateFrame("Frame", nil, view)
+  q:SetSize(V.listW, QUEST.open.h)
+  q.frame = Boxed(q, "BACKGROUND")
+  q.frame.edge:SetAllPoints()
+  q.name = Text(q, "GameFontNormal")
+  q.name:SetPoint("TOPLEFT", V.quest.nameX, -5)
+  q.bar = Bar(q, V.bar.w, V.bar.h)
+  q.bar:SetPoint("TOPLEFT", V.quest.nameX, V.quest.barY)
+  q.tag = Text(q, "GameFontDisableSmall")
+  q.tag:SetPoint("LEFT", q.bar, "RIGHT", 7, 0)
+  q.tag:SetText(L.RAID_GOAL)
+  q.step = Text(q, "GameFontHighlight")
+  q.step:SetPoint("LEFT", V.quest.stepX, 0)
+  q.step:SetWidth(V.listW - V.quest.boxW - V.quest.stepX - 8)
+  q.check, q.checkText = H.CheckBox(q, L.RAID_DONE_BOX)
+  q.check:SetPoint("LEFT", V.listW - V.quest.boxW, 0)
+  q.check:SetScript("OnClick", function(self) GS:Call(H.TickRaid, H, self) end)
+  Tip(q.check, L.RAID_DONE_TIP)
+  return q
+end
+
+local function BuildMine(view)
+  view.mineHead, view.mineLabel = SectionHead(view, L.RAID_MINE)
+  view.mineHead:SetPoint("TOPLEFT", 0, 0)
+  view.low = Text(view, "GameFontDisable")
+  view.low:SetPoint("TOPLEFT", V.nameX, -V.labelH - 4)
+  view.low:SetWidth(V.listW - 2 * V.nameX)
+  view.low:SetText(L.RAID_LOW_LEVEL:format(H.RAID_LEVEL))
+  view.quests = {}
+  for i = 1, #H.RAID_KEYS do view.quests[i] = CreateQuest(view) end
+end
+
+local function BuildGuild(view)
+  view.guildHead, view.guildLabel = SectionHead(view, L.RAID_GUILD)
   BuildHeads(view)
-  view.list = GS.CreateScrollList(view, V.listW, V.rows * V.rowH,
+  view.list = GS.CreateScrollList(view, V.listW, V.pageH,
     { default = { create = CreateRow, update = RenderRow, height = V.rowH } })
-  view.list:SetPoint("TOPLEFT", 0, -V.rowH - 2)
   view.empty = Text(view, "GameFontDisable")
   view.empty:SetPoint("TOPLEFT", view.list, "TOPLEFT", V.nameX, -6)
   view.empty:SetText(L.RAID_EMPTY:format(H.RAID_LEVEL))
   view.hidden = Text(view, "GameFontDisableSmall")
-  view.hidden:SetPoint("TOPLEFT", view.list, "BOTTOMLEFT", V.nameX, -6)
-end
-
-local function Bar(view)
-  local bar = CreateFrame("Frame", nil, view)
-  bar:SetSize(V.bar[1], V.bar[2])
-  local edge = bar:CreateTexture(nil, "BACKGROUND")
-  edge:SetPoint("TOPLEFT", -1, 1)
-  edge:SetPoint("BOTTOMRIGHT", 1, -1)
-  edge:SetColorTexture(GOLD[1] * 0.6, GOLD[2] * 0.6, GOLD[3] * 0.6, 1)
-  local bg = bar:CreateTexture(nil, "BORDER")
-  bg:SetAllPoints()
-  bg:SetColorTexture(0.03, 0.03, 0.03, 1)
-  bar.done = bar:CreateTexture(nil, "ARTWORK")
-  bar.done:SetPoint("TOPLEFT")
-  bar.done:SetPoint("BOTTOMLEFT")
-  bar.done:SetColorTexture(FILL.done[1], FILL.done[2], FILL.done[3], 1)
-  bar.almost = bar:CreateTexture(nil, "ARTWORK")
-  bar.almost:SetPoint("TOPLEFT", bar.done, "TOPRIGHT")
-  bar.almost:SetPoint("BOTTOMLEFT", bar.done, "BOTTOMRIGHT")
-  bar.almost:SetColorTexture(FILL.almost[1], FILL.almost[2], FILL.almost[3], 1)
-  bar.text = Text(bar, "GameFontHighlight")
-  bar.text:SetPoint("CENTER")
-  return bar
-end
-
-local function BuildSummary(view)
-  view.rule = view:CreateTexture(nil, "ARTWORK")
-  view.rule:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.35)
-  view.rule:SetHeight(1)
-  view.rule:SetPoint("TOPLEFT", view.list, "BOTTOMLEFT", 0, -24)
-  view.rule:SetPoint("RIGHT", view, "RIGHT", -8, 0)
-  view.head = Text(view, "GameFontNormalLarge")
-  view.head:SetPoint("TOPLEFT", view.rule, "BOTTOMLEFT", 0, -12)
-  view.bar = Bar(view)
-  view.bar:SetPoint("TOPLEFT", view.head, "BOTTOMLEFT", 10, -10)
-  view.missing = Text(view, "GameFontHighlight")
-  view.missing:SetPoint("TOPLEFT", view.bar, "BOTTOMLEFT", 0, -14)
-  view.missing:SetPoint("RIGHT", view, "RIGHT", -8, 0)
-  view.missing:SetSpacing(4)
-end
-
-local function BuildTicks(view)
+  view.hidden:SetPoint("BOTTOMLEFT", V.nameX, 24)
   view.note = Text(view, "GameFontDisableSmall")
-  view.note:SetPoint("BOTTOMLEFT", 8, 6)
+  view.note:SetPoint("BOTTOMLEFT", V.nameX, 6)
   view.note:SetText(L.RAID_NOTE)
-  view.tickLabel = Text(view, "GameFontHighlightSmall")
-  view.tickLabel:SetPoint("BOTTOMLEFT", 8, 34)
-  view.tickLabel:SetText(L.RAID_TICKS)
-  view.ticks = {}
-  local anchor = view.tickLabel
-  for i, raid in ipairs(H.RAID_KEYS) do
-    local box, text = H.CheckBox(view, L["RAID_" .. raid])
-    box:SetPoint("LEFT", anchor, "RIGHT", i == 1 and 6 or 14, 0)
-    box.raid, box.text = raid, text
-    box:SetScript("OnClick", function(self) GS:Call(H.TickRaid, H, self) end)
-    Tip(box, L.RAID_TICK_TIP)
-    view.ticks[i], anchor = box, text
-  end
 end
 
 function H:BuildRaidView(page)
-  BuildTable(page)
-  BuildSummary(page)
-  BuildTicks(page)
+  BuildMine(page)
+  BuildGuild(page)
   page.readiness, self.raidPage = true, page
   page:SetScript("OnShow", function()
     GS:RequestRoster()
@@ -197,17 +282,88 @@ end
 H.pages = { { id = H.READINESS, title = L.VIEW_RAID, icon = H.RAID_ICON,
   build = function(page) H:BuildRaidView(page) end, refresh = function() H:Refresh() end } }
 
+local function NextText(st)
+  return "|cffffd100" .. L.RAID_NEXT .. "|r " .. L[st.next.label]
+end
+
+local function AttunedText(st)
+  return "|cff1eff00" .. CHECK .. " " .. L.RAID_ATTUNED .. (st.declared and " " .. L.RAID_BY_HAND or "") .. "|r"
+end
+
+local function RenderOpen(q, st, goal)
+  ShowBar(q.bar, st.n, st.m)
+  q.tag:SetShown(goal)
+  q.step:SetText(NextText(st))
+  q.check.raid = st.raid
+  q.check:SetChecked(false)
+end
+
+local function RenderDone(q, st)
+  ShowBar(q.bar, 0, 0)
+  q.tag:SetShown(false)
+  q.step:SetText(AttunedText(st))
+end
+
+local function RenderQuest(q, st, goal)
+  local done = st.state == "done"
+  local look = done and QUEST.done or QUEST.open
+  q:SetHeight(look.h)
+  PaintBox(q.frame, look)
+  q.name:SetText(L["RAID_" .. st.raid])
+  q.name:SetTextColor(look.name[1], look.name[2], look.name[3])
+  q.check:SetShown(not done)
+  q.checkText:SetShown(not done)
+  if done then RenderDone(q, st) else RenderOpen(q, st, goal) end
+  return look.h
+end
+
+local function RenderMine(view, model, goal)
+  local ready = H.AtRaidLevel()
+  view.low:SetShown(not ready)
+  local y = V.labelH
+  for i, q in ipairs(view.quests) do
+    local st = ready and model.mine[i]
+    q:SetShown(st and true or false)
+    if st then
+      q:SetPoint("TOPLEFT", 0, -y)
+      y = y + RenderQuest(q, st, i == goal) + V.quest.gap
+    end
+  end
+  return ready and y or V.labelH + V.lowH
+end
+
+local function PlaceGuild(view, top)
+  view.guildHead:SetPoint("TOPLEFT", 0, -top)
+  view.head:SetPoint("TOPLEFT", 0, -(top + V.labelH))
+  local listTop = top + V.labelH + V.headH + 2
+  view.list:SetPoint("TOPLEFT", 0, -listTop)
+  view.list:Resize(V.listW, math.floor((V.pageH - listTop - V.foot) / V.rowH) * V.rowH)
+end
+
 local function RenderHeads(view, model, focus)
   for i, b in ipairs(view.heads) do
-    local a = model.raids[i]
-    b.raid = a and a.raid
-    b.label:SetText(a and L["COL_" .. a.raid] or "")
-    b.underline:SetShown(b.raid ~= nil and b.raid == focus)
+    local raid = model.raids[i].raid
+    b.raid = raid
+    b.label:SetText(L["COL_" .. raid])
+    b.count:SetText(L.RAID_OF:format(H.AttunedCount(model, i)))
+    b.sorted:SetShown(i == focus)
   end
 end
 
-local function Rows(model)
-  for i, row in ipairs(model.rows) do row.odd = i % 2 == 0 end
+local function Progress(row, col) return row.raids[col].n / row.raids[col].m end
+
+local function Ahead(a, b, col, me)
+  if (a.who == me) ~= (b.who == me) then return a.who == me end
+  local pa, pb = Progress(a, col), Progress(b, col)
+  if pa ~= pb then return pa > pb end
+  if a.level ~= b.level then return a.level > b.level end
+  return a.who < b.who
+end
+
+local function Rows(model, col)
+  local me = GS:PlayerKey()
+  table.sort(model.rows, function(a, b) return Ahead(a, b, col, me) end)
+  for i, row in ipairs(model.rows) do row.odd, row.own = i % 2 == 0, row.who == me end
   return model.rows
 end
 
@@ -218,53 +374,20 @@ local function HiddenText(model)
   return parts[1] and L.RAID_HIDDEN:format(table.concat(parts, " · ")) or ""
 end
 
-local function MissingText(s)
-  if s.total > 0 and not s.missing[1] then return L.RAID_ALL end
-  local lines = {}
-  for i = 1, math.min(#s.missing, V.missing) do
-    local m = s.missing[i]
-    lines[i] = L.RAID_MISSING:format(H.ClassColorName(m.who, m.class), L[m.step.label])
-  end
-  if #s.missing > V.missing then lines[#lines + 1] = L.RAID_MORE:format(#s.missing - V.missing) end
-  return table.concat(lines, "\n")
-end
-
-local function RenderBar(bar, s)
-  local room = V.bar[1]
-  local function Fill(t, n)
-    t:SetWidth(math.max(1, room * n / math.max(1, s.total)))
-    t:SetShown(n > 0)
-  end
-  Fill(bar.done, s.done)
-  Fill(bar.almost, s.almost)
-  bar.text:SetText(L.RAID_COUNT:format(s.done, s.almost))
-end
-
-local function RenderTicks(view, model)
-  local level = Plain(SafeCall(UnitLevel, "player"), "number") or 0
-  local shown = level >= H.RAID_LEVEL
-  view.tickLabel:SetShown(shown)
-  for i, box in ipairs(view.ticks) do
-    local st = model.mine[i]
-    local done = st and st.state == "done" or false
-    box:SetChecked(done)
-    if done then box:Disable() else box:Enable() end
-    box:SetShown(shown)
-    box.text:SetShown(shown)
-  end
+local function GoalColumn(model)
+  local goal = GS:Goal()
+  return goal and goal.kind == "raid" and H.RaidColumn(model, goal.raid) or nil
 end
 
 function H:RenderRaid(view)
   local model = self:ReadinessModel()
-  local summary = H.RaidSummary(model, self:Settings().raidFocus)
-  RenderHeads(view, model, summary.raid)
-  view.list:SetData(Rows(model))
+  local goal = GoalColumn(model)
+  local focus = H.RaidColumn(model, self:Settings().raidFocus) or goal or 1
+  PlaceGuild(view, RenderMine(view, model, goal) + V.gap)
+  RenderHeads(view, model, focus)
+  view.list:SetData(Rows(model, focus))
   view.empty:SetShown(not model.rows[1])
   view.hidden:SetText(HiddenText(model))
-  view.head:SetText(L.RAID_HEAD:format(L["RAID_" .. summary.raid]))
-  RenderBar(view.bar, summary)
-  view.missing:SetText(MissingText(summary))
-  RenderTicks(view, model)
 end
 
 function H:FocusRaid(raid)

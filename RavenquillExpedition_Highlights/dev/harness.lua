@@ -295,7 +295,7 @@ advance(4 * 3600)
 fire("ENCOUNTER_END", 664, "Magmadar", 9, 40, 1)
 local mag = lastOf("boss")
 check(not printedSince(raidMark):find("– mit 2 aus der Gilde", 1, true) and not H:Shown(luci) and not H:Shown(mag),
-  "raid boss kills are records for the weekly goal: no chat line, no chronicle line")
+  "raid boss kills are records: no chat line, no chronicle line")
 check(luciFirst and luciFirst.what == "boss" and luciFirst.enc == 663 and luciFirst.grp and H:Shown(luciFirst)
   and printedSince(raidMark):find("Erster Kill der Gilde|r: |cffffd100Lucifron|r (Geschmolzener Kern)!", 1, true),
   "the guild's first Lucifron is a 'first in the guild' line of its own, reported for the raid")

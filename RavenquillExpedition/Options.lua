@@ -79,6 +79,7 @@ function ns.SetAtlas(tex, atlas)
   if type(info) ~= "table" or type(tex.SetAtlas) ~= "function" then return false end
   return (pcall(tex.SetAtlas, tex, atlas))
 end
+GS.SetAtlas = ns.SetAtlas
 
 local function AtlasOr(tex, atlas, r, g, b, a)
   if not ns.SetAtlas(tex, atlas) then tex:SetColorTexture(r, g, b, a) end

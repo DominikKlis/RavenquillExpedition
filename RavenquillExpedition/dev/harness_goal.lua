@@ -64,7 +64,7 @@ do
     "without the rank permissions API only the guild master counts")
 end
 
-section("Weekly goal: officers set it, the core carries it to every client")
+section("Next raid: officers set it, the core carries it to every client, and it stands until replaced")
 do
   local world = { epoch = SUNDAY_9PM, setup = Released }
   local sched, bus, by = Guild({ { "Ole Fichtental", rank = OFFICER }, { "Rika Steinbeck" }, { "Hanne Moosgrund" },
@@ -77,20 +77,20 @@ do
     "without a goal, logins cost no goal message and nobody shows one")
 
   check(rika.RQ:SetGoal({ kind = "raid", raid = "mc" }) == false, "a member who is not an officer cannot set a goal")
-  check(ole.RQ:SetGoal({ kind = "runs", target = 0 }) == false and ole.RQ:SetGoal({ kind = "raid", raid = "karazhan" }) == false
-    and ole.RQ:SetGoal({ kind = "duels", target = 5 }) == false, "a goal outside the kinds and their ranges is refused")
+  check(ole.RQ:SetGoal({ kind = "runs", target = 10 }) == false and ole.RQ:SetGoal({ kind = "levels", target = 25 }) == false
+    and ole.RQ:SetGoal({ kind = "raid", raid = "karazhan" }) == false and ole.RQ:SetGoal({ kind = "duels", target = 5 }) == false,
+    "only a raid the addon knows can be the next raid: runs, levels and unknown raids are refused")
   sched:advance(10)
   check(GoalMessages(bus, 0) == 0 and All(online, function(c) return c.RQ:Goal() == nil end), "and none of that is sent")
 
   local mark = sched.t
-  check(ole.RQ:SetGoal({ kind = "raid", raid = "mc" }) == true, "an officer sets 'Molten Core: all bosses'")
+  check(ole.RQ:SetGoal({ kind = "raid", raid = "mc" }) == true, "an officer sets Molten Core as the next raid")
   sched:advance(5)
   local ok, who = All(online, function(c) return Shows(c, "raid", { raid = "mc" }, "Ole Fichtental") end)
   check(ok, "every client shows the officer's goal (" .. (who or "all") .. ")")
   check(GoalMessages(bus, mark) == 1, "setting it costs exactly one guild message: " .. GoalMessages(bus, mark))
 
-  local week = ole.RQ:Goal().week
-  rika.RQ.Comm.tags.G:Send("g", { kind = "levels", target = 20, by = "Rika Steinbeck", week = week, ver = rika.RQ:Now() })
+  rika.RQ.Comm.tags.G:Send("g", { kind = "raid", raid = "naxx", by = "Rika Steinbeck", week = 1, ver = rika.RQ:Now() })
   sched:advance(30)
   ok, who = All({ ole, hanne, bodo }, function(c) return Shows(c, "raid", { raid = "mc" }, "Ole Fichtental") end)
   check(ok and GoalMessages(bus, mark, function(e) return e.sender == "Rika Steinbeck" end) == 1,
@@ -124,37 +124,44 @@ do
   online[#online + 1] = tamo
 
   mark = sched.t
-  check(bodo.RQ:SetGoal({ kind = "runs", target = 15 }) == true, "a second officer sets a newer goal")
+  check(bodo.RQ:SetGoal({ kind = "raid", raid = "ony" }) == true, "a second officer sets a newer next raid")
   sched:advance(5)
-  ok, who = All(online, function(c) return Shows(c, "runs", { target = 15 }, "Bodo Kesselring") end)
+  ok, who = All(online, function(c) return Shows(c, "raid", { raid = "ony" }, "Bodo Kesselring") end)
   check(ok and GoalMessages(bus, mark) == 1, "the newer goal replaces the old one everywhere, again for one message ("
     .. (who or "all") .. ", " .. GoalMessages(bus, mark) .. ")")
   local olesMessage
   for _, e in ipairs(bus.log) do if e.sender == "Ole Fichtental" and e.msg:sub(1, 2) == "G;" then olesMessage = e.msg end end
   hanne.fire("CHAT_MSG_ADDON", "RQE1", olesMessage, "GUILD", "Ole Fichtental-Realm")
   sched:advance(30)
-  check(Shows(hanne, "runs", { target = 15 }, "Bodo Kesselring"), "the older goal heard again does not come back")
-  check(bodo.RQ:SetGoal({ kind = "levels", target = 30 }) == true, "the same officer changes the goal again")
+  check(Shows(hanne, "raid", { raid = "ony" }, "Bodo Kesselring"), "the older goal heard again does not come back")
+  check(bodo.RQ:SetGoal({ kind = "raid", raid = "aq40" }) == true, "the same officer changes the next raid again")
   sched:advance(5)
-  ok, who = All(online, function(c) return Shows(c, "levels", { target = 30 }, "Bodo Kesselring") end)
+  ok, who = All(online, function(c) return Shows(c, "raid", { raid = "aq40" }, "Bodo Kesselring") end)
   check(ok, "and that replaces their earlier one (" .. (who or "all") .. ")")
 
   local toMidnight = SUNDAY_9PM + 3 * 3600 - bodo.RQ:Now()
-  sched:advance(toMidnight - 30)
-  check(Shows(hanne, "levels", { target = 30 }, "Bodo Kesselring"), "on Sunday at 23:59 the goal still stands")
-  sched:advance(60)
-  ok, who = All(online, function(c) return c.RQ:Goal() == nil end)
-  check(ok, "at the start of Monday it has ended on every client (" .. (who or "all") .. ")")
+  sched:advance(toMidnight + 60)
+  ok, who = All(online, function(c) return Shows(c, "raid", { raid = "aq40" }, "Bodo Kesselring") end)
+  check(ok, "on Monday the next raid still stands on every client: it does not end with the week (" .. (who or "all") .. ")")
+  sched:advance(9 * 86400)
   hanne.fire("PLAYER_LOGIN")
-  check(hanne.RQ:Goal() == nil and next(hanne.env.RavenquillExpeditionDB.goals[hanne.RQ:GuildKey()]) == nil,
-    "and the next login drops last week's goal from the saved variables")
-  check(bodo.RQ:SetGoal({ kind = "raid", raid = "bwl" }) == true, "an officer can set the new week's goal")
+  check(Shows(hanne, "raid", { raid = "aq40" }, "Bodo Kesselring")
+    and hanne.env.RavenquillExpeditionDB.goals[hanne.RQ:GuildKey()]["Bodo Kesselring"] ~= nil,
+    "nine days on, a login keeps it in the saved variables and shows it")
+  local late = Join(sched, bus, "Lene Wiesental", nil, world)
+  for _, c in ipairs(online) do c.fire("GUILD_ROSTER_UPDATE") end
+  mark = sched.t
+  late.login()
+  sched:advance(150)
+  check(Shows(late, "raid", { raid = "aq40" }, "Bodo Kesselring") and GoalMessages(bus, mark) == 1,
+    "a guildmate who logs in weeks later still learns it, from one answer: " .. GoalMessages(bus, mark))
+  check(bodo.RQ:SetGoal({ kind = "raid", raid = "bwl" }) == true, "an officer moves the guild on to the next raid")
   sched:advance(5)
   ok, who = All(online, function(c) return Shows(c, "raid", { raid = "bwl" }, "Bodo Kesselring") end)
   check(ok, "and every client takes it (" .. (who or "all") .. ")")
   local errors = 0
   for _, c in pairs(by) do errors = errors + #c.errors end
-  check(errors + #mira.errors + #tamo.errors == 0, "no Lua errors")
+  check(errors + #mira.errors + #tamo.errors + #late.errors == 0, "no Lua errors")
 end
 
 Kit.finish()

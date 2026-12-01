@@ -115,28 +115,28 @@ do
   check(select(2, hanne.RQ:OverviewShown()) == "Board", "a click on a feed line opens the module's page")
 end
 
-section("Home: without a goal, officers are offered one above the same sections")
+section("Home: without a next raid, officers are offered to set one above the same sections")
 do
   local home = Home(ole)
   local headings, first = Headings(home)
-  check(Shown(home.goal) and home.goal.title:GetText() == "Expeditionsziel der Woche" and Shown(home.goal.none)
-    and home.goal.none:GetText() == "Für diese Woche gibt es noch kein Ziel." and Shown(home.goal.set)
-    and home.goal.set:GetText() == "Ziel festlegen" and not Shown(home.goal.change) and not Shown(home.goal.bar),
-    "an officer sees the goal box with 'Ziel festlegen'")
+  check(Shown(home.goal) and home.goal.title:GetText() == "Nächster Schlachtzug" and Shown(home.goal.none)
+    and home.goal.none:GetText() == "Noch kein nächster Schlachtzug festgelegt." and Shown(home.goal.set)
+    and home.goal.set:GetText() == "Nächsten Schlachtzug festlegen" and not Shown(home.goal.change) and home.goal.bar == nil,
+    "an officer sees the box with 'Nächsten Schlachtzug festlegen' and no progress bar")
   check(headings == "Gerade online" and Layout.Rect(home.goal.title).top - Layout.Rect(first).top >= 56,
     "the sections follow below the goal box: " .. headings)
 end
 
-section("Home: the officer's goal picker")
+section("Home: the officer's next raid picker")
 do
   local home = Home(ole)
   Click(home.goal.set)
   local picker = home.picker
   local controls = picker.panel.controls
-  local raid, setRaid, runs, setRuns = controls[2], controls[3], controls[5], controls[6]
-  check(Shown(picker) and not Shown(home.book) and picker.title:GetText() == "Expeditionsziel der Woche festlegen"
-    and raid.value:GetText() == "Geschmolzener Kern" and runs.value:GetText() == "10" and controls[8].value:GetText() == "25",
-    "'Ziel festlegen' opens the picker: a raid (Molten Core first), 10 runs, 25 levels")
+  local raid, setRaid = controls[1], controls[2]
+  check(Shown(picker) and not Shown(home.book) and picker.title:GetText() == "Nächsten Schlachtzug festlegen"
+    and #controls == 2 and raid.value:GetText() == "Geschmolzener Kern",
+    "the picker offers only a raid, Molten Core first, and a button to set it (" .. #controls .. " controls)")
   Click(picker.back)
   check(not Shown(picker) and Shown(home.book) and ole.RQ:Goal() == nil, "'« Zurück' leaves without setting anything")
   Click(home.goal.set)
@@ -145,43 +145,22 @@ do
   Click(setRaid)
   local goal = ole.RQ:Goal()
   check(goal and goal.kind == "raid" and goal.raid == "ony" and goal.setBy == "Ole Fichtental" and not Shown(picker)
-    and Shown(home.book), "'Dieses Ziel festlegen' sets 'Onyxia: all bosses' and goes back to the home")
-  check(home.goal.label:GetText() == "Onyxias Hort: alle Bosse" and home.goal.left:GetText() == "noch 5 Tage"
-    and Shown(home.goal.bar) and Shown(home.goal.change) and not Shown(home.goal.set),
-    "the home shows the goal, the days left of the week (Wednesday: 5) and 'Ändern' for the officer")
+    and Shown(home.book), "'Als nächsten Schlachtzug festlegen' sets Onyxia and goes back to the home")
+  check(home.goal.label:GetText() == "Onyxias Hort" and home.goal.left == nil
+    and Shown(home.goal.change) and not Shown(home.goal.set),
+    "the home names the raid, with no days left, and 'Ändern' for the officer: " .. tostring(home.goal.label:GetText()))
   Click(home.goal.change)
-  check(Shown(picker) and raid.value:GetText() == "Onyxias Hort", "'Ändern' reopens the picker on the current goal")
-  Click(runs.plus); Click(runs.plus)
-  Click(setRuns)
+  check(Shown(picker) and raid.value:GetText() == "Onyxias Hort", "'Ändern' reopens the picker on the current raid")
+  Click(raid.plus)
+  Click(setRaid)
   goal = ole.RQ:Goal()
-  check(goal and goal.kind == "runs" and goal.target == 12 and home.goal.label:GetText() == "12 Dungeonläufe mit Gildenmitgliedern",
-    "a number of runs, raised twice from 10, replaces the raid: " .. tostring(home.goal.label:GetText()))
+  check(goal and goal.raid == "bwl" and home.goal.label:GetText() == "Pechschwingenhort",
+    "a new raid replaces the old one: " .. tostring(home.goal.label:GetText()))
   sched:advance(15)
   local other = Home(hanne)
-  check(Shown(other.goal) and other.goal.label:GetText() == "12 Dungeonläufe mit Gildenmitgliedern"
+  check(Shown(other.goal) and other.goal.label:GetText() == "Pechschwingenhort"
     and not Shown(other.goal.change) and not Shown(other.goal.set),
-    "a member's home shows the officer's goal read-only, without 'Ändern' or 'Ziel festlegen'")
-end
-
-section("Home: the progress bar reads the modules' GoalProgress")
-do
-  local home = Home(hanne)
-  local bar = home.goal.bar
-  check(bar.text:GetText() == "Den Fortschritt zählen die Gilden-Highlights" and not Shown(bar.fill),
-    "with no module counting, the bar says who would count it: " .. tostring(bar.text:GetText()))
-  local done = 3
-  function hanneMods.board:GoalProgress(goal) if goal.kind == "runs" then return done, goal.target end end
-  Home(hanne)
-  check(bar.text:GetText() == "3 von 12 Läufen" and Shown(bar.fill) and math.abs(bar.fill._w - 410 * 3 / 12) < 0.01,
-    "a module's count fills the bar: " .. tostring(bar.text:GetText()) .. ", " .. tostring(bar.fill._w))
-  done = 7
-  Home(hanne)
-  check(bar.text:GetText() == "7 von 12 Läufen" and math.abs(bar.fill._w - 410 * 7 / 12) < 0.01, "more runs move the bar on")
-  done = 15
-  Home(hanne)
-  check(bar.text:GetText() == "Geschafft! 12 von 12 Läufen" and math.abs(bar.fill._w - 410) < 0.01,
-    "reaching the target says so and the bar stays full: " .. tostring(bar.text:GetText()))
-  hanneMods.board.GoalProgress = nil
+    "a member's home shows the officer's next raid read-only, without 'Ändern' or the set button")
 end
 
 section("Home: 'Jetzt in der Gilde' lists what modules offer to do now, each card opened by a click on it")
@@ -226,8 +205,9 @@ do
   local shown = select(2, Cards(home):gsub("Halt ", ""))
   check(shown == 2 and Headings(home) == "Jetzt in der Gilde | Neu am Brett | Gerade online",
     "at most two cards, so the feed and the online list keep their room: " .. shown .. " cards; " .. Headings(home))
-  check(select(2, Feed(home.feeds.Board):gsub("»", "")) == 3 and select(2, Online(home):gsub(" | ", "")) == 2,
-    "under the goal and two cards, the feed and the online list each keep three lines: " .. Online(home))
+  local feedLines, onlineLines = select(2, Feed(home.feeds.Board):gsub("»", "")), select(2, Online(home):gsub(" | ", "")) + 1
+  check(feedLines >= 3 and onlineLines >= 3,
+    "under the goal and two cards, the feed and the online list each keep at least three lines: " .. feedLines .. " and " .. onlineLines)
   function hanneMods.coach:OverviewNow() error("Kutsche kaputt") end
   local errorsBefore = #hanne.errors
   home = Home(hanne)

@@ -3,44 +3,16 @@ local GS = ns.GS
 local L = GS.OverviewL
 local Text = ns.Text
 
-local BAR = { width = 410, height = 18 }
-local HEIGHT = { goal = 78, none = 56 }
-local FILL = { going = { 0.62, 0.43, 0.08 }, done = { 0.2, 0.52, 0.22 } }
+local HEIGHT = 56
 local RAIDS = GS.GOAL_RAIDS
 
 local function IAmOfficer() return GS:IsOfficer(GS:PlayerKey()) == true end
 
-function ns.GoalLabel(goal)
-  local kind = GS.GOAL_KINDS[goal.kind]
-  if kind.raid then return L[kind.label]:format(L["RAID_" .. goal.raid]) end
-  return L[kind.label]:format(goal.target)
-end
+function ns.GoalLabel(goal) return L["RAID_" .. goal.raid] end
 
-local function Bar(parent)
-  local bar = CreateFrame("Frame", nil, parent)
-  bar:SetSize(BAR.width, BAR.height)
-  local edge = bar:CreateTexture(nil, "BACKGROUND")
-  edge:SetPoint("TOPLEFT", -1, 1)
-  edge:SetPoint("BOTTOMRIGHT", 1, -1)
-  edge:SetColorTexture(ns.GOLD[1] * 0.6, ns.GOLD[2] * 0.6, ns.GOLD[3] * 0.6, 1)
-  local bg = bar:CreateTexture(nil, "BORDER")
-  bg:SetAllPoints()
-  bg:SetColorTexture(0.03, 0.03, 0.03, 1)
-  bar.fill = bar:CreateTexture(nil, "ARTWORK")
-  bar.fill:SetPoint("TOPLEFT")
-  bar.fill:SetPoint("BOTTOMLEFT")
-  bar.text = Text(bar, "GameFontHighlight", "CENTER")
-  bar.text:SetPoint("CENTER")
-  return bar
-end
-
-local function BuildProgress(s)
+local function BuildRaid(s)
   s.label = Text(s, "GameFontHighlightMedium")
-  s.label:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 12, -8)
-  s.bar = Bar(s)
-  s.bar:SetPoint("TOPLEFT", s.label, "BOTTOMLEFT", 0, -8)
-  s.left = Text(s, "GameFontDisable")
-  s.left:SetPoint("LEFT", s.bar, "RIGHT", 18, 0)
+  s.label:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 12, -10)
   s.about = CreateFrame("Frame", nil, s)
   s.about:SetAllPoints(s.label)
   s.about:EnableMouse(true)
@@ -64,7 +36,7 @@ function ns.BuildGoalSection(parent, onPick)
   s.title:SetText(L.GOAL_TITLE)
   s.change = ns.TextLink(s, L.GOAL_CHANGE, onPick)
   s.change.text:SetPoint("TOPRIGHT", -4, -3)
-  BuildProgress(s)
+  BuildRaid(s)
   BuildEmpty(s, onPick)
   s.none:SetText(L.GOAL_NONE)
   local rule = s:CreateTexture(nil, "ARTWORK")
@@ -75,26 +47,13 @@ function ns.BuildGoalSection(parent, onPick)
   return s
 end
 
-local function RenderBar(bar, goal, current, total)
-  bar.fill:SetShown((current or 0) > 0)
-  if not current then return bar.text:SetText(L.GOAL_NO_PROGRESS) end
-  local done = current >= total
-  local c = done and FILL.done or FILL.going
-  bar.fill:SetColorTexture(c[1], c[2], c[3], 1)
-  bar.fill:SetWidth(math.max(1, BAR.width * current / total))
-  local text = L[GS.GOAL_KINDS[goal.kind].unit]:format(current, total)
-  bar.text:SetText(done and L.GOAL_DONE:format(text) or text)
-end
-
-local function DaysLeft(left) return left <= 1 and L.GOAL_LAST_DAY or L.GOAL_DAYS_LEFT:format(left) end
-
 local function ShowParts(s, goal, officer)
-  for _, part in ipairs({ s.label, s.bar, s.left, s.about }) do part:SetShown(goal ~= nil) end
+  for _, part in ipairs({ s.label, s.about }) do part:SetShown(goal ~= nil) end
   s.none:SetShown(goal == nil)
   s.set:SetShown(goal == nil)
   s.change:SetShown(goal ~= nil and officer)
   s.change.text:SetShown(goal ~= nil and officer)
-  s:SetHeight(goal and HEIGHT.goal or HEIGHT.none)
+  s:SetHeight(HEIGHT)
 end
 
 function ns.RenderGoalSection(s)
@@ -103,39 +62,22 @@ function ns.RenderGoalSection(s)
   s:SetShown(goal ~= nil or officer)
   if not (goal or officer) then return nil end
   ShowParts(s, goal, officer)
-  if goal then
-    s.label:SetText(ns.GoalLabel(goal))
-    RenderBar(s.bar, goal, GS:GoalProgress(goal))
-    s.left:SetText(DaysLeft(GS.Week(GS:Now()).left))
-  end
-  return goal and HEIGHT.goal or HEIGHT.none
+  if goal then s.label:SetText(ns.GoalLabel(goal)) end
+  return HEIGHT
 end
 
 local function IndexOf(list, v)
   for i, x in ipairs(list) do if x == v then return i end end
 end
 
-local function Choice(pick, kind, label, range)
-  local spec = GS.GOAL_KINDS[kind]
-  local o = { type = "range", label = label, min = spec.min, max = spec.max, step = spec.step, valueWidth = range and range.width,
-    display = range and range.display, get = function() return pick[kind] end, set = function(v) pick[kind] = v end }
-  if range then o.min, o.max = 1, range.n end
-  return o
-end
-
-local function Apply(pick, kind, onDone)
-  return { type = "button", label = L.GOAL_APPLY, func = function()
-    local raid = kind == "raid" and RAIDS[pick.raid] or nil
-    if GS:SetGoal({ kind = kind, raid = raid, target = not raid and pick[kind] or nil }) then onDone() end
-  end }
-end
-
 local function PickerOptions(pick, onDone)
-  local raids = { n = #RAIDS, width = 170, display = function(i) return L["RAID_" .. RAIDS[i]] end }
   return {
-    { type = "header", label = L.GOAL_PICK_RAID }, Choice(pick, "raid", L.GOAL_RAID_LABEL, raids), Apply(pick, "raid", onDone),
-    { type = "header", label = L.GOAL_PICK_RUNS }, Choice(pick, "runs", L.GOAL_COUNT_LABEL), Apply(pick, "runs", onDone),
-    { type = "header", label = L.GOAL_PICK_LEVELS }, Choice(pick, "levels", L.GOAL_COUNT_LABEL), Apply(pick, "levels", onDone),
+    { type = "range", label = L.GOAL_RAID_LABEL, min = 1, max = #RAIDS, step = 1, valueWidth = 170,
+      display = function(i) return L["RAID_" .. RAIDS[i]] end,
+      get = function() return pick.raid end, set = function(v) pick.raid = v end },
+    { type = "button", label = L.GOAL_APPLY, func = function()
+      if GS:SetGoal({ kind = "raid", raid = RAIDS[pick.raid] }) then onDone() end
+    end },
   }
 end
 
@@ -163,10 +105,8 @@ function ns.BuildGoalPicker(parent, onDone)
 end
 
 function ns.SeedGoalPicker(p)
-  local goal, kinds = GS:Goal(), GS.GOAL_KINDS
+  local goal = GS:Goal()
   p.pick.raid = IndexOf(RAIDS, goal and goal.raid or "mc")
-  p.pick.runs = goal and goal.kind == "runs" and goal.target or kinds.runs.default
-  p.pick.levels = goal and goal.kind == "levels" and goal.target or kinds.levels.default
 end
 
 function ns.RenderGoalPicker(p) p.panel.refreshAll() end
