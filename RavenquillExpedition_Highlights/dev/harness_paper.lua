@@ -132,7 +132,7 @@ local function WholeUnits(text, paragraphs)
 end
 
 local function LeadText(lead)
-  return Squash((lead.columns[1]:GetText() or "") .. " " .. (lead.columns[2]:GetText() or ""))
+  return Squash(lead.text:GetText() or "")
 end
 
 local function Cut(paper)
@@ -177,7 +177,7 @@ end
 local function MainRight(paper)
   local right = 0
   local lead = paper.lead
-  for _, fs in ipairs({ lead.head, lead.dek, lead.columns[1], lead.columns[2], paper.second.body, paper.third.body }) do
+  for _, fs in ipairs({ lead.head, lead.dek, lead.text, paper.second.body, paper.third.body }) do
     if fs:IsShown() and (fs:GetText() or "") ~= "" then right = math.max(right, R(fs).right) end
   end
   return right
@@ -191,7 +191,7 @@ local function SidebarRight(paper)
 end
 
 local function LeadBottom(lead)
-  return math.min(R(lead.photo.frame).bottom, R(lead.columns[1]).bottom, R(lead.columns[2]).bottom)
+  return math.min(R(lead.photo.frame).bottom, R(lead.text).bottom)
 end
 
 local function SideBySide(paper)
@@ -377,11 +377,9 @@ local function Woodcut(H, photo, size)
     and tint[1] > tint[2] and tint[2] > tint[3] and Same(ink, H.INK) and ink[4] == 1
 end
 
-local function Columns(lead, scale)
-  local frame, a, b = R(lead.photo.frame), R(lead.columns[1]), R(lead.columns[2])
-  local gap, head = SPEC.colGap * scale, R(lead.head)
-  return Near(a.left, frame.right + gap) and Near(b.left, a.right + gap) and Near(a.top, frame.top) and Near(b.top, a.top)
-    and Near(a.width, b.width) and Near(b.right, head.right)
+local function Beside(lead, scale)
+  local frame, text, head = R(lead.photo.frame), R(lead.text), R(lead.head)
+  return Near(text.left, frame.right + SPEC.colGap * scale) and Near(text.top, frame.top) and Near(text.right, head.right)
 end
 
 local function Leading(fs, size, lineHeight)
@@ -430,10 +428,9 @@ do
   local cap, frame = R(lead.photo.caption), R(lead.photo.frame)
   check(lead.photo.caption:GetText() == paper.issue.lead.caption and cap.top <= frame.bottom and lead.photo.caption._fontSize == 12
     and Near((cap.left + cap.right) / 2, (frame.left + frame.right) / 2), "its 12 px caption is centred under it")
-  check(Columns(lead, 1), "the lead body runs in two equal text columns beside the picture, 18 px apart")
-  check(Leading(lead.columns[1], 15, 1.45) and Leading(lead.columns[2], 15, 1.45), "the lead body is 15 px with a 1.45 line height")
-  check(LeadText(lead) == Squash(table.concat(paper.issue.lead.body, " ")) and (lead.columns[2]:GetText() or "") ~= "",
-    "the whole lead body flows from the first column into the second")
+  check(Beside(lead, 1), "the lead body is one text 18 px right of the picture, out to the headline's right edge")
+  check(Leading(lead.text, 15, 1.45), "the lead body is 15 px with a 1.45 line height")
+  check(LeadText(lead) == Squash(table.concat(paper.issue.lead.body, " ")), "the whole lead body stands in that one text")
   check(SideBySide(paper) and paper.third.head:GetText() == paper.issue.extra[1].head
     and paper.third.kicker:GetText() == H.Upper(paper.issue.extra[1].kicker), "two stories side by side under the lead")
   local pr, sec, third = R(paper.pairRule), R(paper.second.head), R(paper.third.head)
@@ -454,7 +451,7 @@ do
     "times are 12 px, item texts 14 px")
   check(Morpheus(H, { lead.head, paper.second.head, paper.third.head, paper.brief.title, paper.masthead.text }),
     "headlines and the In Kürze heading ask for Morpheus")
-  check(Body(H, { lead.columns[1], lead.dek, lead.kicker, paper.second.body, item.text, item.time, paper.meta.left }),
+  check(Body(H, { lead.text, lead.dek, lead.kicker, paper.second.body, item.text, item.time, paper.meta.left }),
     "body, dek, kickers, brief and meta use the UI font")
   local twice = nil
   for _, it in ipairs(paper.brief.items) do
@@ -481,22 +478,32 @@ do
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
-Kit.section("Lead columns: a long lead story balances over both columns, whole sentences only")
+Kit.section("Lead text: a long lead story stays in one text beside the picture, never split into columns")
 do
   local long = LayoutClient("Mira Sturmfeder")
   for i, boss in ipairs({ "Emeriss", "Lethon", "Taerar", "Ysondre" }) do
     Heard(long, { E("boss", "Bodo Kesselring", At(20, 18, 20) + i * 400, { inst = "Dämmerwald", boss = boss, enc = 3110 + i, first = true, lvl = 60 }) })
   end
   local _, lpaper = OpenSized(long, 640, 640)
-  local cols = lpaper.lead.columns
-  local a, b = R(cols[1]), R(cols[2])
-  check((cols[1]:GetText() or "") ~= "" and (cols[2]:GetText() or "") ~= "" and a.height >= b.height,
-    ("the first column is filled first, the second takes the rest (%.0f / %.0f px)"):format(a.height, b.height))
-  check(a.height - b.height <= cols[1]._fontSize * Layout.LINE_EM + cols[1]._spacing + 0.5,
-    "the two columns end within one line of each other")
-  check(Columns(lpaper.lead, SPEC.small) and #Offenders(long, lpaper) == 0 and Cut(lpaper) == nil,
-    "both stand beside the picture, nothing leaves the page or is cut")
+  local lead = lpaper.lead
+  check(LeadText(lead) ~= "" and LeadText(lead) == Squash(lead.shown) and Beside(lead, SPEC.small),
+    "the story runs in one text beside the picture (" .. LeadText(lead):sub(1, 60) .. ")")
+  check(#Offenders(long, lpaper) == 0 and Cut(lpaper) == nil, "nothing leaves the page or is cut")
   check(#long.errors == 0, "no Lua errors (" .. tostring(long.errors[1]) .. ")")
+end
+
+Kit.section("Lead text: the sentences of a lead story stay together, none is broken off into a second column")
+do
+  local c, _, paper = Busy()
+  local lead = paper.lead
+  for _, text in ipairs({ "Die Schlachtzüge der Gilde dürften sich über Verstärkung freuen.",
+    "Um 08:59 Uhr fiel der erste Boss. Wie weit es danach ging, verrät das Gildenbuch nicht. "
+      .. "Ängis Waldbach war dabei Stufe 38. Beim nächsten Besuch kennt Ängis Waldbach den Weg." }) do
+    lead.body = { text }
+    c.H.FlowPaper(paper)
+    check(lead.text:GetText() == text and Beside(lead, 1), ("the whole story in one text (%s)"):format(tostring(lead.text:GetText())))
+  end
+  check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
 Kit.section("Window: 900 wide, at most 780 high and 90% of the screen, sized to the issue, smaller type on a small screen")
@@ -519,8 +526,11 @@ do
   check(qr.width == 900 and qr.height < r.height and qr.height >= quiet.H.WINDOW_MIN_H and #Offenders(quiet, qf.paper) == 0
     and Cut(qf.paper) == nil, ("a quiet day gives a shorter sheet, nothing cut (%.0fx%.0f against %.0f)"):format(qr.width, qr.height,
       r.height))
-  check(not qf.paper.third.head:IsShown() and Near(R(qf.paper.second.body).width, SPEC.mainW),
+  local full = 900 - 2 * SPEC.side
+  check(not qf.paper.third.head:IsShown() and Near(R(qf.paper.second.body).width, full),
     "without a third story the second one takes both columns")
+  check(not qf.paper.brief.box:IsShown() and not qf.paper.sideRule:IsShown() and Near(R(qf.paper.lead.head).width, full),
+    ("without short reports there is no empty In Kürze column, the stories take its room (%.0f px)"):format(R(qf.paper.lead.head).width))
   local small, sf = Busy("Tamo Eichengrund", "deDE", function(env) Layout.Pin(env.UIParent, 0, 0, 1024, 600) end)
   local sr = R(sf)
   check(sr.width == 900 and sr.height <= 540, ("on a 1024x600 screen the window keeps to 90%% of the height (%dx%d)"):format(sr.width,
@@ -528,11 +538,11 @@ do
   local soff, scut = Offenders(small, sf.paper), Cut(sf.paper)
   check(#soff == 0 and scut == nil, "at 1024x600 too every text on the paper, none cut (" .. (soff[1] or tostring(scut)) .. ")")
   local low, s = sf.paper.lead, SPEC.small
-  check(sf.paper.scale == s and low.head._fontSize == 34 * s and low.columns[1]._fontSize == 15 * s
+  check(sf.paper.scale == s and low.head._fontSize == 34 * s and low.text._fontSize == 15 * s
     and sf.paper.brief.items[1].text._fontSize == 14 * s and Woodcut(small.H, low.photo, SPEC.icon * s),
     ("there every size shrinks by one factor: headline and body %.1f/%.2f px, a %.1f px picture"):format(low.head._fontSize,
-      low.columns[1]._fontSize, R(low.photo.frame).width))
-  check(Columns(low, s) and SidebarRight(sf.paper) and SideBySide(sf.paper) and TimeAbove(sf.paper, small.H)
+      low.text._fontSize, R(low.photo.frame).width))
+  check(Beside(low, s) and SidebarRight(sf.paper) and SideBySide(sf.paper) and TimeAbove(sf.paper, small.H)
     and Near(R(sf.paper).right - R(sf.paper.sideRule).left, SPEC.side + SPEC.sideW * s) and MetaRow(sf.paper),
     "and the same grid inside the same 34 px margins: the fixed parts scaled, the story columns share the rest")
   check(#c.errors == 0 and #small.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or small.errors[1]) .. ")")
@@ -660,11 +670,9 @@ local function Covered(c, paper, button)
 end
 
 local function UnderWords(lead, br)
-  for _, col in ipairs(lead.columns) do
-    local r = R(col)
-    if (col:GetText() or "") ~= "" and br.left < r.right and r.left < br.right and br.top > r.bottom then return false end
-  end
-  return br.left >= R(lead.columns[1]).left - 0.5
+  local r = R(lead.text)
+  if (lead.text:GetText() or "") ~= "" and br.left < r.right and r.left < br.right and br.top > r.bottom then return false end
+  return br.left >= r.left - 0.5
 end
 
 Kit.section("Empty paper: 'Testeinträge hinzufügen' is an inked box under the lead's last words")
@@ -679,7 +687,7 @@ do
       and b.label._fontSize >= 15 * SPEC.small and InkEdges(c, b) == 8,
       "a plain button, no red template: ink words framed by a double ink rule" .. tag)
     local floor = paper.pairRule:IsShown() and R(paper.pairRule).top or R(f.footerRule).top
-    check(UnderWords(lead, br) and br.right <= R(paper.sideRule).left and br.bottom >= floor,
+    check(UnderWords(lead, br) and not paper.sideRule:IsShown() and br.right <= R(lead.head).right and br.bottom >= floor,
       "it sits under the lead's last words, inside the main column, above the next story or the footer" .. tag)
     local covered = Covered(c, paper, b)
     check(Layout.Inside(br, R(b.label)) and not Layout.Truncated(b.label) and covered == "none",

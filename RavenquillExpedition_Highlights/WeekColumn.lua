@@ -28,6 +28,17 @@ local function SetHonor(slot, honor)
   slot.why:SetText(honor and honor.why or "")
 end
 
+function H.SideColumnWanted(paper)
+  local issue = paper.issue
+  return paper.week.shown or (issue ~= nil and ((issue.brief or {})[1] ~= nil or (issue.more or 0) > 0))
+end
+
+function H.ShowSideColumn(paper, shown)
+  paper.sideRule:SetShown(shown)
+  paper.week.box:SetShown(shown and paper.week.shown)
+  paper.brief.box:SetShown(shown and not paper.week.shown)
+end
+
 function H.FillWeekColumn(paper, week)
   local col = paper.week
   col.shown = week ~= nil

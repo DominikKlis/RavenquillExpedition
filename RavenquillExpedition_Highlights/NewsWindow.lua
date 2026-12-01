@@ -156,7 +156,7 @@ do
   local function Stories(paper)
     paper.lead = { kicker = Text(paper, "kicker", { color = ACCENT }), head = Text(paper, "head"),
       dek = Text(paper, "dek", { color = INK_SOFT }), dekRule = Rule(paper, 1), photo = Woodcut(paper),
-      columns = { Text(paper, "body"), Text(paper, "body") }, body = {}, tests = TestsButton(paper) }
+      text = Text(paper, "body"), body = {}, tests = TestsButton(paper) }
     paper.pairRule, paper.sideRule = Rule(paper, 2, INK), Rule(paper, nil, INK)
     paper.sideRule:SetWidth(2)
     paper.second, paper.third = Story(paper), Story(paper)
@@ -187,58 +187,6 @@ local function Fit(set, paragraphs, maxH)
     if set(table.concat(sentences, " ", 1, n)) <= maxH then return end
   end
   set("")
-end
-
-local FlowColumns
-do
-  local function Tokens(text)
-    local out = {}
-    for word, gap in text:gmatch("(%S+)(%s*)") do out[#out + 1] = { word, gap } end
-    return out
-  end
-
-  local function Join(tokens, from, to)
-    local parts = {}
-    for i = from, to do
-      parts[#parts + 1] = tokens[i][1]
-      if i < to then parts[#parts + 1] = tokens[i][2] end
-    end
-    return table.concat(parts)
-  end
-
-  local function Split(cols, tokens, k)
-    cols[1]:SetText(Join(tokens, 1, k))
-    cols[2]:SetText(Join(tokens, k + 1, #tokens))
-    return Height(cols[1]), Height(cols[2])
-  end
-
-  local function Search(lo, hi, ok)
-    while lo < hi do
-      local mid = math.floor((lo + hi) / 2)
-      if ok(mid) then hi = mid else lo = mid + 1 end
-    end
-    return lo
-  end
-
-  local function Tallest(cols, tokens, k)
-    local a, b = Split(cols, tokens, k)
-    return math.max(a, b)
-  end
-
-  local function Balanced(cols, tokens)
-    local n = #tokens
-    local k = Search(0, n, function(m) local a, b = Split(cols, tokens, m); return a >= b end)
-    local best = Tallest(cols, tokens, k)
-    if k > 0 then best = math.min(best, Tallest(cols, tokens, k - 1)) end
-    return n - Search(0, n, function(m) return Split(cols, tokens, n - m) <= best end)
-  end
-
-  FlowColumns = function(paper, cols, text, x, y, width, gap)
-    Anchor(paper, cols[1], x, y, width)
-    Anchor(paper, cols[2], x + width + gap, y, width)
-    local tokens = Tokens(text)
-    return Tallest(cols, tokens, Balanced(cols, tokens))
-  end
 end
 
 local function MetaRow(paper, y, w)
@@ -290,14 +238,6 @@ local function SizeTests(paper, b)
   return h
 end
 
-local function PlaceTests(paper, lead, y, colX, colW, gap)
-  local b, h1, h2 = lead.tests, Height(lead.columns[1]), Height(lead.columns[2])
-  local x, top = colX, y + math.max(h1, h2)
-  if h2 > 0 and (Plain(b:GetWidth(), "number") or 0) <= colW then x, top = colX + colW + U(paper, SIZE.colGap), y + h2 end
-  Anchor(paper, b, x, top + gap)
-  return top + gap + (Plain(b:GetHeight(), "number") or 0)
-end
-
 local function FlowLead(paper, x, top, width, limit)
   local lead, gap = paper.lead, U(paper, SIZE.leadGap)
   local y = Place(paper, lead.kicker, x, top, width) + gap
@@ -306,18 +246,18 @@ local function FlowLead(paper, x, top, width, limit)
   Anchor(paper, lead.dekRule, x, y, width)
   y = y + 1 + gap
   local photoEnd = FlowPhoto(paper, lead.photo, x, y)
-  local colGap = U(paper, SIZE.colGap)
-  local colX = x + U(paper, SIZE.icon) + colGap
-  local colW = (x + width - colX - colGap) / 2
-  local bodyH, reserve = 0, 0
+  local textX, reserve = x + U(paper, SIZE.icon) + U(paper, SIZE.colGap), 0
   if lead.tests:IsShown() then reserve = SizeTests(paper, lead.tests) + gap end
+  Anchor(paper, lead.text, textX, y, x + width - textX)
+  local setText = Setter(lead.text)
   Fit(function(text)
     lead.shown = text
-    bodyH = FlowColumns(paper, lead.columns, text, colX, y, colW, colGap)
-    return bodyH
+    return setText(text)
   end, lead.body, limit - y - reserve)
-  if reserve > 0 then return math.max(photoEnd, PlaceTests(paper, lead, y, colX, colW, gap)) end
-  return math.max(photoEnd, y + bodyH)
+  local textEnd = y + Height(lead.text)
+  if reserve == 0 then return math.max(photoEnd, textEnd) end
+  Anchor(paper, lead.tests, textX, textEnd + gap)
+  return math.max(photoEnd, textEnd + reserve)
 end
 
 local function ShowStory(st, shown)
@@ -404,18 +344,26 @@ local function FlowMain(paper, x, top, width, bottom)
   return FlowLead(paper, x, top, width, bottom), placed, paper.second.id and 1 or 0
 end
 
+local function Shape(paper, kept, placed)
+  return table.concat({ kept, tostring(next(placed)), paper.lead.shown or "",
+    paper.second.body:GetText() or "", paper.third.body:GetText() or "", paper.lead.photo.caption:GetText() or "" }, "|")
+end
+
 local function FlowGrid(paper, top, w, bottom)
   local side, gap, sideW = SIZE.side, U(paper, SIZE.gap), U(paper, SIZE.sideW)
+  local mainEnd, placed, lost
+  if not H.SideColumnWanted(paper) then mainEnd, placed, lost = FlowMain(paper, side, top, w - 2 * side, bottom) end
+  H.ShowSideColumn(paper, lost ~= 0)
+  if lost == 0 then return mainEnd, Shape(paper, 0, placed) end
   local mainW = w - 2 * side - sideW - gap
-  local mainEnd, placed, lost = FlowMain(paper, side, top, mainW, bottom)
+  mainEnd, placed, lost = FlowMain(paper, side, top, mainW, bottom)
   local sideX = side + mainW + gap
   Anchor(paper, paper.sideRule, sideX, top)
   paper.sideRule:SetHeight(math.max(1, bottom - top))
   local FlowSide = paper.week.shown and H.FlowWeekColumn or FlowBrief
   local briefEnd, kept = FlowSide(paper, sideX + 2 + U(paper, SIZE.sidePad), top, sideW - 2 - U(paper, SIZE.sidePad), bottom,
     placed, lost)
-  return math.max(mainEnd, briefEnd), table.concat({ kept, tostring(next(placed)), paper.lead.shown or "",
-    paper.second.body:GetText() or "", paper.third.body:GetText() or "", paper.lead.photo.caption:GetText() or "" }, "|")
+  return math.max(mainEnd, briefEnd), Shape(paper, kept, placed)
 end
 
 local function PaperSize(paper)

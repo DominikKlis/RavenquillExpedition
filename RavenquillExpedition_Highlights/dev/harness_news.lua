@@ -459,8 +459,8 @@ do
   Click(f.prev)
   check(paper.meta.right:GetText() == "Nr. 2 · 1 Kupfer" and f.issueLabel:GetText() == "Ausgabe vom 18. November"
     and paper.issue.lead.kind == "mount" and f.next:IsEnabled(), "previous issue: the 18th with the mount")
-  check(paper.second.head:GetText() == DE.NO_SECOND_HEAD and paper.brief.more:GetText() == DE.NO_BRIEF,
-    "a one-story day says so in the second column and the brief box")
+  check(paper.second.head:GetText() == DE.NO_SECOND_HEAD and not paper.brief.box:IsShown() and not paper.sideRule:IsShown(),
+    "a one-story day says so in the second column and leaves out the empty brief column")
   Click(f.prev)
   check(paper.meta.right:GetText() == "Nr. 1 · 1 Kupfer" and not f.prev:IsEnabled(), "first issue: previous disabled")
   Click(f.next)

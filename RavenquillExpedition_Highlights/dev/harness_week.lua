@@ -249,9 +249,8 @@ do
   check(side == REVIEW_DE, "the side column reads the review top to bottom (" .. side .. ")")
   check(f.issueLabel:GetText() == "Sonntagsausgabe · KW 47", "the footer calls it the Sunday edition of week 47 (" .. f.issueLabel:GetText() .. ")")
   f.prev:GetScript("OnClick")(f.prev)
-  local saturday = Read(SideTexts(c, paper))
-  check(saturday:find("^In Kürze / ") and not saturday:find("Woche", 1, true) and f.issueLabel:GetText() == "Ausgabe vom 21. November",
-    "Saturday's issue has the normal In Kürze column and footer (" .. saturday .. ")")
+  check(not paper.week.box:IsShown() and not paper.sideRule:IsShown() and f.issueLabel:GetText() == "Ausgabe vom 21. November",
+    "Saturday's issue has no review, no empty In Kürze column and the normal footer (" .. f.issueLabel:GetText() .. ")")
   f.next:GetScript("OnClick")(f.next)
   check(Read(SideTexts(c, paper)) == REVIEW_DE and f.issueLabel:GetText() == "Sonntagsausgabe · KW 47", "and back on Sunday the review")
   local en, ef, ep = Paper(SHOWN_WEEK, "enUS")
@@ -265,9 +264,8 @@ Kit.section("Window: a Sunday after a week with nothing to count keeps the norma
 do
   local c, f, paper = Paper({ E("mount", "Hanne Moosgrund", At(18, 12), { lvl = 40 }),
     E("rep", "Mira Sturmfeder", At(22, 11), { st = 8, fac = "Argentumdämmerung", lvl = 60 }) })
-  local side = Read(SideTexts(c, paper))
-  check(paper.meta.mid:GetText() == "Sonntag, 22. November" and side:find("^In Kürze / ") and not side:find("Woche", 1, true),
-    "Sunday's side column is In Kürze (" .. side .. ")")
+  check(paper.meta.mid:GetText() == "Sonntag, 22. November" and not paper.week.box:IsShown() and not paper.sideRule:IsShown(),
+    "Sunday's paper has no review column, and no empty In Kürze column either (" .. paper.meta.mid:GetText() .. ")")
   check(f.issueLabel:GetText() == "Ausgabe vom 22. November", "and the footer names the date (" .. f.issueLabel:GetText() .. ")")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
