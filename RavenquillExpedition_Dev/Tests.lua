@@ -132,6 +132,8 @@ Dev.GAME_GLOBALS = {
   "LOCALIZED_CLASS_NAMES_MALE", "LOOT_ITEM", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE",
   "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED_SELF_MULTIPLE", "IsMounted", "GetUnitSpeed",
   "GetBattlefieldWinner",
+  "ChatTypeInfo", "C_DeathRecap", "C_CreatureInfo", "GetPlayerInfoByGUID", "UnitRace", "GetZoneText", "Menu", "RaidNotice_AddMessage", "RaidWarningFrame",
+  "SOUNDKIT", "StaticPopup_Show",
   "C_MajorFactions", "GetText", "PlaySound", "UnitSex",
   "LibStub", "LoadAddOn", "MAINHANDSLOT", "MenuUtil", "MinimalSliderWithSteppersMixin", "Minimap", "NECKSLOT",
   "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS", "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "NineSliceUtil", "NotifyInspect",

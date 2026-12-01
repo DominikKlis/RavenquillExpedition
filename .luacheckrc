@@ -6,7 +6,7 @@ ignore = { "212", "542", "211/ADDON", "211/ns" }
 
 globals = {
   "RQDevInbox", "RavenquillExpedition", "RavenquillExpeditionCraftDB", "RavenquillExpeditionDB",
-  "RavenquillExpeditionDevDB", "RavenquillExpeditionHighlightsCharDB", "RavenquillExpeditionHighlightsDB",
+  "RavenquillExpeditionDevDB", "RavenquillExpeditionHighlightsCharDB", "RavenquillExpeditionHighlightsDB", "RavenquillExpeditionRabenfutterDB", "StaticPopupDialogs",
   "RavenquillExpeditionMap", "RavenquillExpeditionMapDB", "RavenquillExpedition_CraftAdvisor_OnCompartmentClick",
   "RavenquillExpedition_OnCompartmentClick", "SLASH_RAVENQUILL1", "SLASH_RAVENQUILL2", "SlashCmdList",
 }
@@ -34,6 +34,8 @@ read_globals = {
   "LOCALIZED_CLASS_NAMES_MALE", "LOOT_ITEM", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE",
   "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED_SELF_MULTIPLE", "IsMounted", "GetUnitSpeed",
   "GetBattlefieldWinner",
+  "ChatTypeInfo", "C_DeathRecap", "C_CreatureInfo", "GetPlayerInfoByGUID", "UnitRace", "GetZoneText", "Menu", "RaidNotice_AddMessage", "RaidWarningFrame",
+  "SOUNDKIT", "StaticPopup_Show",
   "C_MajorFactions", "GetText", "PlaySound", "UnitSex",
   "LibStub", "LoadAddOn", "MAINHANDSLOT", "MenuUtil", "MinimalSliderWithSteppersMixin", "Minimap", "NECKSLOT",
   "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS", "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "NineSliceUtil", "NotifyInspect",

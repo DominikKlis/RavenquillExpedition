@@ -1,0 +1,308 @@
+local HERE = (arg[0]:gsub("[^/\\]*$", ""))
+local Kit = dofile(HERE .. "../../RavenquillExpedition/dev/testkit.lua")
+local check, section = Kit.check, Kit.section
+local ADDON = "RavenquillExpedition_Rabenfutter"
+
+local function World(env, c)
+  c.units, c.sounds, c.banners, c.popups, c.zone = {}, {}, {}, {}, "Elwynn Forest"
+  local playerName, playerClass = env.UnitName, env.UnitClass
+  env.UnitName = function(u)
+    if c.units[u] then return c.units[u].name end
+    return playerName(u)
+  end
+  env.UnitNameUnmodified = env.UnitName
+  env.UnitClass = function(u)
+    if c.units[u] then return "x", c.units[u].class end
+    return playerClass(u)
+  end
+  local playerLevel = env.UnitLevel
+  env.UnitRace = function(u) if c.units[u] then return "x", "x", c.units[u].race end end
+  env.UnitLevel = function(u)
+    if c.units[u] then return c.units[u].level end
+    return playerLevel(u)
+  end
+  env.C_CreatureInfo = { GetRaceInfo = function(id)
+    local races = { [2] = { "Orc", "Ork" }, [5] = { "Scourge", "Untoter" } }
+    if races[id] then return { clientFileString = races[id][1], raceName = races[id][2] } end
+  end }
+  c.guids = {}
+  env.GetPlayerInfoByGUID = function(guid)
+    local p = c.guids[guid]
+    if p then return "x", p.class, "x", p.race end
+  end
+  env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Krieger", PRIEST = "Priester" }
+  env.UnitIsPlayer = function(u) return u == "player" or c.units[u] ~= nil end
+  env.UnitGUID = function(u) if u == "player" then return "Player-1-" .. c.name end end
+  env.PlaySound = function(kit) c.sounds[#c.sounds + 1] = kit end
+  env.RaidWarningFrame = {}
+  env.RaidNotice_AddMessage = function(_, text) c.banners[#c.banners + 1] = text end
+  env.GetRealZoneText = function() return c.zone end
+  c.recaps = {}
+  env.C_DeathRecap = {
+    HasRecapEvents = function(id) return c.recaps[id] ~= nil end,
+    GetRecapEvents = function(id) return c.recaps[id] end,
+  }
+  env.StaticPopupDialogs = {}
+  env.StaticPopup_Show = function(which, arg1, _, data) c.popups[#c.popups + 1] = { which = which, arg1 = arg1, data = data } end
+end
+
+local function Opts(locale, seed)
+  return { locale = locale, addons = { ADDON }, setup = World, random = Kit.Random(seed) }
+end
+
+local function Count(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return n end
+
+local function Relays(bus, re)
+  return bus:count(function(e) return e.prefix == "RQE1" and e.msg:find("^RF;1;e;") and e.msg:find(";" .. re .. ";", 1, true) end)
+end
+
+local sched, bus, a, b = Kit.Two({ a = Opts("enUS", 11), b = Opts("deDE", 22) })
+local ka, kb = a.module("Rabenfutter"), b.module("Rabenfutter")
+
+section("Loads, options, locale")
+check(ka and ka.db and ka.settings.share == true and ka.settings.gapMin == 5, "registered; SavedVariables with defaults")
+check(ka:Option("killers") and ka:Option("gapMin") and ka:Option("share"), "options for /rq")
+check(ka.L.MENU_ADD == "Put on the Raven Food list" and kb.L.MENU_ADD == "Auf die Rabenfutter-Liste", "English and German texts")
+check(a.env.StaticPopupDialogs.RAVENQUILL_RABENFUTTER_NOTE and a.env.StaticPopupDialogs.RAVENQUILL_RABENFUTTER_NOTE.hasEditBox, "note popup with an edit box")
+local file = assert(io.open(HERE .. "../Sync.lua", "rb"))
+local src = file:read("a")
+file:close()
+check(not src:find("C_ChatInfo", 1, true) and not src:find("SendAddonMessage", 1, true), "sends only through mod:NewChannel")
+
+section("A mark reaches the guild")
+sched:advance(60)
+ka:Mark("Evil Guy", "camps the flight master")
+sched:advance(20)
+local eb = kb:Entry("Evil Guy")
+check(eb and eb.note == "camps the flight master" and eb.by == "Anna Stone", "Bert stored the entry with note and author")
+check(b.printedMatch("Anna Stone hat Evil Guy auf die Liste gesetzt: camps the flight master") ~= nil, "and was told in German")
+check(a.printedMatch("Evil Guy is now on the list.") ~= nil, "Anna got a confirmation")
+ka:Mark("Evil Guy", "camps the flight master in Goldshire")
+sched:advance(20)
+check(kb:Entry("Evil Guy").note == "camps the flight master in Goldshire", "a changed note replaces the old one")
+check(not b.printedMatch("in Goldshire"), "a changed note is not announced again")
+ka:Mark("Sneaky Pete", "bad|cffff0000 colours|r\nand lines")
+sched:advance(20)
+check(kb:Entry("Sneaky Pete") and not kb:Entry("Sneaky Pete").note:find("[|%c]"), "pipes and control characters never go on the wire or the list")
+kb:Unmark("Sneaky Pete")
+sched:advance(20)
+check(not ka:IsListed("Sneaky Pete") and ka:Store()["Sneaky Pete"].on == false, "a removal reaches Anna and stays as a tombstone")
+check(not ka:Mark("Anna Stone", "me"), "you can't put yourself on the list")
+
+section("Messages that change nothing")
+local before = kb:Entry("Evil Guy").note
+b.fire("CHAT_MSG_ADDON", "RQE1", "RF;1;e;Evil Guy;Anna Stone;" .. (b.env.time() - 5) .. ";0;;;;;", "GUILD", "Cora Vale-Realm")
+check(kb:Entry("Evil Guy") and kb:Entry("Evil Guy").note == before, "a live message in someone else's name is rejected")
+b.fire("CHAT_MSG_ADDON", "RQE1", "RF;1;e;Evil Guy;Cora Vale;1000;0;;;;Anna Stone;", "GUILD", "Cora Vale-Realm")
+check(kb:Entry("Evil Guy") and kb:Entry("Evil Guy").note == before, "an older relayed entry loses against the newer one")
+b.fire("CHAT_MSG_ADDON", "RQE1", "RF;1;e;Bert Hill;Cora Vale;" .. (b.env.time() - 5) .. ";1;;;;;nope", "GUILD", "Cora Vale-Realm")
+check(not kb:IsListed("Bert Hill") and #b.errors == 0, "nobody can put you on your own list")
+
+section("A guildmate who was offline catches up on login")
+for i = 1, 45 do ka:Mark("Raider" .. i, "wave " .. i); sched:advance(1) end
+sched:advance(900)
+check(kb:IsListed("Raider45"), "Bert has all 45 new entries")
+local c = Kit.Client(sched, bus, "Cora Vale", Opts("enUS", 33))
+c.login()
+sched:advance(1500)
+local kc = c.module("Rabenfutter")
+local listed = 0
+for _ in pairs(kc:Entries()) do listed = listed + 1 end
+check(listed == ka:Count() and kc:IsListed("Evil Guy") and kc:IsListed("Raider1") and kc:IsListed("Raider45"),
+  ("Cora got all %d entries, over two pages"):format(listed))
+check(kc:Store()["Sneaky Pete"] and kc:Store()["Sneaky Pete"].on == false, "and the removal")
+check(not c.printedMatch("put"), "caught-up entries are not announced one by one")
+local relays = Relays(bus, "Cora Vale")
+check(relays <= Count(ka:Store()) + 2, ("one guildmate answered (%d relays for %d entries)"):format(relays, Count(ka:Store())))
+local st = kc:GuildStore("sync")
+check(bus:count(function(e) return e.msg:find("^RF;1;done;Cora Vale;40;") end) >= 1, "the first answer stopped after a page of 40")
+check(st.ready == true and type(st.upto) == "number" and st.upto > 0, "Cora is caught up and may answer others now")
+check(bus:maxPer(60, "Anna Stone") <= 15 and bus:maxPer(60, "Bert Hill") <= 15, "within the suite's send budget")
+
+section("Logging in again asks only for what is new")
+local asks = bus:count(function(e) return e.sender == "Cora Vale" and e.msg:find("^RF;1;ask;") end)
+c.online = false
+ka:Mark("Late Comer", "while Cora was away")
+sched:advance(30)
+c.online = true
+local mark = #bus.log
+c.login()
+sched:advance(600)
+check(kc:IsListed("Late Comer"), "Cora got the entry she missed")
+local again = 0
+for i = mark + 1, #bus.log do
+  local e = bus.log[i]
+  if e.msg:find("^RF;1;e;") and e.msg:find(";Cora Vale;", 1, true) then again = again + 1 end
+end
+check(again < 10, ("a short catch-up, not the whole list again (%d relays)"):format(again))
+check(bus:count(function(e) return e.sender == "Cora Vale" and e.msg:find("^RF;1;ask;") end) > asks, "she asked once more")
+
+section("Alone in the guild")
+local sched2, bus2 = Kit.Setup()
+local d = Kit.Client(sched2, bus2, "Dora Lone", Opts("enUS", 44))
+d.login()
+sched2:advance(600)
+local kd = d.module("Rabenfutter")
+check(kd:GuildStore("sync").ready == true and (kd:GuildStore("sync").upto or 0) == 0,
+  "nobody answers: ready to answer later, but still asks from the start next time")
+
+section("A listed player shows up")
+a.units.target = { name = "Evil Guy", class = "ROGUE" }
+local soundsBefore = #a.sounds
+a.fire("PLAYER_TARGET_CHANGED")
+check(a.printedMatch("Raven food: Evil Guy (camps the flight master in Goldshire) spotted (your target)") ~= nil, "chat warning with the note")
+check(#a.banners == 1 and #a.sounds == soundsBefore + 1, "warning on screen and a sound")
+a.fire("PLAYER_TARGET_CHANGED")
+a.units.mouseover = { name = "Evil Guy" }
+a.fire("UPDATE_MOUSEOVER_UNIT")
+check(#a.banners == 1, "the same player doesn't warn again within 5 minutes")
+sched:advance(301)
+a.units.nameplate3 = { name = "Evil Guy" }
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
+check(#a.banners == 2 and a.printedMatch("(nameplate)") ~= nil, "after the gap a nameplate warns again")
+a.units.target = { name = "Friendly Fred" }
+a.fire("PLAYER_TARGET_CHANGED")
+check(#a.banners == 2, "unlisted players don't warn")
+ka:Option("banner").set(false)
+ka:Option("sound").set(false)
+sched:advance(301)
+soundsBefore = #a.sounds
+local printedBefore = #a.printed
+local listensToCombatLog = false
+for _, f in ipairs(a.frames) do listensToCombatLog = listensToCombatLog or f._events.COMBAT_LOG_EVENT_UNFILTERED == true end
+check(not listensToCombatLog, "never listens to the combat log: registering it is forbidden on Forever")
+a.units.target = { name = "Evil Guy" }
+a.fire("PLAYER_TARGET_CHANGED")
+check(#a.printed == printedBefore + 1 and a.printed[#a.printed].text:find("your target", 1, true) and #a.banners == 2 and #a.sounds == soundsBefore,
+  "with banner and sound off a sighting warns in chat only")
+ka:Option("banner").set(true)
+ka:Option("sound").set(true)
+
+section("Whoever kills you goes on the list")
+local function Die(cl, who, opts)
+  opts = opts or {}
+  local now = cl.env.time()
+  local events = { { timestamp = now, sourceGUID = "Creature-0-1", sourceName = "Kristallrückenbasilisk", event = "SWING_DAMAGE" } }
+  if who then
+    events[2] = { timestamp = now - (opts.ago or 1), sourceGUID = opts.guid or "Player-2-99", sourceName = who,
+      event = "SPELL_DAMAGE", hideCaster = opts.hidden or false }
+  end
+  if not opts.noRecap then cl.recaps[#cl.recaps + 1] = events end
+  cl.fire("PLAYER_DEAD")
+  sched:advance(2)
+end
+check(#a.recaps == 0 and not ka:IsListed("Kristallrückenbasilisk"), "dying to a creature lists nobody")
+a.guids["Player-2-99"] = { class = "PRIEST", race = "Scourge" }
+Die(a, "Ganker Gus")
+local gus = ka:Entry("Ganker Gus")
+check(gus and gus.note == "Killed me in Elwynn Forest", "the player in the death recap is listed with where it happened")
+check(gus and gus.class == "PRIEST" and gus.race == 5 and gus.level == nil, "with class and race from the recap's GUID")
+check(a.printedMatch("Ganker Gus killed you and is now on the list.") ~= nil, "and you're told")
+sched:advance(30)
+check(kb:IsListed("Ganker Gus") and kb:Entry("Ganker Gus").race == 5 and kb:Entry("Ganker Gus").class == "PRIEST",
+  "the guild learns about it, class and race included")
+a.guids["Player-2-99"] = nil
+Die(a, "Ganker Gus")
+check(a.printedMatch("Ganker Gus killed you (already on the list).") ~= nil, "killed again: no second entry")
+Die(a, "Old Hit", { ago = 30 })
+check(not ka:IsListed("Old Hit"), "a hit long before the death doesn't count")
+Die(a, "Mob Boss", { guid = "Creature-0-2" })
+check(not ka:IsListed("Mob Boss"), "creatures don't count")
+Die(a, "Bert Hill")
+check(not ka:IsListed("Bert Hill"), "guildmates don't count")
+Die(a, "Shady Shade", { hidden = true })
+check(not ka:IsListed("Shady Shade"), "a hidden caster doesn't count")
+Die(a, "Stale Sam", { noRecap = true })
+check(not ka:IsListed("Stale Sam"), "no new recap: the old one isn't read again")
+a.recaps[#a.recaps + 1] = { { timestamp = a.env.time() - 600, sourceGUID = "Player-2-5", sourceName = "Past Pete" } }
+sched:advance(1)
+Die(a, nil, { noRecap = true })
+check(not ka:IsListed("Past Pete"), "a recap from long ago doesn't count")
+a.instance = true
+Die(a, "Arena Andy")
+check(not ka:IsListed("Arena Andy"), "battlegrounds and dungeons don't count")
+a.instance = false
+ka:Option("killers").set(false)
+Die(a, "Quiet Quinn")
+check(not ka:IsListed("Quiet Quinn"), "the option turns it off")
+ka:Option("killers").set(true)
+
+section("Right-click menu and note popup")
+check(ka.MenuTarget({ name = "Evil Guy" }) == "Evil Guy", "a chat name becomes a menu target")
+a.units.target = { name = "Red Rex", class = "WARRIOR", race = 2, level = 58 }
+local key, info = ka.MenuTarget({ unit = "target" })
+check(key == "Red Rex" and info.class == "WARRIOR" and info.race == 2 and info.level == 58,
+  "a unit becomes a target with class, race and level")
+check(ka.MenuTarget({ name = "Bert Hill" }) == nil and ka.MenuTarget({ unit = "player" }) == nil, "not for yourself or guildmates")
+local function Root()
+  local r = { buttons = {} }
+  function r.CreateDivider() end
+  function r.CreateButton(_, text, fn) r.buttons[#r.buttons + 1] = { text = text, fn = fn } end
+  return r
+end
+local root = Root()
+ka.FillMenu(root, "Red Rex", info)
+check(#root.buttons == 1 and root.buttons[1].text == "Put on the Raven Food list", "unlisted: one entry to add")
+local popupsBefore = #a.popups
+root.buttons[1].fn()
+local rex = ka:Entry("Red Rex")
+check(#a.popups == popupsBefore and rex and rex.note == "", "adding from the menu doesn't ask for a note")
+check(rex and rex.class == "WARRIOR" and rex.race == 2 and rex.level == 58, "class, race and level are stored")
+sched:advance(30)
+local bRex = kb:Entry("Red Rex")
+check(bRex and bRex.class == "WARRIOR" and bRex.race == 2 and bRex.level == 58, "and shared with the guild")
+root = Root()
+ka.FillMenu(root, "Red Rex")
+check(#root.buttons == 2 and root.buttons[2].text == "Take off the Raven Food list", "listed: edit and remove")
+root.buttons[1].fn()
+local shown = a.popups[#a.popups]
+check(shown and shown.which == "RAVENQUILL_RABENFUTTER_NOTE" and shown.arg1 == "Red Rex", "edit asks for the note")
+local box = { text = "hides in the barn" }
+function box.GetText(s) return s.text end
+ka.popups.AcceptNote({ editBox = box }, shown.data)
+rex = ka:Entry("Red Rex")
+check(rex.note == "hides in the barn" and rex.class == "WARRIOR" and rex.level == 58, "the note is stored, the rest kept")
+sched:advance(301)
+a.units.target = { name = "Red Rex", class = "WARRIOR", race = 2, level = 60 }
+a.fire("PLAYER_TARGET_CHANGED")
+check(ka:Entry("Red Rex").level == 60 and ka:Entry("Red Rex").t == rex.t, "seeing a listed player updates the level locally")
+check(ka.PageView.Who(ka:Entry("Red Rex")) == "Ork Krieger" and ka.PageView.Level(ka:Entry("Red Rex")) == "60"
+  and ka.PageView.Level({}) == "?", "the page shows race, class and level")
+root.buttons[2].fn()
+check(not ka:IsListed("Red Rex"), "remove works")
+box.text = "Name From Box"
+ka.popups.AcceptName({ editBox = box })
+check(a.popups[#a.popups].arg1 == "Name From Box", "the add button asks for a name, then for the note")
+
+section("Page in /rq")
+local parent = a.env.CreateFrame("Frame")
+local okBuild = pcall(ka.BuildPage, ka, parent)
+if okBuild and parent.list then
+  parent:Show()
+  check(parent.list.data and parent.list.data[1] and parent.list.data[1].t >= parent.list.data[#parent.list.data].t, "newest entries first")
+  check(parent.note:GetText() == ka.L.PAGE_HINT, "hint under a non-empty list")
+else
+  Kit.skip("page", "the testkit frames can't build the scroll list")
+end
+check(ka.PageView.Ago(a.env.time() - 3 * 86400) == "3 d ago" and kb.PageView.Ago(b.env.time() - 7200) == "vor 2 Std.", "ages in both languages")
+check(ka:OverviewStatus() == ("%d on the list"):format(ka:Count()), "status line for the overview")
+
+section("A store that stays small")
+local store = ka:Store()
+store["Ancient Gone"] = { t = a.env.time() - 100 * 86400, by = "Anna Stone", on = false, note = "" }
+store["Ancient Kept"] = { t = a.env.time() - 100 * 86400, by = "Anna Stone", on = true, note = "still bad" }
+store["Broken"] = "nope"
+ka:Prune()
+check(store["Ancient Gone"] == nil and store["Broken"] == nil and store["Ancient Kept"], "old tombstones and junk go, old marks stay")
+for i = 1, 520 do store["Filler" .. i] = { t = i, by = "Anna Stone", on = true, note = "" } end
+ka:Prune()
+check(Count(ka:Store()) == 500 and store["Evil Guy"], ("capped at 500 entries, oldest dropped first (%d)"):format(Count(ka:Store())))
+
+section("Sharing off")
+kb:Option("share").set(false)
+local sent = #bus:sentBy("Bert Hill")
+kb:Mark("Private Pat", "mine")
+sched:advance(60)
+check(#bus:sentBy("Bert Hill") == sent and not ka:IsListed("Private Pat"), "nothing goes out")
+check(#a.errors == 0 and #b.errors == 0 and #c.errors == 0 and #d.errors == 0, "no Lua errors")
+Kit.finish()

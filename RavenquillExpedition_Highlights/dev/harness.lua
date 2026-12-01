@@ -611,7 +611,8 @@ check(rows[1].title == H.title and rows[1].state == "loaded" and rows[1].open an
 check(rows[2].state == "missing" and rows[2].slash == "/rq map", "Map row: not installed")
 check(rows[3].state == "disabled" and rows[3].slash == "/rq craft" and rows[3].title == "Gildenwerkstatt",
   "Craft row: disabled, under the workshop name")
-check(#rows == 3, "three known rows, no duplicates")
+check(rows[4].state == "missing" and rows[4].slash == "/rq futter", "Rabenfutter row: not installed")
+check(#rows == 4, "four known rows, no duplicates")
 GS:ShowModulePage("Highlights")
 local hlPage = ov.optView.pages.Highlights
 check(GS.optionsModule == "Highlights" and not GS.moduleSettings and hlPage and hlPage:IsShown() and not ov.optView.scroll:IsShown()
@@ -648,14 +649,14 @@ local crafted = false
 function craft:Open() crafted = true end
 function craft:OverviewStatus() return "Gilden-Sync · 4 erfasst" end
 rows = GS:OverviewRows()
-check(#rows == 3 and rows[3].state == "loaded" and rows[3].status == "Gilden-Sync · 4 erfasst" and rows[3].open, "Craft module replaces the GCA row")
+check(#rows == 4 and rows[3].state == "loaded" and rows[3].status == "Gilden-Sync · 4 erfasst" and rows[3].open, "Craft module replaces the GCA row")
 env.SlashCmdList.RAVENQUILL("craft")
 check(crafted, "/rq craft without options opens its window")
 local extra = GS:NewModule("Extra", { addon = "RavenquillExpedition_Extra", slash = "ex", title = "Extra" })
 local helped = false
 function extra:OnSlash(rest) helped = (rest == "") end
 rows = GS:OverviewRows()
-check(rows[4] and rows[4].title == "Extra" and not rows[4].open and not rows[4].options, "unknown module listed")
+check(rows[5] and rows[5].title == "Extra" and not rows[5].open and not rows[5].options, "unknown module listed")
 env.SlashCmdList.RAVENQUILL("ex")
 check(helped, "/rq ex runs the module's OnSlash with no arguments")
 local opened = false
@@ -669,7 +670,7 @@ map.options = { { type = "toggle", label = "Teilen", get = function() return tru
 rows = GS:OverviewRows()
 check(rows[2].title == "Karte" and rows[2].state == "loaded" and rows[2].status == "Auf der Karte: 2 · Teilen an" and rows[2].open and rows[2].options,
   "Map row uses the module's title, status, Open and options")
-check(#rows == 4, "a registered Map is not listed twice")
+check(#rows == 5, "a registered Map is not listed twice")
 map.openLabel = "Karte"
 GS:ShowModulePage("Map")
 local mapOpen = ov.optView.pages.Map and ov.optView.pages.Map.open

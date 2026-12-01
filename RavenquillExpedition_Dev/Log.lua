@@ -65,6 +65,8 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_LOGOUT")
+frame:RegisterEvent("ADDON_ACTION_BLOCKED")
+frame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 frame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
   pcall(function()
     if event == "CHAT_MSG_ADDON" then
@@ -73,6 +75,8 @@ frame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
       end
     elseif event == "PLAYER_ENTERING_WORLD" then
       Dev.Add("event", "PLAYER_ENTERING_WORLD", "instance=" .. tostring(RQ:InInstance()))
+    elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+      Dev.Add("blocked", event, tostring(a1) .. " tried " .. tostring(a2))
     else
       Dev.Add("event", "PLAYER_LOGOUT")
     end

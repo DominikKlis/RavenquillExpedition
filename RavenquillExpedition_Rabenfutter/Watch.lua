@@ -1,0 +1,122 @@
+local ADDON, ns = ...
+local K, L = ns.K, ns.L
+local GS = RavenquillExpedition
+local SafeCall, Plain = GS.SafeCall, GS.Plain
+
+local C = { KILL_WINDOW = 10, RECAP_DELAY = 1, RECAP_FRESH = 60, RECAP_SCAN = 50, RAID_WARNING_SOUND = 8959 }
+local W = { lastAlert = {}, recap = 0, races = nil }
+K.watch = W
+
+local function IsPlayerGUID(guid) return type(guid) == "string" and guid:sub(1, 7) == "Player-" end
+
+local function Banner(text)
+  if not K.settings.banner then return end
+  local info = ChatTypeInfo and ChatTypeInfo.RAID_WARNING
+  SafeCall(RaidNotice_AddMessage, RaidWarningFrame, text, info)
+end
+
+local function Sound()
+  if not K.settings.sound then return end
+  SafeCall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or C.RAID_WARNING_SOUND, "Master")
+end
+
+function K:Alert(key, e, how)
+  local text = (e.note and e.note ~= "") and L.ALERT_NOTE:format(key, e.note) or L.ALERT:format(key)
+  self:Print("|cffff3030" .. L.ALERT_WHERE:format(text, L["SEEN_" .. how] or how) .. "|r")
+  Banner("|cffff3030" .. text .. "|r")
+  Sound()
+end
+
+function K:Seen(key, how)
+  local e = self:Entry(key)
+  if not e or GS:IsMe(key) then return false end
+  local now = GetTime()
+  local gap = (tonumber(self.settings.gapMin) or 5) * 60
+  local last = W.lastAlert[key]
+  if last and now - last < gap then return false end
+  W.lastAlert[key] = now
+  self:Alert(key, e, how)
+  return true
+end
+
+local function SeenUnit(unit, how)
+  if not GS.Bool(SafeCall(UnitIsPlayer, unit)) then return end
+  local key = GS:UnitKey(unit)
+  if not (key and K:IsListed(key)) then return end
+  K:Learn(key, K.UnitInfo(unit))
+  K:Seen(key, how)
+end
+
+ns.On("PLAYER_TARGET_CHANGED", function() SeenUnit("target", "TARGET") end)
+ns.On("UPDATE_MOUSEOVER_UNIT", function() SeenUnit("mouseover", "MOUSEOVER") end)
+ns.On("NAME_PLATE_UNIT_ADDED", function(unit) SeenUnit(unit, "NAMEPLATE") end)
+
+local function Zone()
+  return Plain(SafeCall(GetRealZoneText), "string") or Plain(SafeCall(GetZoneText), "string") or L.ZONE_UNKNOWN
+end
+
+local function Stamp(e) return Plain(e.timestamp, "number") or 0 end
+
+local function NewRecap()
+  local R = C_DeathRecap
+  if type(R) ~= "table" then return end
+  local id, last = W.recap, W.recap + C.RECAP_SCAN
+  while id < last and GS.Bool(SafeCall(R.HasRecapEvents, id + 1)) do id = id + 1 end
+  if id == W.recap then return end
+  W.recap = id
+  local events = SafeCall(R.GetRecapEvents, id)
+  return type(events) == "table" and events or nil
+end
+
+local function PlayerHit(e, me, newest)
+  local guid = Plain(e.sourceGUID, "string")
+  if not IsPlayerGUID(guid) or guid == me or GS.Bool(e.hideCaster) then return end
+  local t = Stamp(e)
+  if newest - t <= C.KILL_WINDOW then return t, Plain(e.sourceName, "string"), guid end
+end
+
+local function KillerOf(events)
+  local me, newest = Plain(SafeCall(UnitGUID, "player"), "string"), 0
+  for _, e in ipairs(events) do newest = math.max(newest, Stamp(e)) end
+  local best, name, guid = -1, nil, nil
+  for _, e in ipairs(events) do
+    local t, who, from = PlayerHit(e, me, newest)
+    if t and t > best then best, name, guid = t, who, from end
+  end
+  return newest, GS:NormName(name), guid
+end
+
+local function RaceIds()
+  if W.races then return W.races end
+  W.races = {}
+  local get = C_CreatureInfo and C_CreatureInfo.GetRaceInfo
+  for id = 1, K.C.RACE_MAX do
+    local info = get and SafeCall(get, id)
+    local token = type(info) == "table" and Plain(info.clientFileString, "string")
+    if token then W.races[token] = id end
+  end
+  return W.races
+end
+
+function K.GUIDInfo(guid)
+  local _, class, _, race = SafeCall(GetPlayerInfoByGUID, guid)
+  race = Plain(race, "string")
+  return K.CleanInfo({ class = class, race = race and RaceIds()[race] })
+end
+
+function K:ReadRecap()
+  local events = NewRecap()
+  if not events then return end
+  local newest, key, guid = KillerOf(events)
+  if not key or GS:Now() - newest > C.RECAP_FRESH or GS:IsMe(key) or GS:IsGuildMember(key) then return end
+  if self:IsListed(key) then return self:Print(L.KILLED_BY_LISTED:format(key)) end
+  self:Write(key, true, L.NOTE_KILLED:format(Zone()), K.GUIDInfo(guid))
+  self:Print(L.KILLED_BY:format(key))
+end
+
+function K:OnDeath()
+  if not self.settings.killers or GS:InInstance() then return end
+  self:After(C.RECAP_DELAY, self.ReadRecap)
+end
+
+ns.On("PLAYER_DEAD", function() K:OnDeath() end)

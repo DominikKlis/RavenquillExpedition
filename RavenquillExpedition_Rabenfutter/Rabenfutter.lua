@@ -1,0 +1,208 @@
+local ADDON, ns = ...
+local L = ns.L
+local GS = RavenquillExpedition
+local SafeCall, Plain = GS.SafeCall, GS.Plain
+
+local K = GS:NewModule("Rabenfutter", {
+  addon = ADDON, api = 2, slash = "futter", title = L.TITLE, icon = "Interface\\Icons\\Ability_Rogue_FeignDeath",
+  sv = "RavenquillExpeditionRabenfutterDB", dbVersion = 1, locale = ns.Locales,
+  defaults = { share = true, announce = true, banner = true, sound = true, gapMin = 5, killers = true },
+})
+ns.K = K
+
+K.C = { NOTE_MAX = 120, MAX_ENTRIES = 500, TOMBSTONE_DAYS = 90, LEVEL_MAX = 100, RACE_MAX = 255 }
+K.INFO = { "class", "race", "level" }
+
+local listeners = {}
+function ns.On(event, fn)
+  local list = listeners[event]
+  if not list then
+    list = {}
+    listeners[event] = list
+    K:RegisterEvent(event, function(_, ...)
+      for _, f in ipairs(list) do GS:Call(f, ...) end
+    end)
+  end
+  list[#list + 1] = fn
+end
+
+function K:Store()
+  local guild = GS.guildKey or false
+  if self.storeFor ~= guild or not self.storeCache then
+    self.storeFor, self.storeCache = guild, self:GuildStore("list")
+  end
+  return self.storeCache
+end
+
+function K:Entry(key)
+  local e = key and self:Store()[key]
+  if e and e.on then return e end
+end
+
+function K:IsListed(key) return self:Entry(key) ~= nil end
+
+function K.CleanNote(note)
+  note = Plain(note, "string") or ""
+  note = note:gsub("[|%c]", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  return GS.Cut(note, K.C.NOTE_MAX)
+end
+
+local function Newer(a, b)
+  if not b then return true end
+  if a.t ~= b.t then return a.t > b.t end
+  if a.on ~= b.on then return not a.on end
+  return tostring(a.by) > tostring(b.by)
+end
+
+local function NextTime(old)
+  local now = GS:Now()
+  if old and old.t >= now then return old.t + 1 end
+  return now
+end
+
+function K:Changed(key)
+  if self.RefreshPage then GS:Call(self.RefreshPage, self) end
+  if self.OnEntryChanged then GS:Call(self.OnEntryChanged, self, key) end
+end
+
+local function InRange(n, max)
+  n = Plain(n, "number")
+  if n and n >= 1 and n <= max then return math.floor(n) end
+end
+
+function K.CleanInfo(info)
+  info = type(info) == "table" and info or {}
+  return { class = Plain(info.class, "string"), race = InRange(info.race, K.C.RACE_MAX),
+    level = InRange(info.level, K.C.LEVEL_MAX) }
+end
+
+function K.UnitInfo(unit)
+  local _, class = SafeCall(UnitClass, unit)
+  local _, _, race = SafeCall(UnitRace, unit)
+  return K.CleanInfo({ class = class, race = race, level = SafeCall(UnitLevel, unit) })
+end
+
+local function NewEntry(t, by, on, note, info, old)
+  on = on and true or false
+  local e = { t = t, by = by, on = on, note = on and K.CleanNote(note) or "" }
+  info = K.CleanInfo(info)
+  for _, f in ipairs(K.INFO) do e[f] = info[f] or (old and old[f]) end
+  return e
+end
+
+function K:Learn(key, info)
+  local e = self:Entry(key)
+  if not e then return false end
+  local changed = false
+  for f, v in pairs(K.CleanInfo(info)) do
+    if e[f] ~= v then e[f], changed = v, true end
+  end
+  if changed then self:Changed(key) end
+  return changed
+end
+
+function K:Write(key, on, note, info)
+  local store = self:Store()
+  local old = store[key]
+  local e = NewEntry(NextTime(old), GS:PlayerKey(), on, note, info, old)
+  store[key] = e
+  self:Changed(key)
+  if self.Share then self:Share(key) end
+  return e
+end
+
+function K:Mark(key, note, info)
+  key = GS:NormName(key)
+  if not key or GS:IsMe(key) then return end
+  local e = self:Write(key, true, note, info)
+  self:Print(L.ADDED:format(key))
+  return e
+end
+
+function K:Unmark(key)
+  if not self:IsListed(key) then return end
+  self:Write(key, false)
+  self:Print(L.REMOVED:format(key))
+end
+
+function K:Apply(key, incoming)
+  if not key or GS:IsMe(key) then return false end
+  local store = self:Store()
+  local old = store[key]
+  if not Newer(incoming, old) then return false end
+  local e = NewEntry(incoming.t, incoming.by, incoming.on, incoming.note, incoming, old)
+  store[key] = e
+  self:Changed(key)
+  return true, e.on and not (old and old.on)
+end
+
+function K:Entries()
+  local out = {}
+  for key, e in pairs(self:Store()) do
+    if e.on then
+      out[#out + 1] = { key = key, t = e.t, by = e.by, note = e.note, class = e.class, race = e.race, level = e.level }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.t ~= b.t then return a.t > b.t end
+    return a.key < b.key
+  end)
+  return out
+end
+
+function K:Since(since, limit)
+  local out = {}
+  for key, e in pairs(self:Store()) do
+    if type(e.t) == "number" and e.t > since then out[#out + 1] = { key = key, e = e } end
+  end
+  table.sort(out, function(a, b)
+    if a.e.t ~= b.e.t then return a.e.t < b.e.t end
+    return a.key < b.key
+  end)
+  local keep = math.min(#out, limit)
+  while out[keep + 1] and out[keep + 1].e.t == out[keep].e.t do keep = keep + 1 end
+  local more = #out > keep
+  for i = #out, keep + 1, -1 do out[i] = nil end
+  return out, more
+end
+
+local function DropOldest(store, keep)
+  local list = {}
+  for key, e in pairs(store) do list[#list + 1] = { key = key, t = tonumber(e.t) or 0, on = e.on } end
+  table.sort(list, function(a, b)
+    if a.on ~= b.on then return not a.on end
+    return a.t < b.t
+  end)
+  for i = 1, #list - keep do store[list[i].key] = nil end
+end
+
+function K:Prune()
+  local store = self:Store()
+  local cutoff = GS:Now() - self.C.TOMBSTONE_DAYS * 86400
+  for key, e in pairs(store) do
+    if type(e) ~= "table" or type(e.t) ~= "number" or (not e.on and e.t < cutoff) then store[key] = nil end
+  end
+  DropOldest(store, self.C.MAX_ENTRIES)
+end
+
+function K:Count() return #self:Entries() end
+
+function K:OverviewStatus() return L.OV_STATUS:format(self:Count()) end
+
+function K:OnLogin()
+  self:Prune()
+  self:SyncLogin()
+end
+
+K:SetOptions({
+  { type = "header", label = L.HEADER_GUILD },
+  { type = "toggle", key = "share", label = L.SETTING_SHARE, tooltip = L.TT_SHARE },
+  { type = "toggle", key = "announce", label = L.SETTING_ANNOUNCE },
+  { type = "header", label = L.HEADER_ALERT },
+  { type = "toggle", key = "banner", label = L.SETTING_BANNER },
+  { type = "toggle", key = "sound", label = L.SETTING_SOUND },
+  { type = "range", key = "gapMin", label = L.SETTING_GAP, tooltip = L.TT_GAP, min = 1, max = 30, step = 1,
+    format = L.GAP_FORMAT, valueWidth = 60 },
+  { type = "header", label = L.HEADER_DEATH },
+  { type = "toggle", key = "killers", label = L.SETTING_KILLERS, tooltip = L.TT_KILLERS },
+})

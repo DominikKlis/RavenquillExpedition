@@ -8,8 +8,9 @@ local KNOWN_ADDONS = {
   { module = "Map", addon = "RavenquillExpedition_Map", slash = "map", icon = "Interface\\Icons\\INV_Misc_Map_01" },
   { module = "Craft", addon = "RavenquillExpedition_CraftAdvisor", slash = "craft", title = L.CRAFT_TITLE,
     icon = "Interface\\Icons\\Trade_BlackSmithing" },
+  { module = "Rabenfutter", addon = "RavenquillExpedition_Rabenfutter", slash = "futter", icon = "Interface\\Icons\\Ability_Rogue_FeignDeath" },
 }
-local TAB_ORDER = { "home", "Readiness", "Highlights", "Map", "Craft" }
+local TAB_ORDER = { "home", "Readiness", "Highlights", "Map", "Craft", "Rabenfutter" }
 
 local function AddonState(name)
   local api = C_AddOns or {}
