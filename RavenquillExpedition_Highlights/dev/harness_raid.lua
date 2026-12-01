@@ -335,8 +335,8 @@ local function BarText(bar)
 end
 
 local function CellText(cell)
-  local check = Plain(cell.check._text)
-  return check ~= "" and check or BarText(cell.bar)
+  local mark = Plain(cell.check._text)
+  return mark ~= "" and mark or BarText(cell.bar)
 end
 
 local function ListRows(view)
