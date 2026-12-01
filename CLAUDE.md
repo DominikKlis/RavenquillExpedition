@@ -9,6 +9,11 @@ CurseForge install or this clone, chosen with `scripts/switch-addons.ps1 dev|cur
 - **Pushing changes to `.github/workflows/` needs the `workflow` permission** on the gh login. If a push is
   rejected with "without `workflow` scope", ask the user to run
   `gh auth refresh -h github.com -s workflow` themselves (it is interactive), then push again.
+- **Branches**: one branch per topic off `main`; commit each finished step (tests green), push it and open a PR (CI
+  runs on PRs). Merge into `main` only after the user has checked it in game. The game loads this clone, so whatever
+  is checked out here is what the user tests: say which branch is loaded when switching, and never switch while the
+  user is logging in. A second session working in parallel uses its own worktree; to test it, switch this clone with
+  `git switch --detach <branch>` and back to `main` afterwards.
 - Releases happen by pushing an annotated `v*` tag (`-alpha` / `-beta` suffix sets the CurseForge release type, the
   tag message is the changelog; the workflow needs the `CF_API_KEY` secret). Only push a tag when the user asks: it
   publishes to CurseForge.
