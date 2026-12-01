@@ -32,7 +32,10 @@ local function World(env, c)
   end
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Krieger", PRIEST = "Priester" }
   env.UnitIsPlayer = function(u) return u == "player" or c.units[u] ~= nil end
-  env.UnitGUID = function(u) if u == "player" then return "Player-1-" .. c.name end end
+  env.UnitGUID = function(u)
+    if u == "player" then return "Player-1-" .. c.name end
+    if c.units[u] then return c.units[u].guid end
+  end
   env.PlaySound = function(kit) c.sounds[#c.sounds + 1] = kit end
   env.RaidWarningFrame = {}
   env.RaidNotice_AddMessage = function(_, text) c.banners[#c.banners + 1] = text end
@@ -202,8 +205,17 @@ sched:advance(30)
 check(kb:IsListed("Ganker Gus") and kb:Entry("Ganker Gus").race == 5 and kb:Entry("Ganker Gus").class == "PRIEST",
   "the guild learns about it, class and race included")
 a.guids["Player-2-99"] = nil
+a.units.nameplate7 = { name = "Ganker Gus", class = "PRIEST", race = 5, level = 61, guid = "Player-2-99" }
 Die(a, "Ganker Gus")
 check(a.printedMatch("Ganker Gus killed you (already on the list).") ~= nil, "killed again: no second entry")
+check(ka:Entry("Ganker Gus").level == 61 and ka:Entry("Ganker Gus").race == 5, "but the level is learned from the killer's nameplate")
+a.units.nameplate7 = nil
+a.units.target = { name = "Tall Tom", class = "WARRIOR", level = 57, guid = "Player-2-98" }
+a.guids["Player-2-98"] = { class = "WARRIOR", race = "Orc" }
+Die(a, "Tall Tom", { guid = "Player-2-98" })
+local tom = ka:Entry("Tall Tom")
+check(tom and tom.level == 57 and tom.race == 2 and tom.class == "WARRIOR", "a killer still in sight is listed with level, race and class")
+a.units.target, a.guids["Player-2-98"] = nil, nil
 Die(a, "Old Hit", { ago = 30 })
 check(not ka:IsListed("Old Hit"), "a hit long before the death doesn't count")
 Die(a, "Mob Boss", { guid = "Creature-0-2" })

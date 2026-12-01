@@ -3,7 +3,7 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
-local C = { KILL_WINDOW = 10, RECAP_DELAY = 1, RECAP_FRESH = 60, RECAP_SCAN = 50, RAID_WARNING_SOUND = 8959 }
+local C = { KILL_WINDOW = 10, RECAP_DELAY = 1, RECAP_FRESH = 60, RECAP_SCAN = 50, NAMEPLATES = 40, RAID_WARNING_SOUND = 8959 }
 local W = { lastAlert = {}, recap = 0, races = nil }
 K.watch = W
 
@@ -104,13 +104,38 @@ function K.GUIDInfo(guid)
   return K.CleanInfo({ class = class, race = race and RaceIds()[race] })
 end
 
+local VISIBLE = { "target", "focus", "mouseover", "targettarget" }
+
+function K.UnitByGUID(guid)
+  for _, unit in ipairs(VISIBLE) do
+    if Plain(SafeCall(UnitGUID, unit), "string") == guid then return unit end
+  end
+  for i = 1, C.NAMEPLATES do
+    local unit = "nameplate" .. i
+    if Plain(SafeCall(UnitGUID, unit), "string") == guid then return unit end
+  end
+end
+
+function K.KillerInfo(guid)
+  local info = K.GUIDInfo(guid)
+  local unit = K.UnitByGUID(guid)
+  if not unit then return info end
+  local seen = K.UnitInfo(unit)
+  for f, v in pairs(info) do seen[f] = seen[f] or v end
+  return seen
+end
+
 function K:ReadRecap()
   local events = NewRecap()
   if not events then return end
   local newest, key, guid = KillerOf(events)
   if not key or GS:Now() - newest > C.RECAP_FRESH or GS:IsMe(key) or GS:IsGuildMember(key) then return end
-  if self:IsListed(key) then return self:Print(L.KILLED_BY_LISTED:format(key)) end
-  self:Write(key, true, L.NOTE_KILLED:format(Zone()), K.GUIDInfo(guid))
+  local info = K.KillerInfo(guid)
+  if self:IsListed(key) then
+    self:Learn(key, info)
+    return self:Print(L.KILLED_BY_LISTED:format(key))
+  end
+  self:Write(key, true, L.NOTE_KILLED:format(Zone()), info)
   self:Print(L.KILLED_BY:format(key))
 end
 
