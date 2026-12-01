@@ -146,230 +146,7 @@ local function SendDigest(ask)
   ch:Send("D", { today = today, ask = ask, fp = fp })
 end
 
-local function Chunks(keys)
-  local out, cur = {}, {}
-  for _, key in ipairs(keys) do
-    cur[#cur + 1] = key
-    if #cur == C.KEYS_PER_MSG then out[#out + 1], cur = cur, {} end
-  end
-  if cur[1] or not out[1] then out[#out + 1] = cur end
-  return out
-end
-
-local function SortedKeys(list)
-  local keys = {}
-  for key in pairs(list or {}) do keys[#keys + 1] = key end
-  table.sort(keys)
-  return keys
-end
-
-local function Open(b, today) S.open[today .. "#" .. b] = { b = b, today = today, at = GetTime() } end
-
-local function SendKeys(b, today)
-  local chunks = Chunks(SortedKeys(Known(today)[b]))
-  Open(b, today)
-  for i, part in ipairs(chunks) do
-    Count("keyLists")
-    ch:Send("K", { today = today, b = b, part = i, of = #chunks, keys = table.concat(part, ",") })
-  end
-end
-
-local function NextRelay()
-  while S.relayQueue[1] do
-    local item = table.remove(S.relayQueue, math.random(#S.relayQueue))
-    local id = ItemId(item)
-    S.offered[id] = nil
-    local typ, m = RelayOf(item)
-    if typ and not Fresh(S.heard[id], C.OPEN) then return id, typ, m end
-  end
-end
-
-local function PumpRelays()
-  if S.relaying then return end
-  local id, typ, m = NextRelay()
-  if not id then return end
-  S.relaying, S.heard[id] = true, GetTime()
-  Count("relayed")
-  ch:Send(typ, m, { onResult = function()
-    S.relaying = false
-    Later("relay", PumpRelays)
-  end })
-end
-
-local function Offer(item)
-  local id = ItemId(item)
-  if S.offered[id] or Fresh(S.heard[id], C.OPEN) then return end
-  S.offered[id] = true
-  S.relayQueue[#S.relayQueue + 1] = item
-  Later("relay", PumpRelays)
-end
-
-local function Want(keys)
-  local still = {}
-  for _, key in ipairs(keys) do
-    if S.wanted[key] and S.wanted[key] ~= "asked" then still[#still + 1] = key end
-  end
-  for _, part in ipairs(Chunks(still)) do
-    if part[1] then
-      for _, key in ipairs(part) do S.wanted[key] = "asked" end
-      Count("wants")
-      ch:Send("W", { keys = table.concat(part, ",") })
-    end
-  end
-end
-
-local function Split(s)
-  local out = {}
-  for key in (s or ""):gmatch("[0-9a-z%.]+") do out[#out + 1] = key end
-  return out
-end
-
-local function Set(list)
-  local out = {}
-  for _, key in ipairs(list) do out[key] = true end
-  return out
-end
-
-local function Newest(keys)
-  local out = {}
-  for key in pairs(keys) do
-    local who, t = key:match("^(%w+)%.(%w+)$")
-    if who then out[who] = math.max(out[who] or 0, W.n36(t) or 0) end
-  end
-  return out
-end
-
-local function StatusDiff(mine, theirs)
-  local mineAt, theirAt, offers, wants = Newest(mine), Newest(theirs), {}, {}
-  for key, rec in pairs(mine) do
-    if (theirAt[key:match("^(%w+)%.")] or -1) < rec.t then offers[#offers + 1] = rec end
-  end
-  for key in pairs(theirs) do
-    local who, t = key:match("^(%w+)%.(%w+)$")
-    if who and (mineAt[who] or -1) < (W.n36(t) or 0) then wants[#wants + 1] = key end
-  end
-  return offers, wants
-end
-
-local function SetDiff(mine, theirs)
-  local offers, wants = {}, {}
-  for key, item in pairs(mine) do
-    if item ~= true and not theirs[key] then offers[#offers + 1] = item end
-  end
-  for key in pairs(theirs) do
-    if mine[key] == nil then wants[#wants + 1] = key end
-  end
-  return offers, wants
-end
-
-local function Compare(keys, b, today)
-  local mine, theirs, missing = Known(today)[b] or {}, Set(keys), {}
-  Open(b, today)
-  local offers, wants = (b == C.STATUS and StatusDiff or SetDiff)(mine, theirs)
-  for _, item in ipairs(offers) do Offer(item) end
-  for _, key in ipairs(wants) do
-    if not S.wanted[key] then
-      S.wanted[key] = "new"
-      missing[#missing + 1] = key
-    end
-  end
-  if missing[1] then Later("w" .. b, function() Want(missing) end) end
-end
-
-local function Collect(sender, m)
-  local id = sender .. "#" .. m.today .. "#" .. m.b
-  local p = S.parts[id]
-  if not p or GetTime() - p.at > C.PARTS_WAIT or p.of ~= m.of then p = { at = GetTime(), of = m.of, got = 0, keys = {} }; S.parts[id] = p end
-  if p[m.part] then return end
-  p[m.part], p.got = true, p.got + 1
-  for _, key in ipairs(Split(m.keys)) do p.keys[#p.keys + 1] = key end
-  if p.got < p.of then return end
-  S.parts[id] = nil
-  return p.keys
-end
-
-local function OnDigest(sender, m)
-  local theirs = {}
-  for b, fp in ipairs(W.Split(m.fp, ",")) do theirs[b] = fp end
-  local differ = Differing(theirs, m.today)
-  S.heardDigest[m.fp] = GetTime()
-  if not differ[1] then return end
-  if m.ask then return Later("d", function() SendDigest(false) end) end
-  if GetTime() - S.ledAt > C.LEAD then return end
-  for _, b in ipairs(differ) do Later("k" .. m.today .. "#" .. b, function() SendKeys(b, m.today) end) end
-end
-
-local function OnKeys(sender, m)
-  local keys = Collect(sender, m)
-  if keys then Compare(keys, m.b, m.today) end
-end
-
-local function OnWant(sender, m)
-  local wanted, today = Set(Split(m.keys)), Today()
-  for key in pairs(wanted) do
-    if S.wanted[key] == "new" then S.wanted[key] = "asked" end
-  end
-  for _, list in pairs(Known(today)) do
-    for key, item in pairs(list) do
-      if wanted[key] and item ~= true then Offer(item) end
-    end
-  end
-end
-
-local function InBucket(item, o)
-  if IsStatus(item) then return o.b == C.STATUS end
-  return Bucket(item.t, o.today) == o.b
-end
-
-local function Opened(item)
-  for id, o in pairs(S.open) do
-    if not Fresh(o.at, C.OPEN) then S.open[id] = nil
-    elseif InBucket(item, o) then return true end
-  end
-  return false
-end
-
-local function UnderCap(sender)
-  local r = S.relayers[sender]
-  if not r or GetTime() - r.at > C.RELAY_WINDOW then r = { at = GetTime(), n = 0 }; S.relayers[sender] = r end
-  r.n = r.n + 1
-  return r.n <= C.RELAY_CAP
-end
-
-local function Asked(sender, e, key) return (S.wanted[key] ~= nil or Opened(e)) and UnderCap(sender) end
-
-local function Summarize(at)
-  if S.caughtAt ~= at or S.caught == 0 then return end
-  if H:Settings().chat then H:Print(L.CAUGHT_UP:format(S.caught)) end
-  S.caught = 0
-end
-
-local function Caught()
-  local at = GetTime()
-  S.caught, S.caughtAt = S.caught + 1, at
-  C_Timer.After(C.SUMMARY_QUIET, function() GS:Call(Summarize, at) end)
-end
-
 local legacy
-
-function H:OnRelay(sender, e)
-  if not e then return Count("rejected") end
-  S.heard[e.id] = GetTime()
-  if legacy then legacy.Heard(sender, e) end
-  if GS:IsMe(sender) then return end
-  local key = EventKey(e)
-  local _, idx = self:Log()
-  if idx[e.id] or Declined()[e.id] then S.wanted[key] = nil return end
-  if not Asked(sender, e, key) then return Count("rejected") end
-  S.wanted[key] = nil
-  local member = GS:IsGuildMember(e.who)
-  if member ~= true then
-    if member == false then self:Decline(e.id, e.t) end
-    return Count("rejected")
-  end
-  Count("accepted")
-  if self:Add(e, "relay") then Caught() else self:Decline(e.id, e.t) end
-end
 
 local function Handle(fn)
   return function(sender, m)
@@ -377,27 +154,258 @@ local function Handle(fn)
   end
 end
 
-local function OnStatus(sender, m)
-  local rec = H.StatusRecord(m)
-  if rec and rec.who == sender and GS:IsGuildMember(rec.who) == true then H:StoreStatus(rec) end
-end
+do
+  local function Chunks(keys)
+    local out, cur = {}, {}
+    for _, key in ipairs(keys) do
+      cur[#cur + 1] = key
+      if #cur == C.KEYS_PER_MSG then out[#out + 1], cur = cur, {} end
+    end
+    if cur[1] or not out[1] then out[#out + 1] = cur end
+    return out
+  end
 
-local function OnStatusRelay(sender, m)
-  local rec = H.StatusRecord(m)
-  if not rec then return Count("rejected") end
-  local key = StatusKey(rec)
-  S.heard[ItemId(rec)] = GetTime()
-  if not Asked(sender, rec, key) or GS:IsGuildMember(rec.who) ~= true then return Count("rejected") end
-  S.wanted[key] = nil
-  Count("accepted")
-  H:StoreStatus(rec)
-end
+  local function SortedKeys(list)
+    local keys = {}
+    for key in pairs(list or {}) do keys[#keys + 1] = key end
+    table.sort(keys)
+    return keys
+  end
 
-ch:On("D", Handle(OnDigest))
-ch:On("K", Handle(OnKeys))
-ch:On("W", Handle(OnWant))
-ch:On("A", Handle(OnStatus))
-ch:On("RA", Handle(OnStatusRelay))
+  local function Open(b, today) S.open[today .. "#" .. b] = { b = b, today = today, at = GetTime() } end
+
+  local function SendKeys(b, today)
+    local chunks = Chunks(SortedKeys(Known(today)[b]))
+    Open(b, today)
+    for i, part in ipairs(chunks) do
+      Count("keyLists")
+      ch:Send("K", { today = today, b = b, part = i, of = #chunks, keys = table.concat(part, ",") })
+    end
+  end
+
+  local function NextRelay()
+    while S.relayQueue[1] do
+      local item = table.remove(S.relayQueue, math.random(#S.relayQueue))
+      local id = ItemId(item)
+      S.offered[id] = nil
+      local typ, m = RelayOf(item)
+      if typ and not Fresh(S.heard[id], C.OPEN) then return id, typ, m end
+    end
+  end
+
+  local function PumpRelays()
+    if S.relaying then return end
+    local id, typ, m = NextRelay()
+    if not id then return end
+    S.relaying, S.heard[id] = true, GetTime()
+    Count("relayed")
+    ch:Send(typ, m, { onResult = function()
+      S.relaying = false
+      Later("relay", PumpRelays)
+    end })
+  end
+
+  local function Offer(item)
+    local id = ItemId(item)
+    if S.offered[id] or Fresh(S.heard[id], C.OPEN) then return end
+    S.offered[id] = true
+    S.relayQueue[#S.relayQueue + 1] = item
+    Later("relay", PumpRelays)
+  end
+
+  local function Want(keys)
+    local still = {}
+    for _, key in ipairs(keys) do
+      if S.wanted[key] and S.wanted[key] ~= "asked" then still[#still + 1] = key end
+    end
+    for _, part in ipairs(Chunks(still)) do
+      if part[1] then
+        for _, key in ipairs(part) do S.wanted[key] = "asked" end
+        Count("wants")
+        ch:Send("W", { keys = table.concat(part, ",") })
+      end
+    end
+  end
+
+  local function Split(s)
+    local out = {}
+    for key in (s or ""):gmatch("[0-9a-z%.]+") do out[#out + 1] = key end
+    return out
+  end
+
+  local function Set(list)
+    local out = {}
+    for _, key in ipairs(list) do out[key] = true end
+    return out
+  end
+
+  local Compare
+  do
+    local function Newest(keys)
+      local out = {}
+      for key in pairs(keys) do
+        local who, t = key:match("^(%w+)%.(%w+)$")
+        if who then out[who] = math.max(out[who] or 0, W.n36(t) or 0) end
+      end
+      return out
+    end
+
+    local function StatusDiff(mine, theirs)
+      local mineAt, theirAt, offers, wants = Newest(mine), Newest(theirs), {}, {}
+      for key, rec in pairs(mine) do
+        if (theirAt[key:match("^(%w+)%.")] or -1) < rec.t then offers[#offers + 1] = rec end
+      end
+      for key in pairs(theirs) do
+        local who, t = key:match("^(%w+)%.(%w+)$")
+        if who and (mineAt[who] or -1) < (W.n36(t) or 0) then wants[#wants + 1] = key end
+      end
+      return offers, wants
+    end
+
+    local function SetDiff(mine, theirs)
+      local offers, wants = {}, {}
+      for key, item in pairs(mine) do
+        if item ~= true and not theirs[key] then offers[#offers + 1] = item end
+      end
+      for key in pairs(theirs) do
+        if mine[key] == nil then wants[#wants + 1] = key end
+      end
+      return offers, wants
+    end
+
+    function Compare(keys, b, today)
+      local mine, theirs, missing = Known(today)[b] or {}, Set(keys), {}
+      Open(b, today)
+      local offers, wants = (b == C.STATUS and StatusDiff or SetDiff)(mine, theirs)
+      for _, item in ipairs(offers) do Offer(item) end
+      for _, key in ipairs(wants) do
+        if not S.wanted[key] then
+          S.wanted[key] = "new"
+          missing[#missing + 1] = key
+        end
+      end
+      if missing[1] then Later("w" .. b, function() Want(missing) end) end
+    end
+  end
+
+  local function Collect(sender, m)
+    local id = sender .. "#" .. m.today .. "#" .. m.b
+    local p = S.parts[id]
+    if not p or GetTime() - p.at > C.PARTS_WAIT or p.of ~= m.of then p = { at = GetTime(), of = m.of, got = 0, keys = {} }; S.parts[id] = p end
+    if p[m.part] then return end
+    p[m.part], p.got = true, p.got + 1
+    for _, key in ipairs(Split(m.keys)) do p.keys[#p.keys + 1] = key end
+    if p.got < p.of then return end
+    S.parts[id] = nil
+    return p.keys
+  end
+
+  local function OnDigest(sender, m)
+    local theirs = {}
+    for b, fp in ipairs(W.Split(m.fp, ",")) do theirs[b] = fp end
+    local differ = Differing(theirs, m.today)
+    S.heardDigest[m.fp] = GetTime()
+    if not differ[1] then return end
+    if m.ask then return Later("d", function() SendDigest(false) end) end
+    if GetTime() - S.ledAt > C.LEAD then return end
+    for _, b in ipairs(differ) do Later("k" .. m.today .. "#" .. b, function() SendKeys(b, m.today) end) end
+  end
+
+  local function OnKeys(sender, m)
+    local keys = Collect(sender, m)
+    if keys then Compare(keys, m.b, m.today) end
+  end
+
+  local function OnWant(sender, m)
+    local wanted, today = Set(Split(m.keys)), Today()
+    for key in pairs(wanted) do
+      if S.wanted[key] == "new" then S.wanted[key] = "asked" end
+    end
+    for _, list in pairs(Known(today)) do
+      for key, item in pairs(list) do
+        if wanted[key] and item ~= true then Offer(item) end
+      end
+    end
+  end
+
+  local Asked
+  do
+    local function InBucket(item, o)
+      if IsStatus(item) then return o.b == C.STATUS end
+      return Bucket(item.t, o.today) == o.b
+    end
+
+    local function Opened(item)
+      for id, o in pairs(S.open) do
+        if not Fresh(o.at, C.OPEN) then S.open[id] = nil
+        elseif InBucket(item, o) then return true end
+      end
+      return false
+    end
+
+    local function UnderCap(sender)
+      local r = S.relayers[sender]
+      if not r or GetTime() - r.at > C.RELAY_WINDOW then r = { at = GetTime(), n = 0 }; S.relayers[sender] = r end
+      r.n = r.n + 1
+      return r.n <= C.RELAY_CAP
+    end
+
+    function Asked(sender, e, key) return (S.wanted[key] ~= nil or Opened(e)) and UnderCap(sender) end
+  end
+
+  local function Summarize(at)
+    if S.caughtAt ~= at or S.caught == 0 then return end
+    if H:Settings().chat then H:Print(L.CAUGHT_UP:format(S.caught)) end
+    S.caught = 0
+  end
+
+  local function Caught()
+    local at = GetTime()
+    S.caught, S.caughtAt = S.caught + 1, at
+    C_Timer.After(C.SUMMARY_QUIET, function() GS:Call(Summarize, at) end)
+  end
+
+  function H:OnRelay(sender, e)
+    if not e then return Count("rejected") end
+    S.heard[e.id] = GetTime()
+    if legacy then legacy.Heard(sender, e) end
+    if GS:IsMe(sender) then return end
+    local key = EventKey(e)
+    local _, idx = self:Log()
+    if idx[e.id] or Declined()[e.id] then S.wanted[key] = nil return end
+    if not Asked(sender, e, key) then return Count("rejected") end
+    S.wanted[key] = nil
+    local member = GS:IsGuildMember(e.who)
+    if member ~= true then
+      if member == false then self:Decline(e.id, e.t) end
+      return Count("rejected")
+    end
+    Count("accepted")
+    if self:Add(e, "relay") then Caught() else self:Decline(e.id, e.t) end
+  end
+
+  local function OnStatus(sender, m)
+    local rec = H.StatusRecord(m)
+    if rec and rec.who == sender and GS:IsGuildMember(rec.who) == true then H:StoreStatus(rec) end
+  end
+
+  local function OnStatusRelay(sender, m)
+    local rec = H.StatusRecord(m)
+    if not rec then return Count("rejected") end
+    local key = StatusKey(rec)
+    S.heard[ItemId(rec)] = GetTime()
+    if not Asked(sender, rec, key) or GS:IsGuildMember(rec.who) ~= true then return Count("rejected") end
+    S.wanted[key] = nil
+    Count("accepted")
+    H:StoreStatus(rec)
+  end
+
+  ch:On("D", Handle(OnDigest))
+  ch:On("K", Handle(OnKeys))
+  ch:On("W", Handle(OnWant))
+  ch:On("A", Handle(OnStatus))
+  ch:On("RA", Handle(OnStatusRelay))
+end
 
 function H:ShareStatus()
   local rec = self:RefreshOwnStatus()
