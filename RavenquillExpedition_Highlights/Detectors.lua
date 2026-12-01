@@ -434,5 +434,5 @@ function H:OnLogin()
   self:SeedMilestones()
   wasInInstance = GS:InInstance()
   self:OnLoginOutbox()
-  self:OnLoginCatchup()
+  self:OnLoginSync()
 end

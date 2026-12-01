@@ -410,6 +410,53 @@ Dev:Register("peers.versions", function(t)
   end)
 end, VERSION_WAIT + 20, { manual = true })
 
+local ATTUNEMENT_QUEST_IDS = { 7848, 4322, 6403, 6502, 4974, 6601, 6602, 4743, 7761 }
+
+local function QuestDoneReaders()
+  local out = {}
+  if C_QuestLog and type(C_QuestLog.IsQuestFlaggedCompleted) == "function" then
+    out[#out + 1] = { "C_QuestLog.IsQuestFlaggedCompleted", C_QuestLog.IsQuestFlaggedCompleted }
+  end
+  if type(rawget(_G, "IsQuestFlaggedCompleted")) == "function" then
+    out[#out + 1] = { "IsQuestFlaggedCompleted", rawget(_G, "IsQuestFlaggedCompleted") }
+  end
+  return out
+end
+
+local function TurnedInQuestIds(H)
+  local out = {}
+  for _, e in ipairs(H and H.cdb and H.cdb.activity or {}) do
+    if e.k == "quest" and type(e.qid) == "number" then out[#out + 1] = e.qid end
+    if #out >= 5 then break end
+  end
+  return out
+end
+
+local function ReadAll(fn, ids)
+  local parts, trues = {}, 0
+  for _, id in ipairs(ids) do
+    local ok, v = pcall(fn, id)
+    parts[#parts + 1] = id .. "=" .. (ok and tostring(v) or "error")
+    if ok and v == true then trues = trues + 1 end
+  end
+  return table.concat(parts, " "), trues
+end
+
+Dev:Register("probe.questdone", function(t)
+  local readers = QuestDoneReaders()
+  t:ok(readers[1] ~= nil, ("a completed-quest reader exists (%d found)"):format(#readers))
+  local known = TurnedInQuestIds(RQ:GetModule("Highlights"))
+  for _, r in ipairs(readers) do
+    local text, trues = ReadAll(r[2], known)
+    t:note(r[1] .. " on quests this character turned in: " .. text)
+    if known[1] then t:ok(trues == #known, ("%s confirms %d of %d turned-in quests"):format(r[1], trues, #known)) end
+    t:note(r[1] .. " on attunement steps: " .. (ReadAll(r[2], ATTUNEMENT_QUEST_IDS)))
+  end
+  local completed = rawget(_G, "GetQuestsCompleted")
+  t:note("GetQuestsCompleted is " .. type(completed))
+  t:done()
+end)
+
 local FLIGHT_WATCH, FLIGHT_WAIT = 45, 120
 
 local function OnTaxi() return UnitOnTaxi("player") and true or false end

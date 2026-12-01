@@ -1338,8 +1338,9 @@ do
   local t = T()
   hear("Cara Moss", ("1;v;%d;41;Cara Moss;40;7"):format(t))
   hear("Bud Stone", ("1;v;%d;42;Bud Stone;40;9"):format(t - 7200))
+  hear("Abe Ash", ("1;K;%d;2;1;1;"):format(math.floor(t / 86400)))
   hear("Abe Ash", ("1;Rv;%d;43;Dora Dunn;30;5"):format(t - 86400))
-  check(Kinds(c, "level") == 3 and (c.H.db.diag.catchup.accepted or 0) == 1,
+  check(Kinds(c, "level") == 3 and (c.H.db.diag.sync.accepted or 0) == 1,
     "a live entry, one sent late and one caught up from yesterday are logged")
   check(status():sub(1, #"3 neu · ") == "3 neu · ", "all three are new, however old their time (" .. status() .. ")")
   local row

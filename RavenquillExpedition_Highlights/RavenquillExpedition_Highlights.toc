@@ -15,7 +15,7 @@ Kinds.lua
 Lines.lua
 Attunements.lua
 Wire.lua
-Catchup.lua
+Sync.lua
 Detectors.lua
 Milestones.lua
 Runs.lua

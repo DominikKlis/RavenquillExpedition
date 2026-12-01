@@ -229,6 +229,7 @@ function H:CapWho(events, idx, who)
   if n > self.MAX_PER_WHO and first then
     local o = table.remove(events, first)
     idx[o.id] = nil
+    self:Decline(o.id, o.t)
   end
 end
 
@@ -251,6 +252,7 @@ function H:Prune(gkey)
   while events[1] and (#events > self.MAX_EVENTS or events[1].t < cutoff) do
     local e = table.remove(events, 1)
     idx[e.id] = nil
+    self:Decline(e.id, e.t, gkey)
   end
 end
 
@@ -379,7 +381,7 @@ function H:DiagLines()
   out[#out + 1] = "settings: " .. table.concat(SortedAssignments(self:Settings()), ", ")
   local d = self.db.diag
   out[#out + 1] = ("secret loot lines: %d, bad messages: %d"):format(d.secretLoot or 0, d.badMsg or 0)
-  out[#out + 1] = self:CatchupLine()
+  out[#out + 1] = self:SyncLine()
   out[#out + 1] = "events seen: " .. JoinedOr(SortedAssignments(d.seen or {}), ", ", "-")
   AddLastEventLines(out, d.last)
   return out

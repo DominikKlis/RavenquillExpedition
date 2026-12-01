@@ -90,11 +90,101 @@ local function CopyKept(kept)
   return out
 end
 
+function H:Statuses(gkey)
+  gkey = gkey or self:GuildKey()
+  self:Log(gkey)
+  local g = self.db.guilds[gkey]
+  if type(g.status) ~= "table" then g.status = {} end
+  return g.status
+end
+
+local function NoteStatus(facts, rec)
+  local own = facts[rec.who] or {}
+  facts[rec.who] = own
+  for qid in pairs(rec.q or {}) do own[qid] = own[qid] or rec.t end
+  for raid in pairs(rec.d or {}) do own[raid] = own[raid] or rec.t end
+end
+
 function H:AttunementFacts()
   local events = self:Log()
   local facts = CopyKept(self.db.guilds[self:GuildKey()].attuned)
   for _, e in ipairs(events) do Note(facts, e) end
+  for _, rec in pairs(self:Statuses()) do NoteStatus(facts, rec) end
   return facts
+end
+
+local function Joined(set, encode)
+  local out = {}
+  for v in pairs(set or {}) do out[#out + 1] = encode(v) end
+  table.sort(out)
+  return table.concat(out, ",")
+end
+
+function H.StatusMessage(rec)
+  return { who = rec.who, t = rec.t, q = Joined(rec.q, GS.Wire.b36), d = Joined(rec.d, tostring) }
+end
+
+local function Parsed(s, decode, known)
+  local out = {}
+  for _, part in ipairs(GS.Wire.Split(s or "", ",")) do
+    local v = decode(part)
+    if v ~= nil and known[v] then out[v] = true end
+  end
+  return out
+end
+
+local function Same(s) return s end
+
+function H.StatusRecord(m)
+  if type(m.who) ~= "string" or m.who == "" or type(m.t) ~= "number" then return end
+  return { who = m.who, t = m.t, q = Parsed(m.q, GS.Wire.n36, H.ATTUNEMENT_QUESTS), d = Parsed(m.d, Same, RAID) }
+end
+
+function H:StoreStatus(rec)
+  local list = self:Statuses()
+  local old = list[rec.who]
+  if old and old.t >= rec.t then return false end
+  list[rec.who] = rec
+  self:RefreshSoon()
+  return true
+end
+
+local function QuestDone(qid)
+  local QL = C_QuestLog
+  if not (QL and QL.IsQuestFlaggedCompleted) then return false end
+  return Plain(SafeCall(QL.IsQuestFlaggedCompleted, qid), "boolean") == true
+end
+
+local function SameSet(a, b)
+  for k in pairs(a or {}) do if not (b and b[k]) then return false end end
+  for k in pairs(b or {}) do if not (a and a[k]) then return false end end
+  return true
+end
+
+local function OwnFacts(self, me)
+  local q, d = {}, {}
+  for qid in pairs(H.ATTUNEMENT_QUESTS) do if QuestDone(qid) then q[qid] = true end end
+  for fact in pairs(self:AttunementFacts()[me] or {}) do
+    if type(fact) == "number" then q[fact] = true elseif RAID[fact] then d[fact] = true end
+  end
+  return q, d
+end
+
+local function Unchanged(old, q, d)
+  if not old then return next(q) == nil and next(d) == nil end
+  return SameSet(old.q, q) and SameSet(old.d, d)
+end
+
+function H:RefreshOwnStatus()
+  local me = GS:PlayerKey()
+  if not (self.db and me) or self:GuildKey() == "-" then return end
+  local q, d = OwnFacts(self, me)
+  local old = self:Statuses()[me]
+  if Unchanged(old, q, d) then return end
+  local rec = { who = me, t = math.max(GS:Now(), old and old.t + 1 or 0), q = q, d = d }
+  self:Statuses()[me] = rec
+  self:RefreshSoon()
+  return rec
 end
 
 function H.MyFaction() return Plain(SafeCall(UnitFactionGroup, "player"), "string") end
@@ -121,12 +211,15 @@ function H:CompleteStep(e)
   for _, raid in ipairs(raids) do
     if before[raid] ~= "done" and self:MyRaidStatus(raid).state == "done" then self:Add(ns.Own("ready", { raid = raid }), "self") end
   end
+  self:ShareStatus()
 end
 
 function H:DeclareAttuned(raid)
   local status = self.db and self:MyRaidStatus(raid)
   if not status or status.state == "done" then return end
-  return self:Add(ns.Own("attune", { raid = raid }), "self")
+  local e = self:Add(ns.Own("attune", { raid = raid }), "self")
+  self:ShareStatus()
+  return e
 end
 
 local function Listing(key, member, facts)
