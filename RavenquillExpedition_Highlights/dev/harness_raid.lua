@@ -631,6 +631,20 @@ do
   check(#misfits == 0, ("every text fits (%s)"):format(table.concat(misfits, " / ")))
 end
 
+Kit.section("View: the dev preview shows a level 41 character the page as at level 60, on this client only")
+do
+  local _, low = ViewWorld("deDE", 41)
+  low.H.previewLevel = 60
+  local view = Page(low)
+  PlaceRows(view)
+  check(NextBox(view) == NEXT_DE, "my next quest shows as at level 60: " .. NextBox(view))
+  check(TableRows(view)[1] == TABLE_DE[1] and Cards(view)[1] == CARDS_DE[1], "my row is listed at 60 and the cards count me ready")
+  low.H.previewLevel = nil
+  view = Page(low)
+  check(NextBox(view):find("Einstimmungen zählen ab Stufe 55", 1, true) ~= nil, "switched off, the page is back at my real level")
+  check(#low.errors == 0, "no Lua errors (" .. tostring(low.errors[1]) .. ")")
+end
+
 Kit.section("View: the same page in English, with a long guild that scrolls")
 do
   local w, lyra = ViewWorld("enUS")
