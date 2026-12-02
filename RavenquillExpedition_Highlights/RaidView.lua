@@ -8,7 +8,7 @@ local GOLD, DIM, GREEN, CHECK = P.GOLD, P.DIM, P.GREEN, P.CHECK
 
 local V = { listW = 606, pageH = 480, rowH = 20, gap = 6, foot = 24, colH = 20,
   card = { h = 62, gap = 6, pad = 8 }, next = { h = 58, pad = 10, boxW = 118 },
-  track = { h = 16, legend = 16 },
+  track = { h = 16 },
   col = { nameX = 8, nameW = 150, levelX = 162, levelW = 36, barX = 204, barW = 88, barH = 16, atX = 302, atW = 296 } }
 local TICK = { 0, 0, 0, 0.6 }
 local MAX_STEPS = 0
@@ -99,8 +99,6 @@ local function BuildTrack(view)
     Tip(s, SegmentLines)
     t.segs[i] = s
   end
-  t.route = Text(view.body, "GameFontDisableSmall")
-  t.route:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -3)
   view.track = t
 end
 
@@ -299,7 +297,6 @@ local function RenderTrack(view, a, st)
       s.cur:SetShown(s.state == "cur")
     end
   end
-  t.route:SetText(L.RAID_ROUTE:format(H.StepPlace(a.steps[1]), H.StepPlace(a.steps[m])))
 end
 
 local function Place(frame, y)
@@ -312,7 +309,7 @@ local function Layout(view)
   local y = V.card.h + V.gap
   y = Place(view.mineHead, y) + 4
   y = Place(view.next, y) + V.gap
-  y = Place(view.track, y) + V.track.legend + V.gap
+  y = Place(view.track, y) + V.gap
   y = Place(view.guildHead, y) + 2
   y = Place(view.head, y)
   view.list:SetPoint("TOPLEFT", 0, -y)

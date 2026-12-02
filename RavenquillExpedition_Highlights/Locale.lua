@@ -100,7 +100,7 @@ local L = {
   RAID_STEP_DROP = "drops in %s", RAID_UNTIL = "%d quests left until the raid on %s",
   GROUP_solo = "solo", GROUP_group = "group (3–5)", GROUP_dungeon = "dungeon (5)", GROUP_raid = "raid group",
   COL_AT = "Currently on", RAID_SAME = "like you", RAID_STEP_TIP_GIVER = "Quest giver: %s", RAID_STEP_TIP_WHERE = "Where: %s",
-  RAID_STEP_TIP_GROUP = "Group: %s", RAID_STEP_DONE = "done", RAID_ROUTE = "%s → … → %s",
+  RAID_STEP_TIP_GROUP = "Group: %s", RAID_STEP_DONE = "done",
   HOME_FEED = "New in the Chronicle",
 
   LOOT_QUEST = "%s  (quest reward)",
@@ -225,7 +225,7 @@ local deDE = {
   RAID_STEP_DROP = "Beute in: %s", RAID_UNTIL = "Noch %d Quests bis zum Raid am %s",
   GROUP_solo = "allein", GROUP_group = "Gruppe (3–5)", GROUP_dungeon = "Dungeon (5)", GROUP_raid = "Schlachtzugsgruppe",
   COL_AT = "Gerade bei", RAID_SAME = "wie du", RAID_STEP_TIP_GIVER = "Questgeber: %s", RAID_STEP_TIP_WHERE = "Ort: %s",
-  RAID_STEP_TIP_GROUP = "Gruppe: %s", RAID_STEP_DONE = "erledigt", RAID_ROUTE = "%s → … → %s",
+  RAID_STEP_TIP_GROUP = "Gruppe: %s", RAID_STEP_DONE = "erledigt",
   HOME_FEED = "Neu in der Chronik",
 
   LOOT_QUEST = "%s  (Questbelohnung)",
