@@ -119,7 +119,7 @@ Dev.GAME_GLOBALS = {
   "DEFAULT_CHAT_FRAME", "Enum", "FEETSLOT", "FINGER0SLOT", "FINGER1SLOT", "GameFontHighlightSmall", "GameTooltip",
   "GameTooltip_Hide", "GameTooltip_ShowCompareItem", "GetAddOnInfo", "GetAddOnMetadata", "GetBuildInfo",
   "GetCoinTextureString", "GetContainerItemLink", "GetContainerNumSlots", "GetCursorPosition",
-  "GetDetailedItemLevelInfo", "GetFileIDFromPath", "GetGuildInfo", "GetGuildRosterInfo", "GetInstanceInfo",
+  "GetDetailedItemLevelInfo", "GetFileIDFromPath", "GetGuildInfo", "GetGuildRosterInfo", "GetGuildRosterMOTD", "GetInstanceInfo",
   "GetInventoryItemLink", "GetInventorySlotInfo", "GetItemCount", "GetItemInfo", "GetItemInfoInstant",
   "GetItemStats", "GetLocale", "GetMaxPlayerLevel", "GetMoneyString", "GetNormalizedRealmName",
   "GetNumGroupMembers", "GetNumGuildMembers", "GetNumQuestLogEntries", "GetNumSubgroupMembers",
@@ -473,15 +473,19 @@ end
 
 Dev:Register("probe.peers", function(t)
   local now = RQ:Now()
-  t:note(("guild key now %s, cached %s, in guild %s"):format(tostring(RQ:GuildKey()), tostring(RQ.guildKey),
-    tostring(IsInGuild and IsInGuild())))
+  t:note(("guild key now %s, cached %s, in guild %s"):format(tostring((RQ:GuildKey())), tostring(RQ.guildKey),
+    tostring((IsInGuild and IsInGuild()))))
+  local g = GetGuildInfo("player")
+  t:note(("GetGuildInfo %s (%s), GetNormalizedRealmName %s (%s), GetRealmName %s"):format(tostring(g), type(g),
+    tostring((GetNormalizedRealmName and GetNormalizedRealmName())), type(GetNormalizedRealmName),
+    tostring((GetRealmName and GetRealmName()))))
   t:note(("db is the saved global: %s, logged in %s"):format(tostring(rawequal(RQ.db, rawget(_G, "RavenquillExpeditionDB"))),
     tostring(RQ.loggedIn)))
   local peers = RQ:Peers()
   local who, at = NewestPeer(peers)
   t:note(("peers %d, newest %s %d s ago"):format(CountKeys(peers), who, now - at))
   t:note(("roster %d entries, GetNumGuildMembers %s, online %s"):format(CountKeys(RQ.roster),
-    tostring(GetNumGuildMembers and GetNumGuildMembers()), tostring(RQ:OnlineCount())))
+    tostring((GetNumGuildMembers and GetNumGuildMembers())), tostring((RQ:OnlineCount()))))
   local name, _, _, _, _, _, _, _, online = GetGuildRosterInfo(1)
   t:note(("roster row 1: %s (%s), normalized %s, online %s"):format(tostring(name), type(name),
     tostring(RQ:NormName(name)), tostring(online)))
