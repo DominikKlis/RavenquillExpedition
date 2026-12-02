@@ -1132,3 +1132,122 @@ Dev:Register("shots", function(t)
   end
   t:after(1, Next)
 end, 90, { manual = true })
+
+local LIMITS = {
+  prefixes = { "RQP1", "RQP2", "RQP3" },
+  burst = 30, longSize = 250, regenSeconds = 15, regenTick = 0.1, refillWait = 12, echoWait = 10,
+}
+
+local function ResultNames()
+  local names = {}
+  local enum = Enum and Enum.SendAddonMessageResult
+  if type(enum) == "table" then for k, v in pairs(enum) do names[v] = k end end
+  return names
+end
+
+local function Tally(codes, names)
+  local out, last, count = {}, nil, 0
+  local function Flush() if last ~= nil then out[#out + 1] = ("%s x%d"):format(names[last] or tostring(last), count) end end
+  for _, c in ipairs(codes) do
+    if c == last then count = count + 1 else Flush(); last, count = c, 1 end
+  end
+  Flush()
+  return table.concat(out, ", ")
+end
+
+local function Context()
+  local inside, kind = IsInInstance()
+  return ("instance=%s (%s), combat=%s, core comm: %s"):format(tostring(inside), tostring(kind),
+    tostring(InCombatLockdown()), RQ:CommStatus())
+end
+
+local function Padded(head, size) return head .. string.rep("x", math.max(0, size - #head)) end
+
+local function NewPhase(probe, name, prefix)
+  local phase = { name = name, prefix = prefix, codes = {}, sent = {}, echo = {}, ok = 0, okAt = {}, started = GetTime() }
+  probe.phases[#probe.phases + 1] = phase
+  return phase
+end
+
+local function ProbeSend(probe, phase, payload)
+  local fine, res = pcall(C_ChatInfo.SendAddonMessage, phase.prefix, payload, "GUILD")
+  local code = fine and (res == nil and 0 or res) or ("lua error: " .. tostring(res))
+  phase.codes[#phase.codes + 1] = code
+  if code == 0 or code == true then
+    phase.ok = phase.ok + 1
+    phase.okAt[#phase.okAt + 1] = GetTime() - phase.started
+    phase.sent[payload] = GetTime()
+    probe.byPayload[payload] = phase
+  end
+end
+
+local function Burst(probe, name, prefix, size)
+  local phase = NewPhase(probe, name, prefix)
+  for i = 1, LIMITS.burst do ProbeSend(probe, phase, Padded(probe.token .. ":" .. name .. ":" .. i .. ":", size)) end
+  return phase
+end
+
+local function Latencies(phase)
+  local list, echoed = {}, 0
+  for _, d in pairs(phase.echo) do echoed = echoed + 1; list[#list + 1] = d end
+  table.sort(list)
+  if not list[1] then return echoed, "no echo" end
+  return echoed, ("latency %.2f / %.2f / %.2f s (min / median / max)"):format(list[1], list[math.ceil(#list / 2)], list[#list])
+end
+
+local function OkTimes(phase)
+  local out = {}
+  for _, at in ipairs(phase.okAt) do out[#out + 1] = ("%.1f"):format(at) end
+  return table.concat(out, " ")
+end
+
+local function Report(t, probe)
+  for _, phase in ipairs(probe.phases) do
+    local echoed, latency = Latencies(phase)
+    t:note(("%s on %s: %s | echoed %d/%d, %s"):format(phase.name, phase.prefix, Tally(phase.codes, probe.names),
+      echoed, phase.ok, latency))
+    if phase.name == "regen" then t:note("regen: accepted at s = " .. OkTimes(phase)) end
+  end
+end
+
+local limitsFrame = CreateFrame("Frame")
+limitsFrame:RegisterEvent("CHAT_MSG_ADDON")
+limitsFrame:SetScript("OnEvent", function(_, _, prefix, text)
+  local probe = Dev.limitsProbe
+  local phase = probe and type(text) == "string" and probe.byPayload[text]
+  if phase and phase.prefix == prefix and not phase.echo[text] then phase.echo[text] = GetTime() - phase.sent[text] end
+end)
+
+Dev:Register("comm.limits", function(t)
+  local probe = { token = tostring(time() % 100000), phases = {}, byPayload = {}, names = ResultNames() }
+  Dev.limitsProbe = probe
+  for _, p in ipairs(LIMITS.prefixes) do C_ChatInfo.RegisterAddonMessagePrefix(p) end
+  local codes = {}
+  for code, name in pairs(probe.names) do codes[#codes + 1] = tostring(code) .. "=" .. name end
+  t:note("result codes: " .. table.concat(codes, ", "))
+  t:note("start: " .. Context())
+  Burst(probe, "burst", "RQP1", 8)
+  Burst(probe, "other-prefix", "RQP2", 8)
+  Burst(probe, "long", "RQP3", LIMITS.longSize)
+  local regen = NewPhase(probe, "regen", "RQP1")
+  local n = 0
+  local function Tick()
+    n = n + 1
+    ProbeSend(probe, regen, Padded(probe.token .. ":regen:" .. n .. ":", 8))
+    if GetTime() - regen.started < LIMITS.regenSeconds then t:after(LIMITS.regenTick, Tick) return end
+    t:after(LIMITS.refillWait, function()
+      t:note("after idle: " .. Context())
+      Burst(probe, "refilled", "RQP1", 8)
+      local size = NewPhase(probe, "size 255 then 256", "RQP2")
+      ProbeSend(probe, size, Padded(probe.token .. ":s255:", 255))
+      ProbeSend(probe, size, Padded(probe.token .. ":s256:", 256))
+      t:after(LIMITS.echoWait, function()
+        Report(t, probe)
+        Dev.limitsProbe = nil
+        t:ok(true, "limits measured (read the notes)")
+        t:done()
+      end)
+    end)
+  end
+  Tick()
+end, 90, { manual = true })
