@@ -35,17 +35,28 @@ function P.Fill(frame, layer, sublevel, c, a)
   return t
 end
 
-function P.Boxed(parent)
-  local box = { edge = parent:CreateTexture(nil, "BACKGROUND"), fill = parent:CreateTexture(nil, "BACKGROUND", nil, 1) }
-  box.edge:SetAllPoints()
-  box.fill:SetPoint("TOPLEFT", box.edge, "TOPLEFT", 1, -1)
-  box.fill:SetPoint("BOTTOMRIGHT", box.edge, "BOTTOMRIGHT", -1, 1)
-  return box
+local CARD = { atlas = "Profession-overview-Card", edge = 24 }
+local ROW = { hover = { atlas = "Professions_Recipe_Hover", alpha = 0.5, color = { 1, 1, 1 }, fallback = 0.07 },
+  active = { atlas = "Professions_Recipe_Active", alpha = 1, color = P.GOLD, fallback = 0.14 } }
+
+function P.Card(frame)
+  local card = GS.SlicedCard(frame, CARD.atlas, CARD.edge)
+  card:SetAllPoints()
+  card:SetFrameLevel(math.max(0, (frame:GetFrameLevel() or 1) - 1))
+  return card
 end
 
-function P.PaintBox(box, edge, fill)
-  P.Paint(box.edge, edge)
-  P.Paint(box.fill, fill)
+function P.RowArt(frame, layer, kind)
+  local art = ROW[kind]
+  local t = frame:CreateTexture(nil, layer)
+  t:SetAllPoints()
+  if GS.SetAtlas(t, art.atlas) then
+    t:SetAlpha(art.alpha)
+  else
+    P.Paint(t, art.color, art.fallback)
+    t:SetBlendMode("ADD")
+  end
+  return t
 end
 
 function P.Tip(frame, lines)

@@ -154,6 +154,8 @@ function ns.SlicedCard(parent, atlas, edge)
   return c
 end
 
+GS.SlicedCard = ns.SlicedCard
+
 local SIDETAB_W, SIDETAB_H, SIDETAB_ART_H = 55, 55, 60
 
 local function SideTabTexture(b, layer, atlas, r, g, bl, a)
