@@ -37,14 +37,14 @@ local function WithCatchupOf09()
   return list
 end
 
-local function NewWorld()
+local function NewWorld(salt)
   local sched, bus = Kit.Setup()
   local w = { sched = sched, bus = bus, seed = 0 }
 
   function w.join(name, sv, v09, done)
     w.seed = w.seed + 1
     local c = Kit.Client(sched, bus, name, { guild = "Die Gilde", realm = "Forever", class = "MAGE", level = 40, epoch = EPOCH,
-      random = Kit.Random(w.seed * 7919), addons = not v09 and { HL } or nil, files = v09 and WithCatchupOf09() or nil,
+      random = Kit.Random(w.seed * 7919 + (salt or 0)), addons = not v09 and { HL } or nil, files = v09 and WithCatchupOf09() or nil,
       setup = function(env)
         Stubs(env, done)
         for k, v in pairs(sv or {}) do env[k] = Copy(v) end
@@ -191,9 +191,8 @@ local function Errors(...)
   return nil
 end
 
-Kit.section("Four members with different gaps: after one login all four hold the same log, the union")
-do
-  local w = NewWorld()
+local function FourMembers(salt)
+  local w = NewWorld(salt)
   w.bus:member("Dave Rook", "WARRIOR", 50, false)
   local all = Spread("Dave Rook", 60, 40)
   local bert = w.join("Bert Hill")
@@ -206,16 +205,38 @@ do
   local joined = w.sched.t
   local anna = w.join("Anna Stone")
   w.sched:advance(3600)
+  return w, { anna, bert, cara, dora }, #w.relays(nil, joined)
+end
+
+Kit.section("Four members with different gaps: after one login all four hold the same log, the union")
+do
+  local w, members, relays = FourMembers()
+  local anna, bert, cara, dora = members[1], members[2], members[3], members[4]
   local want = Union(Ids(bert), Ids(cara), Ids(dora))
   check(#want == 57, "setup: three of the 60 entries are held by nobody (" .. #want .. ")")
-  for _, c in ipairs({ anna, bert, cara, dora }) do
+  for _, c in ipairs(members) do
     local ok, got = Same(Ids(c), want)
     check(ok, c.name .. " holds the 57 entries anyone holds, from 40 days back to today (" .. #Ids(c) .. ")" .. (ok and "" or ": " .. got))
   end
-  local relays = w.relays(nil, joined)
-  check(#relays <= 57 + 6, ("each entry went out about once from Anna's login on (%d relays for 57 entries Anna lacked)"):format(#relays))
+  check(relays <= 57 + 6, ("each entry went out about once from Anna's login on (%d relays for 57 entries Anna lacked)"):format(relays))
   check(w.longest() <= 250, ("no message over the 250-character limit (longest %d)"):format(w.longest()))
   check(not Errors(anna, bert, cara, dora), "no Lua errors (" .. tostring(Errors(anna, bert, cara, dora)) .. ")")
+end
+
+Kit.section("The same four members under twelve other timings: each run ends complete with each entry sent about once")
+do
+  local counts, most, short = {}, 0, {}
+  for run = 1, 12 do
+    local _, members, relays = FourMembers(run * 101)
+    local want = Union(Ids(members[2]), Ids(members[3]), Ids(members[4]))
+    for _, c in ipairs(members) do
+      if not Same(Ids(c), want) then short[#short + 1] = ("%s in run %d"):format(c.name, run) end
+    end
+    counts[run], most = relays, math.max(most, relays)
+  end
+  check(not short[1], "every member holds the 57 entries after every run (" .. (short[1] and table.concat(short, ", ") or "all") .. ")")
+  check(most <= 57 + 6, ("no run sends more than 63 relays from Anna's login on for the 57 entries she lacked (most %d: %s)")
+    :format(most, table.concat(counts, ", ")))
 end
 
 Kit.section("A busy day of 70 entries: the key list goes out in parts under 250 characters, and all 70 arrive")
@@ -275,24 +296,33 @@ end
 
 Kit.section("A relay that answered an earlier login does not hold back the answer to the next one")
 do
-  local w = NewWorld()
-  w.bus:member("Dave Rook", "WARRIOR", 50, false)
-  local bert = w.join("Bert Hill")
-  local anna = w.join("Anna Stone")
-  local fresh = Entry("Dave Rook", EPOCH - 600, 1)
-  Hold(anna, { fresh }); Hold(bert, { fresh })
-  local old = Entry("Dave Rook", EPOCH - 20 * DAY, 2)
-  Hold(bert, { old })
-  local waited = 0
-  while w.count("^H;1;W;", "Anna Stone") == 0 and waited < 600 do w.sched:advance(1); waited = waited + 1 end
-  local saved = Saved(anna)
-  w.leave(anna)
-  local left = w.sched.t
-  local anna2 = w.join("Anna Stone", saved)
-  w.sched:advance(1800)
-  check(waited < 600 and #w.relays("Bert Hill", left) >= 2 and Has(anna2, old.id),
-    ("Anna logs out right after asking, Bert's answer reaches the new login too early: the next round sends it again (%d relays)")
-      :format(#w.relays("Bert Hill", left)))
+  local function Relogin(awayUntilAnswered)
+    local w = NewWorld()
+    w.bus:member("Dave Rook", "WARRIOR", 50, false)
+    local bert = w.join("Bert Hill")
+    local anna = w.join("Anna Stone")
+    local fresh = Entry("Dave Rook", EPOCH - 600, 1)
+    Hold(anna, { fresh }); Hold(bert, { fresh })
+    local old = Entry("Dave Rook", EPOCH - 20 * DAY, 2)
+    Hold(bert, { old })
+    local waited = 0
+    while w.count("^H;1;W;", "Anna Stone") == 0 and waited < 600 do w.sched:advance(1); waited = waited + 1 end
+    local saved = Saved(anna)
+    w.leave(anna)
+    local left = w.sched.t
+    if awayUntilAnswered then
+      while #w.relays("Bert Hill", left) == 0 and w.sched.t - left < 600 do w.sched:advance(1) end
+      w.sched:advance(5)
+    end
+    local anna2 = w.join("Anna Stone", saved)
+    w.sched:advance(1800)
+    return waited < 600 and Has(anna2, old.id), #w.relays("Bert Hill", left)
+  end
+  local got, relays = Relogin(false)
+  check(got and relays == 1, ("Anna logs out right after asking and straight back in: the new login keeps Bert's answer (%d relays)")
+    :format(relays))
+  got, relays = Relogin(true)
+  check(got and relays >= 2, ("Anna stays away until Bert's answer went out: her next round gets it sent again (%d relays)"):format(relays))
 end
 
 Kit.section("Everyone listening fills their gaps from someone else's login")

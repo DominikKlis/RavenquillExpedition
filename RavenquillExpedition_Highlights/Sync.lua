@@ -6,7 +6,7 @@ local W = GS.Wire
 
 local C = {
   DAY = 86400, RECENT = 14, WEEKS = 10, KEYS_PER_MSG = 28, FP_MOD = 60466176, FP_STEP = 7919,
-  WAIT_MIN = 2, WAIT_JITTER = 18, LEAD = 900, QUIET = 60, OPEN = 900, PARTS_WAIT = 120,
+  WAIT_MIN = 2, WAIT_JITTER = 18, LEAD = 900, QUIET = 60, OPEN = 900, PARTS_WAIT = 120, CROSSING = 2,
   SUMMARY_QUIET = 60, RELAY_CAP = 60, RELAY_WINDOW = 600, LOGIN_MIN = 20, LOGIN_JITTER = 20, LOGIN_RETRY = 10, LOGIN_TRIES = 60,
   LEGACY_PAGE = 20, LEGACY_MIN = 5, LEGACY_JITTER = 25,
 }
@@ -184,13 +184,14 @@ do
   end
 
   local function NextRelay()
+    table.sort(S.relayQueue, function(a, b) return ItemId(a) < ItemId(b) end)
     while S.relayQueue[1] do
       local item = table.remove(S.relayQueue, math.random(#S.relayQueue))
       local id = ItemId(item)
       local offeredAt = S.offered[id]
       S.offered[id] = nil
       local typ, m = RelayOf(item)
-      if typ and not (S.heard[id] and S.heard[id] >= offeredAt) then return id, typ, m end
+      if typ and not (S.heard[id] and S.heard[id] + C.CROSSING >= offeredAt) then return id, typ, m end
     end
   end
 
@@ -219,6 +220,7 @@ do
     for _, key in ipairs(keys) do
       if S.wanted[key] and S.wanted[key] ~= "asked" then still[#still + 1] = key end
     end
+    table.sort(still)
     for _, part in ipairs(Chunks(still)) do
       if part[1] then
         for _, key in ipairs(part) do S.wanted[key] = "asked" end
@@ -351,7 +353,7 @@ do
       return r.n <= C.RELAY_CAP
     end
 
-    function Asked(sender, e, key) return (S.wanted[key] ~= nil or Opened(e)) and UnderCap(sender) end
+    function Asked(sender, e, key) return (S.wanted[key] ~= nil or Fresh(S.loginAt, C.OPEN) or Opened(e)) and UnderCap(sender) end
   end
 
   local function Summarize(at)
@@ -429,6 +431,7 @@ local function LoginDigest()
 end
 
 function H:OnLoginSync()
+  S.loginAt = GetTime()
   PruneDeclined()
   tries = 0
   C_Timer.After(C.LOGIN_MIN, function() GS:Call(H.ShareStatus, H) end)
