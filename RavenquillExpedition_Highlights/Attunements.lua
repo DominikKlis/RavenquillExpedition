@@ -5,21 +5,63 @@ local SafeCall, Plain = GS.SafeCall, GS.Plain
 
 H.RAID_LEVEL = 55
 
+local BURNING, REDRIDGE, STORMWIND, WINTERSPRING = 1428, 1433, 1453, 1452
+local BADLANDS, ORGRIMMAR, DESOLACE, WPL, DUSTWALLOW = 1418, 1454, 1443, 1422, 1445
+
+local function Step(quest, name, giver, at, group, news)
+  return { quest = quest, name = name, giver = giver, map = type(at) == "number" and at or nil,
+    place = type(at) == "string" and at or nil, group = group or "solo", news = news }
+end
+
 H.ATTUNEMENTS = {
-  { raid = "mc", steps = { { quest = 7848, label = "STEP_CORE_FRAGMENT" } } },
-  { raid = "ony", faction = "Alliance", steps = { { quest = 4322, label = "STEP_WINDSOR" },
-    { quest = 6403, label = "STEP_MASQUERADE" }, { quest = 6502, label = "STEP_AMULET" } } },
-  { raid = "ony", faction = "Horde", steps = { { quest = 4974, label = "STEP_REND" },
-    { quest = 6601, label = "STEP_SKULLS" }, { quest = 6602, label = "STEP_BLOOD" } } },
-  { raid = "bwl", steps = { { quest = 4743, label = "STEP_SEAL" }, { quest = 7761, label = "STEP_ORB" } } },
+  { raid = "ony", faction = "Alliance", steps = {
+    Step(4182, "Dragonkin Menace", "Helendis Riverhorn", BURNING),
+    Step(4183, "The True Masters", "Helendis Riverhorn", BURNING),
+    Step(4184, "The True Masters", "Magistrate Solomon", REDRIDGE),
+    Step(4185, "The True Masters", "Highlord Bolvar Fordragon", STORMWIND),
+    Step(4186, "The True Masters", "Highlord Bolvar Fordragon", STORMWIND),
+    Step(4223, "The True Masters", "Magistrate Solomon", REDRIDGE),
+    Step(4224, "The True Masters", "Marshal Maxwell", BURNING),
+    Step(4241, "Marshal Windsor", "Marshal Maxwell", BURNING, "dungeon"),
+    Step(4242, "Abandoned Hope", "Marshal Windsor", "PLACE_BRD"),
+    Step(4264, "A Crumpled Up Note", nil, "PLACE_BRD", "dungeon"),
+    Step(4282, "A Shred of Hope", "Marshal Windsor", "PLACE_BRD", "dungeon"),
+    Step(4322, "Jail Break!", "Marshal Windsor", "PLACE_BRD", "dungeon", true),
+    Step(6402, "Stormwind Rendezvous", "Marshal Maxwell", BURNING),
+    Step(6403, "The Great Masquerade", "Reginald Windsor", STORMWIND, "solo", true),
+    Step(6501, "The Dragon's Eye", "Highlord Bolvar Fordragon", STORMWIND),
+    Step(6502, "Drakefire Amulet", "Haleh", WINTERSPRING, "raid", true),
+  } },
+  { raid = "ony", faction = "Horde", steps = {
+    Step(98325, "Blood and Thunder", "Warlord Goretooth", BADLANDS),
+    Step(4903, "Warlord's Command", "Warlord Goretooth", BADLANDS, "dungeon"),
+    Step(4941, "Eitrigg's Wisdom", "Warlord Goretooth", BADLANDS),
+    Step(4974, "For The Horde!", "Thrall", ORGRIMMAR, "raid", true),
+    Step(6566, "What the Wind Carries", "Thrall", ORGRIMMAR),
+    Step(6567, "The Champion of the Horde", "Thrall", ORGRIMMAR),
+    Step(6568, "The Testament of Rexxar", "Rexxar", DESOLACE),
+    Step(6569, "Oculus Illusions", "Myranda the Hag", WPL, "raid"),
+    Step(6570, "Emberstrife", "Myranda the Hag", WPL),
+    Step(6582, "The Test of Skulls, Scryer", "Emberstrife", DUSTWALLOW, "group"),
+    Step(6583, "The Test of Skulls, Somnus", "Emberstrife", DUSTWALLOW, "group"),
+    Step(6584, "The Test of Skulls, Chronalis", "Emberstrife", DUSTWALLOW, "group"),
+    Step(6585, "The Test of Skulls, Axtroz", "Emberstrife", DUSTWALLOW, "group"),
+    Step(6601, "Ascension...", "Emberstrife", DUSTWALLOW, "solo", true),
+    Step(6602, "Blood of the Black Dragon Champion", "Rexxar", DESOLACE, "raid", true),
+  } },
 }
 
-H.RAID_KEYS, H.ATTUNEMENT_QUESTS = {}, {}
+H.FOREVER_RAIDS = { { raid = "barrow", size = 10 }, { raid = "hyjal", size = 20 }, { raid = "ony", size = 40, attune = true } }
+H.READY_LEVEL = 60
+H.RAID_KEYS = { "mc", "ony", "bwl" }
+H.ATTUNEMENT_QUESTS, H.NEWS_QUESTS = { [7848] = true, [4743] = true, [7761] = true }, {}
 local RAID = {}
+for _, raid in ipairs(H.RAID_KEYS) do RAID[raid] = true end
 for _, a in ipairs(H.ATTUNEMENTS) do
-  if not RAID[a.raid] then H.RAID_KEYS[#H.RAID_KEYS + 1] = a.raid end
-  RAID[a.raid] = true
-  for _, step in ipairs(a.steps) do H.ATTUNEMENT_QUESTS[step.quest] = true end
+  for _, step in ipairs(a.steps) do
+    H.ATTUNEMENT_QUESTS[step.quest] = true
+    H.NEWS_QUESTS[step.quest] = step.news
+  end
 end
 
 function H.RaidsFor(faction)
@@ -163,7 +205,7 @@ end
 
 local function OwnFacts(self, me)
   local q, d = {}, {}
-  for qid in pairs(H.ATTUNEMENT_QUESTS) do if QuestDone(qid) then q[qid] = true end end
+  for qid in pairs(H.ATTUNEMENT_QUESTS) do if QuestDone(qid) or (H.cdb and H.cdb.quests or {})[qid] then q[qid] = true end end
   for fact in pairs(self:AttunementFacts()[me] or {}) do
     if type(fact) == "number" then q[fact] = true elseif RAID[fact] then d[fact] = true end
   end
@@ -222,8 +264,13 @@ function H:DeclareAttuned(raid)
   return e
 end
 
+local function LevelOf(key, member)
+  if H.previewLevel and key == GS:PlayerKey() then return H.previewLevel end
+  return member.level
+end
+
 local function Listing(key, member, facts)
-  if (member.level or 0) < H.RAID_LEVEL then return "low" end
+  if (LevelOf(key, member) or 0) < H.RAID_LEVEL then return "low" end
   if not (facts[key] or GS:IsPeer(key)) then return "away" end
   return "rows"
 end
@@ -234,7 +281,7 @@ function H:ReadinessModel()
   for key, member in GS:EachMember() do
     local list = Listing(key, member, facts)
     if list == "rows" then
-      model.rows[#model.rows + 1] = { who = key, class = member.class, level = member.level, raids = H.Readiness(facts[key], raids) }
+      model.rows[#model.rows + 1] = { who = key, class = member.class, level = LevelOf(key, member), raids = H.Readiness(facts[key], raids) }
     else
       model[list] = model[list] + 1
     end
@@ -256,4 +303,25 @@ function H.AttunedCount(model, col)
   return done, #model.rows
 end
 
-function H.AtRaidLevel() return (Plain(SafeCall(UnitLevel, "player"), "number") or 0) >= H.RAID_LEVEL end
+function H.AtRaidLevel()
+  return (H.previewLevel or Plain(SafeCall(UnitLevel, "player"), "number") or 0) >= H.RAID_LEVEL
+end
+
+local function ClientTitle(qid)
+  local QL = C_QuestLog
+  local get = QL and (QL.GetTitleForQuestID or QL.GetQuestInfo)
+  local title = get and Plain(SafeCall(get, qid), "string")
+  if title and title ~= "" then return title end
+end
+
+function H.StepTitle(step) return ClientTitle(step.quest) or step.name end
+
+local function MapName(id)
+  local info = C_Map and C_Map.GetMapInfo and SafeCall(C_Map.GetMapInfo, id)
+  return type(info) == "table" and Plain(info.name, "string") or nil
+end
+
+function H.StepPlace(step)
+  if step.place then return ns.L[step.place] end
+  return MapName(step.map) or "?"
+end

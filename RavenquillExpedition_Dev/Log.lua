@@ -151,6 +151,15 @@ mod.options = {
   { type = "button", label = "Craft Advisor: forget stored gear", confirm = RQ.OverviewL.CONFIRM,
     tooltip = "Deletes the stored gear of every guildmate (yours is read again right away). It comes back by inspecting or via guild sync.",
     func = function() local c = RQ:GetModule("Craft"); if c then c:ForgetStoredGear() end end },
+  { type = "toggle", label = "Raid readiness: show my character at level 60",
+    tooltip = "Only on this client and until /reload: the raid readiness page treats you as level 60. Nothing is sent.",
+    get = function() local h = RQ:GetModule("Highlights"); return h and h.previewLevel ~= nil or false end,
+    set = function(v)
+      local h = RQ:GetModule("Highlights")
+      if not h then return end
+      h.previewLevel = v and 60 or nil
+      if h.Refresh then h:Refresh() end
+    end },
   { type = "button", label = "Run all tests (then /reload to save)", func = function() if Dev.RunAll then Dev:RunAll() end end },
   { type = "text", label = "Guildmates with Ravenquill", lines = function() return RQ:PeerVersionTip() end },
   { type = "text", label = "Diagnostics (whole suite)", lines = function() return RQ:DiagLines() end },

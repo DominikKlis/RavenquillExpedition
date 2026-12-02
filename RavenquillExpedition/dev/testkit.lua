@@ -209,7 +209,7 @@ local function InstallEngine(env, c, sched, opts)
   env.strsplit = Kit.strsplit
   env.math = setmetatable({ random = opts.random or math.random }, { __index = math })
   env.GetTime = function() return sched.t end
-  env.time = function() return epoch + math.floor(sched.t) end
+  env.time = function(t) if t then return os.time(t) end return epoch + math.floor(sched.t) end
   env.GetServerTime = env.time
   env.date = os.date
   env.C_Timer = {
