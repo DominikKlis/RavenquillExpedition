@@ -264,8 +264,13 @@ function H:DeclareAttuned(raid)
   return e
 end
 
+local function LevelOf(key, member)
+  if H.previewLevel and key == GS:PlayerKey() then return H.previewLevel end
+  return member.level
+end
+
 local function Listing(key, member, facts)
-  if (member.level or 0) < H.RAID_LEVEL then return "low" end
+  if (LevelOf(key, member) or 0) < H.RAID_LEVEL then return "low" end
   if not (facts[key] or GS:IsPeer(key)) then return "away" end
   return "rows"
 end
@@ -276,7 +281,7 @@ function H:ReadinessModel()
   for key, member in GS:EachMember() do
     local list = Listing(key, member, facts)
     if list == "rows" then
-      model.rows[#model.rows + 1] = { who = key, class = member.class, level = member.level, raids = H.Readiness(facts[key], raids) }
+      model.rows[#model.rows + 1] = { who = key, class = member.class, level = LevelOf(key, member), raids = H.Readiness(facts[key], raids) }
     else
       model[list] = model[list] + 1
     end
@@ -298,7 +303,9 @@ function H.AttunedCount(model, col)
   return done, #model.rows
 end
 
-function H.AtRaidLevel() return (Plain(SafeCall(UnitLevel, "player"), "number") or 0) >= H.RAID_LEVEL end
+function H.AtRaidLevel()
+  return (H.previewLevel or Plain(SafeCall(UnitLevel, "player"), "number") or 0) >= H.RAID_LEVEL
+end
 
 local function ClientTitle(qid)
   local QL = C_QuestLog
