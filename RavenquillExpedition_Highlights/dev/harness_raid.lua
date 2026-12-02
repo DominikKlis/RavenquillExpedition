@@ -600,6 +600,40 @@ do
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
 end
 
+Kit.section("View: an officer sets the next raid here, members only see it")
+do
+  local w, lyra = ViewWorld("deDE")
+  local view = Page(lyra)
+  check(not Under(view.goalButton, view), "a member has no button to set the next raid")
+  w.bus:setRank("Lyra Distelbach", 1)
+  lyra.fire("GUILD_ROSTER_UPDATE")
+  view = Page(lyra)
+  check(Under(view.goalButton, view) and view.goalButton:GetText() == "Nächsten Schlachtzug festlegen",
+    "an officer gets 'Nächsten Schlachtzug festlegen' on the guild's header")
+  Click(view.goalButton)
+  local picker = view.picker
+  local raid, setRaid = picker.panel.controls[1], picker.panel.controls[2]
+  check(Under(picker, view) and not Under(view.list, view) and raid.value:GetText() == "Geschmolzener Kern",
+    "the picker takes the page's place, Molten Core first")
+  Click(picker.back)
+  check(not Under(picker, view) and Under(view.list, view) and lyra.RQ:Goal() == nil,
+    "'« Zurück' goes back to the page without setting anything")
+  Click(view.goalButton)
+  Click(raid.plus)
+  Click(setRaid)
+  local goal = lyra.RQ:Goal()
+  local mine = Quests(view)
+  check(goal and goal.raid == "ony" and not Under(picker, view) and Under(view.list, view)
+    and mine[2]:find("[Nächster Schlachtzug]", 1, true) and Heads(view):find("Onyxia*", 1, true),
+    "setting Onyxia goes back to the page, which badges and sorts by it: " .. tostring(mine[2]))
+  Click(view.goalButton)
+  check(raid.value:GetText() == "Onyxias Hort", "the picker opens on the current next raid")
+  lyra.RQ:ShowModulePage("Highlights")
+  view = Page(lyra)
+  check(not Under(view.picker, view) and Under(view.list, view), "leaving the tab and coming back shows the page, not the picker")
+  check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
+end
+
 Kit.section("View: 'Abgeschlossen' sends the tick once, turns my raid into an attuned one and my cell into a check")
 do
   local w, lyra = ViewWorld("deDE")
