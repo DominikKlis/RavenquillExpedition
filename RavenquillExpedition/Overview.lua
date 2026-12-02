@@ -72,12 +72,11 @@ function GS:OverviewRows()
 end
 
 local SYNC_STATES = {
-  ok = { label = "SYNC_OK" }, paused = { label = "SYNC_PAUSED" }, slow = { label = "SYNC_SLOW" }, idle = { label = "SYNC_IDLE" },
+  ok = { label = "SYNC_OK" }, slow = { label = "SYNC_SLOW" }, idle = { label = "SYNC_IDLE" },
 }
 
 function GS:OverviewSyncState()
   local st = self:CommState()
-  if self:InInstance() then return "paused" end
   if st.slow then return "slow" end
   if st.sent == 0 then return "idle" end
   return "ok"

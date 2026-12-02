@@ -82,18 +82,56 @@ Send(a, "same", function(s) r2 = s end)
 sched:advance(120)
 check(r1 == "delivered" and r2 == "delivered", "two identical messages: both echoed (" .. tostring(r1) .. ", " .. tostring(r2) .. ")")
 
-section("Holds: instance, combat, throttled, busy guild")
+section("Instances and combat don't hold; a refused send stays queued")
 sched, bus, a = Kit.Two()
 a.instance = true
-local deferred
-check(Send(a, "x", function(s) deferred = s end) == false, "inside an instance nothing is queued")
-a.instance = false
-Send(a, "y", function(s) deferred = s end)
+local inside
+Send(a, "x", function(s) inside = s end)
+sched:advance(5)
+check(inside == "delivered" and #ownEvt() == 1, "inside an instance a message goes out and is echoed (" .. tostring(inside) .. ")")
+check(a.RQ:OverviewSyncState() == "ok", "and the /rq sync line says ok, not paused (" .. a.RQ:OverviewSyncState() .. ")")
+sched, bus, a = Kit.Two()
+local queuedIn = {}
+for i = 1, C.BURST + 2 do Send(a, "q" .. i, function(s) queuedIn[i] = s end) end
 a.instance = true
 a.fire("PLAYER_ENTERING_WORLD")
+sched:advance(PACE * (C.BURST + 2) + 30)
+check(#ownEvt() == C.BURST + 2 and queuedIn[C.BURST + 2] == "delivered",
+  ("entering an instance keeps the queue and delivers it (%d of %d)"):format(#ownEvt(), C.BURST + 2))
+sched, bus, a = Kit.Two()
+a.combat = true
+local inCombat
+Send(a, "c", function(s) inCombat = s end)
 sched:advance(5)
-check(deferred == "dropped" and #bus:sentBy("Anna Stone") == 0, "entering an instance hands queued messages back")
-a.instance = false
+check(inCombat == "delivered", "in combat a message goes out at once (" .. tostring(inCombat) .. ")")
+local refuse, tries = nil, 0
+local hookedSend = a.env.C_ChatInfo.SendAddonMessage
+a.env.C_ChatInfo.SendAddonMessage = function(...)
+  if refuse then tries = tries + 1; return refuse end
+  return hookedSend(...)
+end
+local refused, txTrace
+a.RQ.Trace = function(_, cat, msg, data) if cat == "comm.tx" and data == "TstEvt r" then txTrace = msg end end
+refuse = 11
+Send(a, "r", function(s) refused = s end)
+sched:advance(60)
+check(refused == nil and #ownEvt() == 1 and tries >= 2 and tries <= 60 / 4,
+  ("a send the game refuses (code 11) stays queued and is retried at most once per pump tick (%d tries in 60 s)"):format(tries))
+check(txTrace == "error 11", "the trace shows the game's own result code (" .. tostring(txTrace) .. ")")
+a.combat, refuse = false, nil
+a.fire("PLAYER_REGEN_ENABLED")
+sched:advance(5)
+check(refused == "delivered", "once the game takes it again it goes out within seconds (" .. tostring(refused) .. ")")
+local sr = a.newModule("PosR"):NewRawChannel({ prefix = "TstRef", lane = "state" })
+sched:advance(120)
+refuse = 11
+local okRefused, whyRefused = sr:TrySend("P;1")
+refuse = nil
+check(not okRefused and whyRefused == "send error" and a.RQ:CommState().hold == 0,
+  "a refused state-lane send holds nothing (" .. tostring(whyRefused) .. ")")
+
+section("Holds: throttled, busy guild")
+sched, bus, a = Kit.Two()
 a.throttle = true
 Send(a, "z")
 sched:advance(3)
@@ -243,12 +281,12 @@ ra:SendRecord("r:x", { "r1", "r2" })
 sched:advance(2)
 check(bus:sentBy("Anna Stone")[3].msg == "evt", "events go before record chunks")
 sched:advance(120)
-a.combat = true
+a.throttle = true
 local dropped
 ra:SendRecord("late", { "x1" }, { onDrop = function(why) dropped = why end })
 sched:advance(400)
 check(dropped == "timeout", "a record not started within 5 min is dropped whole (" .. tostring(dropped) .. ")")
-a.combat = false
+a.throttle = false
 
 section("State lane: now or never, lowest priority")
 sched, bus, a, b = Kit.Two()
@@ -509,11 +547,10 @@ local eve = Kit.Client(schedC, busC, "Eve Rook", { setup = Released("0.9.2-beta"
 eve.combat = true
 eve.login()
 schedC:advance(WINDOW + 3 * C.VERSION_RETRY)
-check(#Beacons(busC, "Eve Rook") == 0, "in combat when it is due: nothing sent")
+check(#Beacons(busC, "Eve Rook") == 1, "in combat when it is due: sent all the same")
 eve.combat = false
-schedC:advance(C.VERSION_RETRY + 5)
 schedC:advance(3600)
-check(#Beacons(busC, "Eve Rook") == 1, "sent once after combat, then never again (" .. #Beacons(busC, "Eve Rook") .. ")")
+check(#Beacons(busC, "Eve Rook") == 1, "and never again (" .. #Beacons(busC, "Eve Rook") .. ")")
 
 local schedF, busF, finn, gus = Kit.Two({ a = { setup = Released("0.9.1-beta") }, b = { setup = Released("0.9.1-beta") } })
 local ida = Kit.Client(schedF, busF, "Ida Dev")

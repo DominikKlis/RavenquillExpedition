@@ -70,12 +70,9 @@ check(levels["Anna Stone"].level == 43, "share on again: the next level-up goes 
 section("Combat, and a store that stays small")
 a.combat = true
 a.fire("PLAYER_LEVEL_UP", 44)
-sched:advance(60)
-check(levels["Anna Stone"].level == 43, "in combat nothing goes out")
-a.combat = false
-a.fire("PLAYER_REGEN_ENABLED")
 sched:advance(30)
-check(levels["Anna Stone"].level == 44, "a level-up in combat goes out when combat ends")
+check(levels["Anna Stone"].level == 44, "a level-up in combat goes out without waiting for combat to end")
+a.combat = false
 for lvl = 45, 60 do a.fire("PLAYER_LEVEL_UP", lvl); sched:advance(30) end
 local keys = 0
 for _ in pairs(levels) do keys = keys + 1 end
