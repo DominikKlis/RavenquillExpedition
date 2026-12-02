@@ -282,25 +282,30 @@ end
 H.CHAT_HOLD = 240
 local toldLines = {}
 
-local function TellLine(self, e)
+local function Tell(self, text, private)
+  if private then return self:Print(text) end
+  self:PrintGuild(text)
+end
+
+local function TellLine(self, e, private)
   local line = self:LineOf(e)
   if not line or toldLines[line.id] then return end
   toldLines[line.id] = true
-  self:PrintGuild(self:Format(line))
+  Tell(self, self:Format(line), private)
 end
 
-function H:Announce(e)
+function H:Announce(e, private)
   if not self:ShouldPrint(e) then return end
   if self:Folding(e) then
-    C_Timer.After(self.CHAT_HOLD, function() GS:Call(TellLine, self, e) end)
+    C_Timer.After(self.CHAT_HOLD, function() GS:Call(TellLine, self, e, private) end)
     return
   end
   if e.item and not Plain(e.link, "string") and not self:ItemCached(e.item) then
     self.RequestItemData(e.item)
-    C_Timer.After(2, function() GS:Call(function() self:PrintGuild(self:Format(e)) end) end)
+    C_Timer.After(2, function() GS:Call(function() Tell(self, self:Format(e), private) end) end)
     return
   end
-  self:PrintGuild(self:Format(e))
+  Tell(self, self:Format(e), private)
 end
 
 
