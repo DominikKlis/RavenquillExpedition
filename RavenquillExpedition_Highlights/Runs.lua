@@ -58,7 +58,7 @@ local function AddKill(run, boss, new)
   run.at, run.left = GS:Now(), nil
 end
 
-function H:NoteDungeonKill(inst, boss, new)
+function H:NoteDungeonKill(inst, boss, new, enc)
   if not inst then return end
   local run = self.cdb.run
   if run and run.inst ~= inst then FinishRun(self) end
@@ -66,6 +66,7 @@ function H:NoteDungeonKill(inst, boss, new)
   AddGuildmates(run)
   AddKill(run, boss, new)
   self.cdb.run = run
+  if self.DUNGEON_FINALE[enc or 0] then FinishRun(self) end
 end
 
 function H:CheckRun()

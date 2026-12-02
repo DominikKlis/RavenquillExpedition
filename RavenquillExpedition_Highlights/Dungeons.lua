@@ -40,3 +40,10 @@ for _, names in ipairs(H.DUNGEONS) do
 end
 
 function H.SameDungeon(a, b) return (dungeonKey[a] or a) == (dungeonKey[b] or b) end
+
+H.DUNGEON_FINALE = {}
+for _, id in ipairs({
+  433, 2735, 167, 2747, 592, 471, 2755, 226, 2767, 2910, 382, 443, 2778, 445, 447, 448, 450, 437, 2785, 554, 600, 429,
+  493, 245, 275, 280, 3069, 346, 361, 368, 478, 484, 2801,
+  3496, 3303, 3482, 3479, 3451, 3354,
+}) do H.DUNGEON_FINALE[id] = true end
