@@ -399,7 +399,7 @@ local SEG_MARK = { done = "#", cur = "o", todo = "." }
 local function Track(view)
   local out = {}
   for _, s in ipairs(view.track.segs) do if s._shown then out[#out + 1] = SEG_MARK[s.state] end end
-  return table.concat(out) .. " " .. Plain(view.track.route._text)
+  return table.concat(out)
 end
 
 local function Lines(got, want, what)
@@ -458,7 +458,7 @@ end
 local function FillsDown(view)
   local list, hidden = Layout.Rect(view.list), Layout.Rect(view.hidden)
   return Below(view.cards[1], view.mineHead) and Below(view.mineHead, view.next) and Below(view.next, view.track)
-    and Below(view.track.route, view.guildHead) and Below(view.guildHead, view.head) and Below(view.head, view.list)
+    and Below(view.track, view.guildHead) and Below(view.guildHead, view.head) and Below(view.head, view.list)
     and Below(view.list, view.hidden) and list.bottom - hidden.top < 20 and list.height % 20 == 0
 end
 
@@ -517,8 +517,8 @@ do
   check(Plain(view.mineLabel._text) == "Deine Einstimmung · Onyxias Hort" and Plain(view.guildLabel._text) == "Die Gilde",
     "two sections, 'Deine Einstimmung · Onyxias Hort' and 'Die Gilde'")
   check(NextBox(view) == NEXT_DE, "my next quest with giver, zone from the client's map and group size: " .. NextBox(view))
-  check(Track(view) == "############o... Brennende Steppe → … → Winterquell",
-    "the step bar: twelve done, the thirteenth current, three open, and the route: " .. Track(view))
+  check(Track(view) == "############o..." and view.track.route == nil,
+    "the step bar: twelve done, the thirteenth current, three open, and no route line under it: " .. Track(view))
   Lines(TableRows(view), TABLE_DE, "guild row")
   check(Marked(view) == "Lyra Distelbach", "only my own row is highlighted (" .. Marked(view) .. ")")
   check(Plain(view.hidden._text) == "Nicht gelistet: 1 unter Stufe 55 · 1 ohne Ravenquill", "the footnote: " .. Plain(view.hidden._text))
