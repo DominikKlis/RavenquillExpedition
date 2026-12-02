@@ -149,7 +149,7 @@ local seen = {}
 for _, e in ipairs(bus.log) do
   local f = { Kit.strsplit(";", e.msg) }
   if f[1] == "G" then f[5] = "<ts>" elseif f[1] == "S" then f[3] = "<ts>" end
-  seen[#seen + 1] = ("%s|%s"):format(e.sender, table.concat(f, ";"))
+  if e.prefix ~= "RQEIntake1" then seen[#seen + 1] = ("%s|%s"):format(e.sender, table.concat(f, ";")) end
 end
 check(#seen > 0, ("scenario sent %d messages in %d s"):format(#seen, sched.t - t0))
 gold:compare("ca.scenario", seen, check, Golden.WireBySender)

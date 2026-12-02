@@ -861,7 +861,7 @@ section("Pacing: nobody sent more than the core's budget allows (4 per 60 s, 22 
 local function worst(window)
   local w, senders = 0, {}
   for _, e in ipairs(bus.log) do senders[e.sender] = true end
-  for name in pairs(senders) do w = math.max(w, bus:maxPer(window, name)) end
+  for name in pairs(senders) do w = math.max(w, bus:maxPer(window, name, { GCAdv1 = true, RQE1 = true })) end
   return w
 end
 local w60, w600 = worst(60), worst(600)

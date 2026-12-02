@@ -210,7 +210,9 @@ check(vTimes[3] and vTimes[3] - vTimes[2] <= 3 + CC.TICK + 1e-9,
   vTimes[3] and tostring(vTimes[3] - vTimes[2]) or "-"))
 advance(40)
 check(sentKind("v") == 3, "nothing sent twice while waiting for the echo")
-check(G.sent[1].prefix == "RQE1" and G.sent[1].chan == "GUILD", "shared prefix on GUILD")
+local firstSent
+for _, x in ipairs(G.sent) do if not firstSent and x.prefix ~= "RQEIntake1" then firstSent = x end end
+check(firstSent and firstSent.prefix == "RQE1" and firstSent.chan == "GUILD", "shared prefix on GUILD")
 echoAll(); advance(20)
 check(outboxSize() == 0, "echo clears the outbox")
 advance(120)

@@ -182,13 +182,13 @@ function GS:NotePeer(key)
   if peers then peers[key] = self:Now() end
 end
 
-local function PruneVersions(db)
-  if type(db.peerVersions) ~= "table" then return end
-  for g, versions in pairs(db.peerVersions) do
+local function PruneWithPeers(db, field)
+  if type(db[field]) ~= "table" then return end
+  for g, byPeer in pairs(db[field]) do
     local peers = type(db.peersByGuild) == "table" and db.peersByGuild[g]
-    if type(versions) ~= "table" or type(peers) ~= "table" then db.peerVersions[g] = nil
+    if type(byPeer) ~= "table" or type(peers) ~= "table" then db[field][g] = nil
     else
-      for key in pairs(versions) do if not peers[key] then versions[key] = nil end end
+      for key in pairs(byPeer) do if not peers[key] then byPeer[key] = nil end end
     end
   end
 end
@@ -210,13 +210,48 @@ function GS:PrunePeers()
       if not next(peers) then db.peersByGuild[g] = nil end
     end
   end
-  PruneVersions(db)
+  PruneWithPeers(db, "peerVersions")
+  PruneWithPeers(db, "peerIntake")
 end
 
 function GS:IsPeer(key)
   if key and self:IsMe(key) then return true end
   local peers = key and self:Peers()
   return FreshPeer(peers and peers[key], self:Now())
+end
+
+function GS:PeerIntakes() return GuildTable(self, "peerIntake") end
+
+function GS:NotePeerIntake(key, perMinute)
+  local intakes = self:PeerIntakes()
+  if intakes then intakes[key] = perMinute end
+end
+
+local function MightBeOnline(key, rosterRead)
+  local member = GS:RosterEntry(key)
+  return not rosterRead or (member and member.online)
+end
+
+function GS:IntakeCap(onUnknown)
+  local peers, legacy = self:Peers(), self.CommConst.LEGACY_INTAKE_PER_MIN
+  if not peers then return legacy end
+  local intakes, now, rosterRead, cap = self:PeerIntakes(), self:Now(), next(self.roster) ~= nil, math.huge
+  for key, t in pairs(peers) do
+    if FreshPeer(t, now) and not self:IsMe(key) and MightBeOnline(key, rosterRead) then
+      if not intakes[key] and onUnknown then onUnknown(key) end
+      cap = math.min(cap, intakes[key] or legacy)
+    end
+  end
+  return cap
+end
+
+function GS:IntakeWait(sentAt, now)
+  local C = self.CommConst
+  if #sentAt < C.LEGACY_INTAKE_PER_MIN then return end
+  local cap = self:IntakeCap()
+  if #sentAt < cap then return end
+  local free = sentAt[#sentAt - cap + 1] + C.INTAKE_WINDOW + C.DELIVERY_SPREAD
+  if free > now then return free - now end
 end
 
 function ns.PeerCount(window)

@@ -109,7 +109,7 @@ do
     "each name in its class colour (Ole the druid in orange)")
   local sync = {}
   for _, fs in ipairs(Layout.Texts(hanne, home)) do if Plain(fs._text):find("Gilden-Sync", 1, true) then sync[#sync + 1] = fs._text end end
-  check(#sync == 0 and table.concat(hanne.RQ:DiagLines(), "\n"):find("\nGilden-Sync: noch nichts gesendet\n", 1, true),
+  check(#sync == 0 and table.concat(hanne.RQ:DiagLines(), "\n"):find("\nGilden-Sync: ok  ·  1 zugestellt, 0 wartend\n", 1, true),
     "the sync line is not on the home, the diagnostics carry it (" .. table.concat(sync, " / ") .. ")")
   Click(feed.items[3])
   check(select(2, hanne.RQ:OverviewShown()) == "Board", "a click on a feed line opens the module's page")

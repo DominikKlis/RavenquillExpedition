@@ -273,7 +273,7 @@ if diagLink then rawget(diagLink, "_scripts").OnClick(diagLink) end
 local diagBox = env.RavenquillExpeditionCopyBox
 check(diagBox and diagBox:IsShown() and diagBox.text:find("Ravenquill Expedition v", 1, true)
   and diagBox.text:find("sync: queue", 1, true) and diagBox.text:find("kaputt im Test", 1, true)
-  and diagBox.text:find("\nGilden-Sync: noch nichts gesendet\n", 1, true),
+  and diagBox.text:find("\nGilden-Sync: ok  ·  1 zugestellt, 0 wartend\n", 1, true),
   "clicking the link opens the copy box with the version, the sync state in words and the last error")
 
 section("Overview home: modules without a card leave no list of addons behind")

@@ -12,7 +12,8 @@ local C = {
   GUILD_BURST = 10, GUILD_RATE = 8,
   SLOW_RATE = 1 / 300,
   TICK = 0.1, IDLE_TICK = 5, RETRY = 1, LOCK_PROBE = 2,
-  BUSY_HEARD = 20, HEARD_PER_SENDER = 4, INTAKE_STATE_PER_MIN = 15,
+  BUSY_HEARD = 20, HEARD_PER_SENDER = 4,
+  INTAKE_STATE_PER_MIN = 15, LEGACY_INTAKE_PER_MIN = 15, INTAKE_WINDOW = 60, DELIVERY_SPREAD = 2, INTAKE_ASK_DELAY = 5,
   ECHO_TIMEOUT = 120, SLOW_AFTER_LOSSES = 2, HOLD_THROTTLED = 5,
   QUEUE_MAX = 40, QUEUE_MAX_WAIT = 1800, RECORD_MAX_WAIT = 300, RECORD_MAX_AGE = 600,
   STATE_QUIET = 4, STATE_MAX_60 = 10,
@@ -24,15 +25,14 @@ GS.CommConst = C
 local LOCKDOWN = "waiting for the boss fight to end"
 
 local S = {
-  q = {},
-  records = {},
+  q = {}, records = {},
   guild = { tokens = C.GUILD_BURST },
   buckets = {},
   hold = 0,
   heard = {},
   intake = {},
   inflight = {},
-  sends = {},
+  sends = {}, mine = {},
   prefixes = {},
   tags = {},
   sent = 0, received = 0, echoed = 0, lost = 0, foreign = 0, dropped = 0,
@@ -85,21 +85,6 @@ local function SendResult(ok, res)
   return "error"
 end
 
-local Note
-local sending = false
-local function SendRaw(prefix, msg)
-  if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return "error" end
-  sending = true
-  local ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix, msg, "GUILD")
-  sending = false
-  local now = GetTime()
-  Note(S.sends, now)
-  local r = SendResult(ok, res)
-  if r == "lockdown" then S.locked, S.hold = true, math.max(S.hold, now + C.LOCK_PROBE) elseif r == "ok" then S.locked = false end
-  GS:Trace("comm.tx", r == "ok" and r or (r .. " " .. tostring(res)), WireLabel(prefix, msg))
-  return r
-end
-
 local function Prune(list, window, now)
   local i = 1
   while list[i] and now - list[i] > window do i = i + 1 end
@@ -110,9 +95,24 @@ local function Prune(list, window, now)
 end
 GS.PruneTimes = Prune
 
-Note = function(list, now)
-  Prune(list, 60, now)
+local function Note(list, now, window)
+  Prune(list, window or 60, now)
   list[#list + 1] = now
+end
+
+local sending = false
+local function SendRaw(prefix, msg)
+  if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return "error" end
+  sending = true
+  local ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix, msg, "GUILD")
+  sending = false
+  local now = GetTime()
+  Note(S.sends, now)
+  local r = SendResult(ok, res)
+  if r == "lockdown" then S.locked, S.hold = true, math.max(S.hold, now + C.LOCK_PROBE) end
+  if r == "ok" then S.locked = false; Note(S.mine, now, C.INTAKE_WINDOW + C.DELIVERY_SPREAD) end
+  GS:Trace("comm.tx", r == "ok" and r or (r .. " " .. tostring(res)), WireLabel(prefix, msg))
+  return r
 end
 
 local function Inflight(prefix, msg, onResult, now)
@@ -171,6 +171,7 @@ local function CountSent(channel) if channel then channel.stats.sent = channel.s
 local function LaneBusy(now)
   if now < S.hold then return S.locked and LOCKDOWN or "throttled (hold)" end
   if S.q[1] or S.records[1] then return "Ravenquill Expedition modules are waiting to send" end
+  if GS:IntakeWait(S.mine, now) then return "a guildmate's intake limit is reached" end
 end
 
 local function StateLaneRefusal(prefix, now)
@@ -265,6 +266,7 @@ do
     if now < S.hold then return S.hold - now end
     local tokens = Refill(now).tokens
     if tokens < 1 then return (1 - tokens) / GuildRate() end
+    return GS:IntakeWait(S.mine, now)
   end
 
   local function Ready(prefix, retryAt, now, scan)
