@@ -1142,13 +1142,10 @@ local function Prefixes(first, n)
 end
 
 local LIMIT_STEPS = {
-  { name = "25 at once over 5 prefixes", prefixes = Prefixes(1, 5), count = 5, wait = 0 },
-  { name = "25 at once, 10 s later", prefixes = Prefixes(6, 5), count = 5, wait = 10 },
-  { name = "fill 20 at once", prefixes = Prefixes(11, 4), count = 5, wait = 25 },
-  { name = "then 4/s for 20 s over 8 prefixes", prefixes = Prefixes(15, 8), count = 80, every = 0.25, rotate = true, wait = 0 },
-  { name = "fill 20 at once again", prefixes = Prefixes(23, 4), count = 5, wait = 25 },
-  { name = "then 1/s for 15 s", prefixes = Prefixes(27, 1), count = 15, every = 1, wait = 0 },
-  { name = "2/s for 20 s over 4 prefixes", prefixes = Prefixes(28, 4), count = 40, every = 0.5, rotate = true, wait = 25 },
+  { name = "whisper to self alone", prefixes = Prefixes(1, 1), count = 5, channel = "WHISPER", wait = 0 },
+  { name = "fill 20 on GUILD", prefixes = Prefixes(2, 4), count = 5, wait = 15 },
+  { name = "then 10 whispers to self", prefixes = Prefixes(6, 2), count = 5, channel = "WHISPER", wait = 0 },
+  { name = "8/s for 60 s, 200 bytes, over 10 prefixes", prefixes = Prefixes(8, 10), count = 480, every = 0.125, rotate = true, size = 200, wait = 15 },
 }
 
 local function ResultNames()
@@ -1177,7 +1174,9 @@ end
 local function Padded(head, size) return head .. string.rep("x", math.max(0, size - #head)) end
 
 local function ProbeSend(probe, phase, prefix, payload)
-  local fine, res = pcall(C_ChatInfo.SendAddonMessage, prefix, payload, "GUILD")
+  local channel = phase.step.channel or "GUILD"
+  local target = channel == "WHISPER" and UnitName("player") or nil
+  local fine, res = pcall(C_ChatInfo.SendAddonMessage, prefix, payload, channel, target)
   local code = fine and (res == nil and 0 or res) or ("lua error: " .. tostring(res))
   phase.codes[#phase.codes + 1] = code
   if code == 0 or code == true then
@@ -1209,12 +1208,27 @@ local function Latency(phase)
   return ("latency %.2f-%.2f s"):format(list[1], list[#list])
 end
 
+local function Windows(phase)
+  local buckets, first = {}, phase.sent[phase.order[1]]
+  for _, payload in ipairs(phase.order) do
+    local w = math.floor((phase.sent[payload] - first) / 10) + 1
+    buckets[w] = buckets[w] or { 0, 0 }
+    buckets[w][2] = buckets[w][2] + 1
+    if phase.echo[payload] then buckets[w][1] = buckets[w][1] + 1 end
+  end
+  local out = {}
+  for _, b in ipairs(buckets) do out[#out + 1] = b[1] .. "/" .. b[2] end
+  return table.concat(out, " ")
+end
+
 local function Report(t, probe)
   for _, phase in ipairs(probe.phases) do
     local echoed = 0
     for _ in pairs(phase.echo) do echoed = echoed + 1 end
+    local lost = #phase.order > 40 and ("lost " .. (#phase.order - echoed)) or Lost(phase)
     t:note(("%s: %s | echoed %d/%d, %s, %s"):format(phase.step.name, Tally(phase.codes, probe.names), echoed,
-      #phase.order, Lost(phase), Latency(phase)))
+      #phase.order, lost, Latency(phase)))
+    if #phase.order > 40 then t:note(phase.step.name .. " echoed per 10 s: " .. Windows(phase)) end
   end
 end
 
@@ -1262,4 +1276,4 @@ Dev:Register("comm.limits", function(t)
       t:done()
     end)
   end)
-end, 200, { manual = true })
+end, 150, { manual = true })
