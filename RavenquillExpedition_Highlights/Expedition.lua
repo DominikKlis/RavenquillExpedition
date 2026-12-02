@@ -6,14 +6,11 @@ local T = GS.NewLocale(ns.NewsLocales)
 H.RAID_ENCOUNTERS = { zg = { 784, 793 }, mc = { 663, 672 }, ony = { 1084, 1084 }, bwl = { 610, 617 },
   aq20 = { 718, 723 }, aq40 = { 709, 717 }, naxx = { 1107, 1121 } }
 
-function H:ShowRaid(raid)
-  self:Settings().raidFocus = raid
-  GS:ShowModulePage(H.READINESS)
-end
+function H:ShowRaid() GS:ShowModulePage(H.READINESS) end
 
 local function ReadinessLine(model, raid, i)
   local mine = model.mine[i]
-  if mine.state ~= "done" and mine.next then return L.NOW_MISSING:format(L[mine.next.label]) end
+  if mine.state ~= "done" and mine.next then return L.NOW_MISSING:format(H.StepTitle(mine.next)) end
   local done, total = H.AttunedCount(model, i)
   if total > 0 then return L.NOW_READY:format(done, total, L["RAID_" .. raid]) end
 end
@@ -25,7 +22,7 @@ local function ReadinessRow(self)
   local i = H.RaidColumn(model, goal.raid)
   local line = i and ReadinessLine(model, goal.raid, i)
   if not line then return nil end
-  return { icon = H.RAID_ICON, title = L.VIEW_RAID, line = line, open = function() self:ShowRaid(goal.raid) end }
+  return { icon = H.RAID_ICON, title = L.VIEW_RAID, line = line, open = function() self:ShowRaid() end }
 end
 
 local function PaperRow(self)
