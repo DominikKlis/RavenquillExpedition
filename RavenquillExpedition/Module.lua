@@ -52,11 +52,17 @@ function Proto:Every(seconds, fn)
   return handle
 end
 
+local function AdoptNoRealmStore(guilds, g)
+  if g == "-" or type(guilds[g]) == "table" or type(guilds["-"]) ~= "table" then return end
+  guilds[g], guilds["-"] = guilds["-"], nil
+end
+
 function Proto:GuildStore(name)
   local db = self.db
   if not db then return {} end
   db.guilds = type(db.guilds) == "table" and db.guilds or {}
   local g = GS:GuildKey() or "-"
+  AdoptNoRealmStore(db.guilds, g)
   db.guilds[g] = type(db.guilds[g]) == "table" and db.guilds[g] or {}
   local k = name or "data"
   db.guilds[g][k] = type(db.guilds[g][k]) == "table" and db.guilds[g][k] or {}

@@ -127,6 +127,14 @@ check(after and ticks == 3, "After(5) ran; Every(10) ran 3 times in 35 s and sto
 local store = mod:GuildStore("events")
 store[1] = "x"
 check(db.guilds["Die Gilde@Forever"].events[1] == "x" and mod:GuildStore("events") == store, "GuildStore: db.guilds[guildKey][name]")
+local keep = db.guilds["Die Gilde@Forever"]
+db.guilds["Die Gilde@Forever"], db.guilds["-"] = nil, { list = { ["Niudorr Ardur"] = { on = true } } }
+local moved = mod:GuildStore("list")
+check(moved["Niudorr Ardur"] and db.guilds["-"] == nil and db.guilds["Die Gilde@Forever"].list == moved,
+  "data kept under '-' while the game named no realm moves to the guild's key")
+db.guilds["-"] = { list = { stray = true } }
+db.guilds["Die Gilde@Forever"] = keep
+check(mod:GuildStore("events") == store and db.guilds["-"].list.stray, "a guild that already has data keeps it; '-' is left alone")
 local changed = {}
 function mod:OnOptionChanged(key, v) changed[#changed + 1] = key .. "=" .. tostring(v) end
 mod:SetOptions({ { type = "toggle", key = "share", label = "Share" }, { type = "button", id = "go", label = "Go", func = function() end } })
