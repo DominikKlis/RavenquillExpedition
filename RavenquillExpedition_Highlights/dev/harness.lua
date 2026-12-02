@@ -1036,14 +1036,28 @@ end
 
 do
   local before = count()
+  local function Line() return H.KINDS.duel.format(H, newest()) end
   fire("CHAT_MSG_SYSTEM", "Me Smith hat Bud Stone in einem Duell besiegt.")
-  check(count() == before + 1 and newest().k == "duel" and newest().foe == "Bud Stone", "winning a duel against a guildie is a highlight")
-  fire("CHAT_MSG_SYSTEM", "Me Smith hat Bud Stone in einem Duell besiegt.")
+  check(count() == before + 1 and newest().k == "duel" and newest().foe == "Bud Stone" and Line() == "Duell gegen Bud Stone gewonnen",
+    "winning a duel against a guildie is a highlight, the first one without a score (" .. Line() .. ")")
   fire("CHAT_MSG_SYSTEM", "Bud Stone hat Me Smith in einem Duell besiegt.")
   fire("CHAT_MSG_SYSTEM", "Rando Pug ist vor Me Smith aus einem Duell geflohen.")
-  check(count() == before + 1, "a rematch the same day, a lost duel and a duel against a stranger are no highlights")
+  check(count() == before + 1, "a lost duel and a duel against a stranger are no highlights")
+  advance(1800)
+  fire("CHAT_MSG_SYSTEM", "Me Smith hat Bud Stone in einem Duell besiegt.")
+  check(count() == before + 2 and newest().w == 2 and newest().l == 1 and Line() == "Duell gegen Bud Stone gewonnen – es steht 2:1",
+    "every rematch won is a new line with the score, losses count too (" .. Line() .. ")")
+  local code, m = H.ToMessage(newest())
+  local back = H.Decode("Me Smith", H.Encode(newest()))
+  check(code == "u" and m.w == 2 and m.l == 1 and back and back.w == 2 and back.l == 1,
+    "the score travels to guildmates")
+  advance(H.DUEL_SESSION + 1)
+  fire("CHAT_MSG_SYSTEM", "Me Smith hat Bud Stone in einem Duell besiegt.")
+  check(count() == before + 3 and newest().w == 1 and newest().l == 0 and Line() == "Duell gegen Bud Stone gewonnen",
+    "after a two-hour break the count starts again (" .. Line() .. ")")
   fire("CHAT_MSG_SYSTEM", "Cara Moss ist vor Me Smith aus einem Duell geflohen.")
-  check(count() == before + 2 and newest().foe == "Cara Moss", "a guildie fleeing from a duel counts as a win")
+  check(count() == before + 4 and newest().foe == "Cara Moss" and newest().w == 1,
+    "a guildie fleeing from a duel counts as a win, each foe has an own score")
 end
 
 do
