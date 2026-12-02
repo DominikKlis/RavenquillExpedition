@@ -64,9 +64,34 @@ function GS:IsMe(key)
   return me ~= nil and key ~= nil and (key == me or self:StripRealm(key) == me)
 end
 
+local GUILD_TABLES = { "peersByGuild", "peerVersions", "guilds" }
+
+local function SavedKeyOf(db, g)
+  local prefix = g .. "@"
+  for _, field in ipairs(GUILD_TABLES) do
+    for key in pairs(type(db[field]) == "table" and db[field] or {}) do
+      if type(key) == "string" and key:sub(1, #prefix) == prefix then return key end
+    end
+  end
+end
+
+local function RememberedKey(db, g)
+  if not db then return g end
+  db.guildKeys = type(db.guildKeys) == "table" and db.guildKeys or {}
+  local key = db.guildKeys[g] or SavedKeyOf(db, g) or g
+  db.guildKeys[g] = key
+  return key
+end
+
 function GS:GuildKey()
   local g = Plain(SafeCall(GetGuildInfo, "player"), "string")
+  if not g or g == "" then return end
   local realm = Plain(SafeCall(GetNormalizedRealmName), "string")
-  if not g or g == "" or not realm or realm == "" then return end
-  return g .. "@" .. realm
+  if not realm or realm == "" then return RememberedKey(self.db, g) end
+  local key = g .. "@" .. realm
+  if self.db then
+    self.db.guildKeys = type(self.db.guildKeys) == "table" and self.db.guildKeys or {}
+    self.db.guildKeys[g] = key
+  end
+  return key
 end
