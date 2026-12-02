@@ -256,6 +256,12 @@ function GS:PeerVersionLines()
   return out
 end
 
+function GS:PeerVersionTip()
+  local out = { self:OverviewPeersLine() }
+  for _, line in ipairs(self:PeerVersionLines()) do out[#out + 1] = line end
+  return out
+end
+
 function GS:ElectionRank(candidates)
   local list, me = {}, self:PlayerKey()
   list[1] = me

@@ -493,6 +493,10 @@ check(versionLines == "|cff999999Bert Hill  0.9.2-beta|r\nCora Vale  0.9.3-beta\
 check(anna.env.RavenquillExpeditionOverview.home.version:GetText():find("update to 0.9.3-beta", 1, true) ~= nil,
   "the overview footer text carries the update")
 local homeV = anna.env.RavenquillExpeditionOverview.home
+rawget(homeV.versionHover, "_scripts").OnEnter(homeV.versionHover)
+local hovered = table.concat(anna.env.GameTooltip.lines, "\n")
+check(hovered == anna.RQ:OverviewPeersLine() .. "\n" .. versionLines,
+  "hovering the version in the overview footer lists who runs which version:\n" .. hovered)
 check(not homeV.motd:IsShown(), "no guild message: the overview shows none")
 anna.motd = "Raid am Freitag, 20 Uhr"
 anna.fire("GUILD_MOTD", anna.motd)
