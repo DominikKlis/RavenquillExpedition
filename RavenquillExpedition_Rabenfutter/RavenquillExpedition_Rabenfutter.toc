@@ -3,7 +3,7 @@
 ## Notes: The guild's Raven Food list (kill on sight): mark enemy players with a note and get warned when one shows up.
 ## Notes-deDE: Die Rabenfutter-Liste der Gilde (Kill on Sight): gegnerische Spieler mit Notiz markieren und gewarnt werden, wenn einer auftaucht.
 ## Author: domin
-## Version: 0.13.0-beta
+## Version: 0.13.1-beta
 ## Dependencies: RavenquillExpedition
 ## SavedVariables: RavenquillExpeditionRabenfutterDB
 ## IconTexture: Interface\Icons\Ability_Rogue_FeignDeath
