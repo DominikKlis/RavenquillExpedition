@@ -135,52 +135,26 @@ do
   check(not Shown(home.motd), "a cleared guild message removes the section")
 end
 
-section("Home: without a next raid, officers are offered to set one above the same sections")
+section("Home: without a next raid there is no goal box, also not for officers; it is set on Raidbereitschaft")
 do
   local home = Home(ole)
-  local headings, first = Headings(home)
-  check(Shown(home.goal) and home.goal.title:GetText() == "Nächster Schlachtzug" and Shown(home.goal.none)
-    and home.goal.none:GetText() == "Noch kein nächster Schlachtzug festgelegt." and Shown(home.goal.set)
-    and home.goal.set:GetText() == "Nächsten Schlachtzug festlegen" and not Shown(home.goal.change) and home.goal.bar == nil,
-    "an officer sees the box with 'Nächsten Schlachtzug festlegen' and no progress bar")
-  check(headings == "Gerade online" and Layout.Rect(home.goal.title).top - Layout.Rect(first).top >= 56,
-    "the sections follow below the goal box: " .. headings)
+  local headings = Headings(home)
+  check(not Shown(home.goal) and home.goal.set == nil and home.goal.change == nil and home.picker == nil,
+    "an officer's home has no goal box, no set button and no picker")
+  check(headings == "Gerade online", "the sections start at the top: " .. headings)
 end
 
-section("Home: the officer's next raid picker")
+section("Home: the next raid an officer set shows on every home, read-only")
 do
-  local home = Home(ole)
-  Click(home.goal.set)
-  local picker = home.picker
-  local controls = picker.panel.controls
-  local raid, setRaid = controls[1], controls[2]
-  check(Shown(picker) and not Shown(home.book) and picker.title:GetText() == "Nächsten Schlachtzug festlegen"
-    and #controls == 2 and raid.value:GetText() == "Geschmolzener Kern",
-    "the picker offers only a raid, Molten Core first, and a button to set it (" .. #controls .. " controls)")
-  Click(picker.back)
-  check(not Shown(picker) and Shown(home.book) and ole.RQ:Goal() == nil, "'« Zurück' leaves without setting anything")
-  Click(home.goal.set)
-  Click(raid.plus)
-  check(raid.value:GetText() == "Onyxias Hort", "'+' steps to the next raid: " .. tostring(raid.value:GetText()))
-  Click(setRaid)
-  local goal = ole.RQ:Goal()
-  check(goal and goal.kind == "raid" and goal.raid == "ony" and goal.setBy == "Ole Fichtental" and not Shown(picker)
-    and Shown(home.book), "'Als nächsten Schlachtzug festlegen' sets Onyxia and goes back to the home")
-  check(home.goal.label:GetText() == "Onyxias Hort" and home.goal.left == nil
-    and Shown(home.goal.change) and not Shown(home.goal.set),
-    "the home names the raid, with no days left, and 'Ändern' for the officer: " .. tostring(home.goal.label:GetText()))
-  Click(home.goal.change)
-  check(Shown(picker) and raid.value:GetText() == "Onyxias Hort", "'Ändern' reopens the picker on the current raid")
-  Click(raid.plus)
-  Click(setRaid)
-  goal = ole.RQ:Goal()
-  check(goal and goal.raid == "bwl" and home.goal.label:GetText() == "Pechschwingenhort",
-    "a new raid replaces the old one: " .. tostring(home.goal.label:GetText()))
+  check(ole.RQ:SetGoal({ kind = "raid", raid = "bwl" }), "the officer sets Pechschwingenhort")
   sched:advance(15)
-  local other = Home(hanne)
-  check(Shown(other.goal) and other.goal.label:GetText() == "Pechschwingenhort"
-    and not Shown(other.goal.change) and not Shown(other.goal.set),
-    "a member's home shows the officer's next raid read-only, without 'Ändern' or the set button")
+  local home, other = Home(ole), Home(hanne)
+  local headings, first = Headings(home)
+  check(Shown(home.goal) and home.goal.title:GetText() == "Nächster Schlachtzug"
+    and home.goal.label:GetText() == "Pechschwingenhort" and Layout.Rect(home.goal.title).top - Layout.Rect(first).top >= 56,
+    "the officer's home names the raid above the sections: " .. headings)
+  check(Shown(other.goal) and other.goal.label:GetText() == "Pechschwingenhort",
+    "a member's home shows the officer's next raid")
 end
 
 section("Home: 'Jetzt in der Gilde' lists what modules offer to do now, each card opened by a click on it")
