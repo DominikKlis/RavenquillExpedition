@@ -279,6 +279,7 @@ local function InstallPlayer(env, c, sched, bus, name, opts)
   env.IsInInstance = function() return c.instance, c.instance and "party" or "none" end
   env.IsInGuild = function() return c.guild ~= nil end
   env.GetGuildInfo = function() return c.guild end
+  env.GetGuildRosterMOTD = function() return c.motd or "" end
   env.GetNumGroupMembers = function() return 0 end
   env.IsInRaid = function() return false end
   env.C_ChatInfo = {

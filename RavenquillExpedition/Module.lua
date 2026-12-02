@@ -216,6 +216,7 @@ frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("GUILD_ROSTER_UPDATE")
 frame:RegisterEvent("PLAYER_GUILD_UPDATE")
+frame:RegisterEvent("GUILD_MOTD")
 
 local function OnAddonLoaded(addon)
   if addon == ADDON then
@@ -278,6 +279,7 @@ local CoreEvents = {
   ADDON_LOADED = OnAddonLoaded,
   PLAYER_LOGIN = OnPlayerLogin,
   PLAYER_GUILD_UPDATE = OnGuildUpdate,
+  GUILD_MOTD = function() GS:Call(GS.RefreshOverview, GS) end,
 }
 
 frame:SetScript("OnEvent", function(_, event, arg1)

@@ -5,36 +5,11 @@ local L = GS.OverviewL
 local Text = ns.Text
 
 local WIDE_CARD = "Profession-overview-Card"
-local SIZE = { edge = 24, top = 41, header = 62, footer = 62, pad = 20, gap = 14, bottom = 10 }
+local SIZE = { edge = 24, top = 41, footer = 62, pad = 20, gap = 14, bottom = 10 }
 local SECTION = { title = 20, below = 6, after = 10 }
 local NOW_CARD = { height = 44, gap = 6, icon = 32, inset = 10 }
 local NOW_MAX, FEED_MAX, MIN_ROWS = 2, 5, 3
-
-local function BuildHeader(home)
-  local card = ns.SlicedCard(home, WIDE_CARD, SIZE.edge)
-  card:SetPoint("TOPLEFT", 5, -SIZE.top)
-  card:SetPoint("RIGHT", home, "RIGHT", -4, 0)
-  card:SetHeight(SIZE.header)
-  home.guild = Text(card, "GameFontNormal")
-  home.guild:SetPoint("TOPLEFT", 20, -16)
-  home.peers = Text(card, "GameFontHighlightSmall", "RIGHT")
-  home.peers:SetPoint("TOPRIGHT", -24, -36)
-  home.retry = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
-  home.retry:SetSize(170, 20)
-  home.retry:SetPoint("TOPRIGHT", -20, -10)
-  home.retry:SetText(L.SYNC_RETRY)
-  home.retry:SetScript("OnClick", function()
-    GS:CommResume()
-    GS:RefreshOverview()
-  end)
-  ns.Tip(home.retry, L.SYNC_RETRY, function() return { GS:OverviewSyncLine() } end)
-  home.retry:Hide()
-  home.peersTip = CreateFrame("Frame", nil, card)
-  home.peersTip:SetAllPoints(home.peers)
-  home.peersTip:EnableMouse(true)
-  ns.Tip(home.peersTip, L.PEER_VERSIONS, function() return GS:PeerVersionLines() end)
-  return card
-end
+local MOTD_COLOR = { 0.25, 1, 0.25 }
 
 local function BuildFooter(home)
   home.options = ns.BuildPanel(home, {
@@ -48,6 +23,29 @@ local function BuildFooter(home)
   home.version:SetPoint("BOTTOMRIGHT", -20, 16)
   home.diagLink = ns.TextLink(home, L.COPY_DIAG, function() GS:ShowCopyBox(L.COPY_DIAG, GS:DiagLines()) end)
   home.diagLink.text:SetPoint("RIGHT", home.version, "LEFT", -14, 0)
+  home.retry = CreateFrame("Button", nil, home, "UIPanelButtonTemplate")
+  home.retry:SetSize(170, 20)
+  home.retry:SetPoint("RIGHT", home.diagLink.text, "LEFT", -14, 0)
+  home.retry:SetText(L.SYNC_RETRY)
+  home.retry:SetScript("OnClick", function()
+    GS:CommResume()
+    GS:RefreshOverview()
+  end)
+  ns.Tip(home.retry, L.SYNC_RETRY, function() return { GS:OverviewSyncLine() } end)
+  home.retry:Hide()
+end
+
+local function BuildMotd(book)
+  local motd = CreateFrame("Frame", nil, book)
+  motd.title = Text(motd, "GameFontNormalLarge")
+  motd.title:SetPoint("TOPLEFT", 0, 0)
+  motd.title:SetText(L.GUILD_MOTD)
+  motd.text = Text(motd, "GameFontHighlight")
+  motd.text:SetPoint("TOPLEFT", motd.title, "BOTTOMLEFT", 0, -SECTION.below)
+  motd.text:SetPoint("RIGHT", motd, "RIGHT", 0, 0)
+  motd.text:SetWordWrap(true)
+  motd.text:SetTextColor(MOTD_COLOR[1], MOTD_COLOR[2], MOTD_COLOR[3])
+  return motd
 end
 
 local function SetMode(home, mode)
@@ -67,9 +65,8 @@ local function BuildBook(home, body)
   local book = CreateFrame("Frame", nil, body)
   book:SetAllPoints()
   home.book = book
+  home.motd = BuildMotd(book)
   home.goal = ns.BuildGoalSection(book, function() SetMode(home, "pick") end)
-  home.goal:SetPoint("TOPLEFT", SIZE.pad, -SIZE.gap)
-  home.goal:SetPoint("RIGHT", book, "RIGHT", -SIZE.pad - 4, 0)
   home.now = Section(book, ns.NowCards(book, NOW_CARD))
   home.online = Section(book, ns.RosterRows(book))
   home.feeds = {}
@@ -78,11 +75,10 @@ end
 function ns.BuildHome(f, height)
   local home = CreateFrame("Frame", nil, f)
   home:SetAllPoints()
-  local header = BuildHeader(home)
   local body = ns.SlicedCard(home, WIDE_CARD, SIZE.edge)
-  body:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 5)
+  body:SetPoint("TOPLEFT", 5, -SIZE.top)
   body:SetPoint("BOTTOMRIGHT", -4, SIZE.footer + 5)
-  home.room = height - SIZE.top - SIZE.header - SIZE.footer - SIZE.bottom
+  home.room = height - SIZE.top - SIZE.footer - SIZE.bottom
   BuildBook(home, body)
   home.picker = ns.BuildGoalPicker(body, function() SetMode(home, nil) end)
   home.picker:SetAllPoints()
@@ -90,12 +86,39 @@ function ns.BuildHome(f, height)
   return home
 end
 
-local function RenderHeader(home)
-  local g = Plain(SafeCall(GetGuildInfo, "player"), "string")
-  home.guild:SetText(g or L.NO_GUILD)
+local function RenderFooter(home)
   home.retry:SetShown(GS:OverviewSyncState() == "slow")
-  home.peers:SetText(GS:OverviewPeersLine())
   home.version:SetText(GS:OverviewVersionLine())
+end
+
+local function Motd()
+  if not Plain(SafeCall(GetGuildInfo, "player"), "string") then return "" end
+  return Plain(SafeCall(GetGuildRosterMOTD), "string") or ""
+end
+
+local function PlaceAt(part, y)
+  local book = part:GetParent()
+  part:ClearAllPoints()
+  part:SetPoint("TOPLEFT", book, "TOPLEFT", SIZE.pad, -y)
+  part:SetPoint("TOPRIGHT", book, "TOPRIGHT", -SIZE.pad - 4, -y)
+end
+
+local function PlaceMotd(motd, y)
+  local text = Motd()
+  motd:SetShown(text ~= "")
+  if text == "" then return y end
+  motd.text:SetText(text)
+  local height = SECTION.title + SECTION.below + math.ceil(motd.text:GetStringHeight())
+  PlaceAt(motd, y)
+  motd:SetHeight(height)
+  return y + height + SIZE.gap
+end
+
+local function PlaceGoal(goal, y)
+  local height = ns.RenderGoalSection(goal)
+  if not height then return y end
+  PlaceAt(goal, y)
+  return y + height + SIZE.gap
 end
 
 local function NowOf(d)
@@ -215,12 +238,12 @@ local function Stack(home, sections, y)
 end
 
 local function RenderBook(home, rows)
-  local goalHeight = ns.RenderGoalSection(home.goal)
-  Stack(home, Sections(home, rows), SIZE.gap + (goalHeight and goalHeight + SIZE.gap or 0))
+  local y = PlaceGoal(home.goal, PlaceMotd(home.motd, SIZE.gap))
+  Stack(home, Sections(home, rows), y)
 end
 
 function ns.RenderHome(home, rows)
-  RenderHeader(home)
+  RenderFooter(home)
   local picking = home.mode == "pick" and GS:IsOfficer(GS:PlayerKey()) == true
   home.book:SetShown(not picking)
   home.picker:SetShown(picking)
