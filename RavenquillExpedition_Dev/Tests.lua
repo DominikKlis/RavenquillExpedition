@@ -1142,9 +1142,9 @@ local function Prefixes(first, n)
 end
 
 local LIMIT_STEPS = {
-  { name = "whisper to self alone", prefixes = Prefixes(1, 1), count = 5, channel = "WHISPER", wait = 0 },
+  { name = "group channel alone", prefixes = Prefixes(1, 1), count = 5, channel = "GROUP", wait = 0 },
   { name = "fill 20 on GUILD", prefixes = Prefixes(2, 4), count = 5, wait = 15 },
-  { name = "then 10 whispers to self", prefixes = Prefixes(6, 2), count = 5, channel = "WHISPER", wait = 0 },
+  { name = "then 10 on the group channel", prefixes = Prefixes(6, 2), count = 5, channel = "GROUP", wait = 0 },
   { name = "8/s for 60 s, 200 bytes, over 10 prefixes", prefixes = Prefixes(8, 10), count = 480, every = 0.125, rotate = true, size = 200, wait = 15 },
 }
 
@@ -1174,9 +1174,9 @@ end
 local function Padded(head, size) return head .. string.rep("x", math.max(0, size - #head)) end
 
 local function ProbeSend(probe, phase, prefix, payload)
-  local channel = phase.step.channel or "GUILD"
-  local target = channel == "WHISPER" and UnitName("player") or nil
-  local fine, res = pcall(C_ChatInfo.SendAddonMessage, prefix, payload, channel, target)
+  local channel = phase.step.channel == "GROUP" and probe.group or phase.step.channel or "GUILD"
+  if InCombatLockdown() then phase.inCombat = (phase.inCombat or 0) + 1 end
+  local fine, res = pcall(C_ChatInfo.SendAddonMessage, prefix, payload, channel)
   local code = fine and (res == nil and 0 or res) or ("lua error: " .. tostring(res))
   phase.codes[#phase.codes + 1] = code
   if code == 0 or code == true then
@@ -1228,6 +1228,7 @@ local function Report(t, probe)
     local lost = #phase.order > 40 and ("lost " .. (#phase.order - echoed)) or Lost(phase)
     t:note(("%s: %s | echoed %d/%d, %s, %s"):format(phase.step.name, Tally(phase.codes, probe.names), echoed,
       #phase.order, lost, Latency(phase)))
+    if phase.inCombat then t:note(("%s: %d of %d sends in combat"):format(phase.step.name, phase.inCombat, #phase.codes)) end
     if #phase.order > 40 then t:note(phase.step.name .. " echoed per 10 s: " .. Windows(phase)) end
   end
 end
@@ -1266,7 +1267,8 @@ Dev:Register("comm.limits", function(t)
   for _, step in ipairs(LIMIT_STEPS) do
     for _, p in ipairs(step.prefixes) do C_ChatInfo.RegisterAddonMessagePrefix(p) end
   end
-  t:note("start: " .. Context())
+  probe.group = IsInGroup(2) and "INSTANCE_CHAT" or "PARTY"
+  t:note("start: " .. Context() .. ", group channel " .. probe.group)
   RunStep(t, probe, 1, function()
     t:after(LIMITS.echoWait, function()
       t:note("end: " .. Context())
