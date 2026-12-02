@@ -135,7 +135,7 @@ sched, bus, a, b = Kit.Two()
 local refusedA, triesA = true, 0
 local passSend = a.env.C_ChatInfo.SendAddonMessage
 a.env.C_ChatInfo.SendAddonMessage = function(prefix, ...)
-  if refusedA and prefix == "TstA" then triesA = triesA + 1; return 11 end
+  if refusedA and prefix == "TstA" then triesA = triesA + 1; return 9 end
   return passSend(prefix, ...)
 end
 t0 = sched.t
@@ -150,6 +150,43 @@ refusedA = false
 sched:advance(1 + INSTANT)
 local outA = SentSince(t0)
 check(#outA == 3 and outA[2].msg == "a1" and outA[3].msg == "a2", "once the game takes it, A's messages follow in their order")
+
+section("A boss fight locks every addon message (code 11): one probe at a time, all of it goes out when the fight ends")
+sched, bus, a, b = Kit.Two()
+local attempts = 0
+local lockedSend = a.env.C_ChatInfo.SendAddonMessage
+a.env.C_ChatInfo.SendAddonMessage = function(...)
+  if a.lockdown then attempts = attempts + 1 end
+  return lockedSend(...)
+end
+a.lockdown = true
+local lockResults, P3 = {}, { "TstA", "TstB", "TstC" }
+t0 = sched.t
+for i = 1, 24 do SendOn(a, P3[(i - 1) % #P3 + 1], "k" .. i, function(s) lockResults[i] = s end) end
+sched:advance(20)
+check(#SentSince(t0) == 0 and attempts >= 2 and attempts <= 20 / C.LOCK_PROBE + 1,
+  ("24 queued on 3 prefixes during the fight: %d attempts in 20 s, one probe per %d s for the whole queue"):format(attempts, C.LOCK_PROBE))
+check(a.RQ:CommState().queued == 24 and next(lockResults) == nil and a.RQ:OverviewSyncState() == "locked",
+  ("nothing is dropped, and /rq says it waits for the boss fight to end (%s)"):format(a.RQ:OverviewSyncState()))
+a.lockdown = false
+local endedAt = sched.t
+a.fire("ENCOUNTER_END", 1144, "Edwin VanCleef", 1, 5, 1)
+sched:advance(INSTANT)
+check(#SentSince(t0) == C.GUILD_BURST, ("the boss dies: %d go out at once (%d)"):format(C.GUILD_BURST, #SentSince(t0)))
+sched:advance(5)
+local afterFight = SentSince(t0)
+local fightDrained = afterFight[24] and afterFight[24].t - endedAt
+check(#afterFight == 24 and fightDrained <= 3, ("and the whole queue within %s s (<= 3)"):format(tostring(fightDrained)))
+WithinGameLimits("after the fight")
+a.lockdown = true
+SendOn(a, "TstA", "probe")
+sched:advance(7)
+a.lockdown = false
+local freedAt = sched.t
+sched:advance(C.LOCK_PROBE + INSTANT)
+local probe = bus:sentBy("Anna Stone", function(e) return e.msg == "probe" end)[1]
+check(probe and probe.t - freedAt <= C.LOCK_PROBE + INSTANT,
+  ("no ENCOUNTER_END: the next probe finds the lock gone (%s s later)"):format(probe and tostring(probe.t - freedAt) or "-"))
 
 section("Instances and combat don't hold; a refused send stays queued")
 sched, bus, a = Kit.Two()
@@ -181,19 +218,19 @@ a.env.C_ChatInfo.SendAddonMessage = function(...)
 end
 local refused, txTrace
 a.RQ.Trace = function(_, cat, msg, data) if cat == "comm.tx" and data == "TstEvt r" then txTrace = msg end end
-refuse = 11
+refuse = 9
 Send(a, "r", function(s) refused = s end)
 sched:advance(60)
 check(refused == nil and #ownEvt() == 1 and tries >= 2 and tries <= 60 / C.RETRY + 1,
-  ("a send the game refuses (code 11) stays queued and is retried at most once per %d s (%d tries in 60 s)"):format(C.RETRY, tries))
-check(txTrace == "error 11", "the trace shows the game's own result code (" .. tostring(txTrace) .. ")")
+  ("a send the game refuses (code 9) stays queued and is retried at most once per %d s (%d tries in 60 s)"):format(C.RETRY, tries))
+check(txTrace == "error 9", "the trace shows the game's own result code (" .. tostring(txTrace) .. ")")
 a.combat, refuse = false, nil
 a.fire("PLAYER_REGEN_ENABLED")
 sched:advance(5)
 check(refused == "delivered", "once the game takes it again it goes out within seconds (" .. tostring(refused) .. ")")
 local sr = a.newModule("PosR"):NewRawChannel({ prefix = "TstRef", lane = "state" })
 sched:advance(120)
-refuse = 11
+refuse = 9
 local okRefused, whyRefused = sr:TrySend("P;1")
 refuse = nil
 check(not okRefused and whyRefused == "send error" and a.RQ:CommState().hold == 0,

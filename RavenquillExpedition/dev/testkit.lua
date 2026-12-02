@@ -300,6 +300,7 @@ local function InstallPlayer(env, c, sched, bus, name, opts)
     RegisterAddonMessagePrefix = function(p) c.prefixes[p] = true; return 0 end,
     SendAddonMessage = function(prefix, msg, chat)
       assert(type(msg) == "string" and #msg <= 255, "message over 255 bytes")
+      if c.lockdown then return 11 end
       if c.throttle then return 3 end
       c.sent[#c.sent + 1] = { t = sched.t, prefix = prefix, msg = msg, chat = chat }
       if bus then bus:send(c, prefix, msg, chat) end
@@ -324,7 +325,7 @@ function Kit.Client(sched, bus, name, opts)
   opts = opts or {}
   local c = { name = name, online = true, guild = opts.guild == nil and "Testgilde" or opts.guild or nil,
     realm = opts.realm or "Realm", prefixes = {}, printed = {}, errors = {}, sent = {}, frames = {}, frameMethods = {},
-    instance = false, combat = false, dead = false, throttle = false, sched = sched, bus = bus }
+    instance = false, combat = false, dead = false, throttle = false, lockdown = false, sched = sched, bus = bus }
   if bus then bus:member(name, opts.class or "SHAMAN", opts.level or 33) end
   local env = opts.env or setmetatable({}, { __index = _G })
   env._G = env

@@ -11,7 +11,7 @@ local C = {
   PREFIX_BURST = 10, PREFIX_RATE = 1,
   GUILD_BURST = 10, GUILD_RATE = 8,
   SLOW_RATE = 1 / 300,
-  TICK = 0.1, IDLE_TICK = 5, RETRY = 1,
+  TICK = 0.1, IDLE_TICK = 5, RETRY = 1, LOCK_PROBE = 2,
   BUSY_HEARD = 20, HEARD_PER_SENDER = 4, INTAKE_STATE_PER_MIN = 15,
   ECHO_TIMEOUT = 120, SLOW_AFTER_LOSSES = 2, HOLD_THROTTLED = 5,
   QUEUE_MAX = 40, QUEUE_MAX_WAIT = 1800, RECORD_MAX_WAIT = 300, RECORD_MAX_AGE = 600,
@@ -21,6 +21,7 @@ local C = {
 }
 C.INTAKE_PER_MIN = C.GUILD_BURST + 60 * C.GUILD_RATE
 GS.CommConst = C
+local LOCKDOWN = "waiting for the boss fight to end"
 
 local S = {
   q = {},
@@ -80,6 +81,7 @@ local function SendResult(ok, res)
   if not ok then return "error" end
   if res == nil or res == true or res == 0 then return "ok" end
   if res == 3 or res == 8 then return "throttled" end
+  if res == 11 then return "lockdown" end
   return "error"
 end
 
@@ -90,8 +92,10 @@ local function SendRaw(prefix, msg)
   sending = true
   local ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix, msg, "GUILD")
   sending = false
-  Note(S.sends, GetTime())
+  local now = GetTime()
+  Note(S.sends, now)
   local r = SendResult(ok, res)
+  if r == "lockdown" then S.locked, S.hold = true, math.max(S.hold, now + C.LOCK_PROBE) elseif r == "ok" then S.locked = false end
   GS:Trace("comm.tx", r == "ok" and r or (r .. " " .. tostring(res)), WireLabel(prefix, msg))
   return r
 end
@@ -165,7 +169,7 @@ end
 local function CountSent(channel) if channel then channel.stats.sent = channel.stats.sent + 1 end end
 
 local function LaneBusy(now)
-  if now < S.hold then return "throttled (hold)" end
+  if now < S.hold then return S.locked and LOCKDOWN or "throttled (hold)" end
   if S.q[1] or S.records[1] then return "Ravenquill Expedition modules are waiting to send" end
 end
 
@@ -301,6 +305,7 @@ do
     local target = item or rec
     local msg = item and item.msg or rec.chunks[rec.i]
     local r = SendRaw(target.prefix, msg)
+    if r == "lockdown" then return end
     if r == "throttled" then return HoldAfterThrottle(target.prefix, now) end
     Spend(target.prefix, now)
     if r == "error" then target.retryAt = now + C.RETRY return end
@@ -511,7 +516,8 @@ function GS:CommState()
   for _, r in ipairs(S.records) do chunks = chunks + #r.chunks - r.i + 1 end
   return { tokens = Refill(GetTime()).tokens, slow = S.slow and true or false, hold = math.max(0, S.hold - GetTime()), queued = #S.q,
     records = #S.records, chunks = chunks, inflight = inflight, sent = S.sent, delivered = S.echoed, lost = S.lost,
-    received = S.received, foreign = S.foreign, hooked = S.hooked and true or false, lastSent = S.lastSent }
+    received = S.received, foreign = S.foreign, hooked = S.hooked and true or false, lastSent = S.lastSent,
+    locked = S.locked and true or false }
 end
 
 function GS:CommResume()
@@ -521,9 +527,10 @@ end
 
 function GS:CommStatus()
   local st = self:CommState()
-  return ("queue %d, records %d, sent %d, delivered %d, lost %d, waiting for echo %d, received %d, tokens %.1f, foreign %s%s"):format(
+  return ("queue %d, records %d, sent %d, delivered %d, lost %d, waiting for echo %d, received %d, tokens %.1f, foreign %s%s%s"):format(
     st.queued, st.records, st.sent, st.delivered, st.lost, st.inflight, st.received, st.tokens,
-    S.hooked and tostring(S.foreign) or "(no hook)", S.slow and ", |cffff8800slow (no echo)|r" or "")
+    S.hooked and tostring(S.foreign) or "(no hook)", S.slow and ", |cffff8800slow (no echo)|r" or "",
+    S.locked and ", |cffff8800" .. LOCKDOWN .. "|r" or "")
 end
 
 function GS:OnLoginComm()
@@ -547,11 +554,13 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+frame:RegisterEvent("ENCOUNTER_END")
 frame:SetScript("OnEvent", function(_, event, prefix, ...)
   if event == "CHAT_MSG_ADDON" then
     prefix = Plain(prefix, "string")
     if prefix and (prefix == PREFIX or S.prefixes[prefix]) then GS:Call(OnAddonMessage, prefix, ...) end
     return
   end
+  if S.locked then S.locked, S.hold = false, 0 end
   if S.q[1] or S.records[1] then Pump() end
 end)
