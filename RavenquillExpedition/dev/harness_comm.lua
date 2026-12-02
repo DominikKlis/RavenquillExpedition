@@ -485,14 +485,19 @@ schedV:advance(10)
 check(anna.RQ:PeerVersions()["Dora Dev"] == nil and anna.RQ:IsPeer("Dora Dev"),
   "a hand-made announcement that is no release makes a peer, but no version is stored")
 anna.RQ:ToggleOverview()
-local tipFrame = anna.env.RavenquillExpeditionOverview.home.peersTip
 busV:setOnline("Bert Hill", false)
 anna.fire("GUILD_ROSTER_UPDATE")
-rawget(tipFrame, "_scripts").OnEnter(tipFrame)
-check(table.concat(anna.tip.lines, "\n") == "|cff999999Bert Hill  0.9.2-beta|r\nCora Vale  0.9.3-beta\nDora Dev  ?",
-  "hovering the /rq peers line lists each guildmate's version, offline ones grey:\n" .. table.concat(anna.tip.lines, "\n"))
+local versionLines = table.concat(anna.RQ:PeerVersionLines(), "\n")
+check(versionLines == "|cff999999Bert Hill  0.9.2-beta|r\nCora Vale  0.9.3-beta\nDora Dev  ?",
+  "the peer list for the dev panel names each guildmate's version, offline ones grey:\n" .. versionLines)
 check(anna.env.RavenquillExpeditionOverview.home.version:GetText():find("update to 0.9.3-beta", 1, true) ~= nil,
   "the overview footer text carries the update")
+local homeV = anna.env.RavenquillExpeditionOverview.home
+check(not homeV.motd:IsShown(), "no guild message: the overview shows none")
+anna.motd = "Raid am Freitag, 20 Uhr"
+anna.fire("GUILD_MOTD", anna.motd)
+check(homeV.motd:IsShown() and homeV.motd.text:GetText() == "Raid am Freitag, 20 Uhr",
+  "the guild message shows on the overview as soon as it changes (" .. tostring(homeV.motd.text:GetText()) .. ")")
 check(table.concat(anna.RQ:DiagLines(), "\n"):find("Cora Vale 0.9.3-beta (", 1, true) ~= nil, "diagnostics list each peer's version")
 
 local schedC, busC = Kit.Setup()

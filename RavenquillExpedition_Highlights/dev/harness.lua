@@ -794,9 +794,8 @@ do
     "with the paper read there is no Rabenblatt card, no teaser line and no list of addons in its place")
   rawget(tabs[1], "_scripts").OnClick(tabs[1])
   local syncLine = GS:OverviewSyncLine():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-  check(ov.home.peers:GetText() == GS:OverviewPeersLine() and ov.home.peersBar == nil
-    and table.concat(GS:DiagLines(), "\n"):find(syncLine, 1, true),
-    "the header states the peers as text, without a progress bar; the sync state is in the diagnostics")
+  check(ov.home.peers == nil and ov.home.peersBar == nil and table.concat(GS:DiagLines(), "\n"):find(syncLine, 1, true),
+    "the home carries no peers line or bar; the sync state is in the diagnostics")
   check(hlTab.status == H:OverviewStatus(), "a side tab's tooltip carries the module's status line")
   fm.SetTitle, fm.SetPortraitToAsset = nil, nil
   env.SlashCmdList.RAVENQUILL("")

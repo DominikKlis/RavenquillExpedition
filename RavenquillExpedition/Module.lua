@@ -52,11 +52,17 @@ function Proto:Every(seconds, fn)
   return handle
 end
 
+local function AdoptNoRealmStore(guilds, g)
+  if g == "-" or type(guilds[g]) == "table" or type(guilds["-"]) ~= "table" then return end
+  guilds[g], guilds["-"] = guilds["-"], nil
+end
+
 function Proto:GuildStore(name)
   local db = self.db
   if not db then return {} end
   db.guilds = type(db.guilds) == "table" and db.guilds or {}
   local g = GS:GuildKey() or "-"
+  AdoptNoRealmStore(db.guilds, g)
   db.guilds[g] = type(db.guilds[g]) == "table" and db.guilds[g] or {}
   local k = name or "data"
   db.guilds[g][k] = type(db.guilds[g][k]) == "table" and db.guilds[g][k] or {}
@@ -210,6 +216,7 @@ frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("GUILD_ROSTER_UPDATE")
 frame:RegisterEvent("PLAYER_GUILD_UPDATE")
+frame:RegisterEvent("GUILD_MOTD")
 
 local function OnAddonLoaded(addon)
   if addon == ADDON then
@@ -272,6 +279,7 @@ local CoreEvents = {
   ADDON_LOADED = OnAddonLoaded,
   PLAYER_LOGIN = OnPlayerLogin,
   PLAYER_GUILD_UPDATE = OnGuildUpdate,
+  GUILD_MOTD = function() GS:Call(GS.RefreshOverview, GS) end,
 }
 
 frame:SetScript("OnEvent", function(_, event, arg1)

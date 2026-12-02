@@ -127,6 +127,14 @@ check(after and ticks == 3, "After(5) ran; Every(10) ran 3 times in 35 s and sto
 local store = mod:GuildStore("events")
 store[1] = "x"
 check(db.guilds["Die Gilde@Forever"].events[1] == "x" and mod:GuildStore("events") == store, "GuildStore: db.guilds[guildKey][name]")
+local keep = db.guilds["Die Gilde@Forever"]
+db.guilds["Die Gilde@Forever"], db.guilds["-"] = nil, { list = { ["Niudorr Ardur"] = { on = true } } }
+local moved = mod:GuildStore("list")
+check(moved["Niudorr Ardur"] and db.guilds["-"] == nil and db.guilds["Die Gilde@Forever"].list == moved,
+  "data kept under '-' while the game named no realm moves to the guild's key")
+db.guilds["-"] = { list = { stray = true } }
+db.guilds["Die Gilde@Forever"] = keep
+check(mod:GuildStore("events") == store and db.guilds["-"].list.stray, "a guild that already has data keeps it; '-' is left alone")
 local changed = {}
 function mod:OnOptionChanged(key, v) changed[#changed + 1] = key .. "=" .. tostring(v) end
 mod:SetOptions({ { type = "toggle", key = "share", label = "Share" }, { type = "button", id = "go", label = "Go", func = function() end } })
@@ -192,6 +200,20 @@ check(coreNS.PeerCount() == 0 and not RQ:IsPeer("Bud Stone"), "another guild: no
 RQ:NotePeer("Zed Other")
 me.guild = "Die Gilde"
 check(coreNS.PeerCount() == 2 and not RQ:IsPeer("Zed Other") and RQ:IsPeer("Bud Stone"), "back: the first guild's peers again, not the other's")
+me.realm = ""
+local cachedGuildKey = RQ.guildKey
+RQ.guildKey = nil
+check(RQ:GuildKey() == "Die Gilde@Forever" and RQ:IsPeer("Bud Stone"),
+  "the game names no realm: the guild key this guild had before is used (" .. tostring((RQ:GuildKey())) .. ")")
+env.RavenquillExpeditionDB.guildKeys = nil
+RQ:NotePeer("Dora Fresh")
+check(RQ:GuildKey() == "Die Gilde@Forever" and env.RavenquillExpeditionDB.peersByGuild["Die Gilde@Forever"]["Dora Fresh"],
+  "no realm and no remembered key: the key is found among the saved peers, and new peers are written there")
+env.RavenquillExpeditionDB.peersByGuild["Die Gilde@Forever"]["Dora Fresh"] = nil
+me.guild = "Ganz Neu"
+check(RQ:GuildKey() == "Ganz Neu", "no realm and a guild never seen: the guild name alone is the key (" .. tostring((RQ:GuildKey())) .. ")")
+me.guild = "Die Gilde"
+me.realm, RQ.guildKey = "Forever", cachedGuildKey
 env.RavenquillExpeditionDB.peersByGuild["Andere Gilde@Forever"]["Zed Other"] = RQ:Now() - RQ.PEER_MAX_AGE - 5
 RQ:PrunePeers()
 check(env.RavenquillExpeditionDB.peersByGuild["Andere Gilde@Forever"] == nil, "PrunePeers drops old peers and empty guilds")

@@ -115,6 +115,26 @@ do
   check(select(2, hanne.RQ:OverviewShown()) == "Board", "a click on a feed line opens the module's page")
 end
 
+section("Home: the guild message opens the page, whole, and the sections follow below it")
+do
+  local home = Home(hanne)
+  check(home.guild == nil and home.peers == nil, "no header card with the guild name and the Ravenquill count")
+  check(not Shown(home.motd), "no guild message set: no section for it")
+  hanne.motd = "Raid am Freitag um 20 Uhr in Molten Core, bitte Feuerresistenz mitbringen und pünktlich sein. "
+    .. "Am Sonntag gibt es eine Gildenrunde durch Düsterbruch für alle Twinks."
+  hanne.fire("GUILD_MOTD", hanne.motd)
+  local text = home.motd.text
+  local lineH = Layout.Rect(home.motd.title).top - Layout.Rect(home.motd.title).bottom
+  local _, first = Headings(home)
+  check(Shown(home.motd) and home.motd.title:GetText() == "Gildennachricht" and text:GetText() == hanne.motd,
+    "the section 'Gildennachricht' carries the whole message")
+  check(text:GetStringHeight() > lineH and Layout.Rect(home.motd).bottom >= Layout.Rect(first).top,
+    "a long message wraps onto more lines instead of being cut, and the first section starts below it")
+  hanne.motd = ""
+  hanne.fire("GUILD_MOTD", "")
+  check(not Shown(home.motd), "a cleared guild message removes the section")
+end
+
 section("Home: without a next raid, officers are offered to set one above the same sections")
 do
   local home = Home(ole)
