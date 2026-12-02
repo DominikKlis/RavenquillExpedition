@@ -355,7 +355,7 @@ do
 
   local function Summarize(at)
     if S.caughtAt ~= at or S.caught == 0 then return end
-    if H:Settings().chat then H:PrintGuild(L.CAUGHT_UP:format(S.caught)) end
+    if H:Settings().chat then H:Print(L.CAUGHT_UP:format(S.caught)) end
     S.caught = 0
   end
 

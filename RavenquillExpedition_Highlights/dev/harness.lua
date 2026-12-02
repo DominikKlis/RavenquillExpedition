@@ -749,6 +749,10 @@ do
   shareOpt.set(false)
   advance(30)
   check(H:Settings().share == false and sendsOf(";Me Smith;90;") == 0, "a highlight queued before sharing went off stays unsent")
+  fire("PLAYER_LEVEL_UP", 100)
+  local ownHead = "|cffc69cff[Ravenquill] [Highlights]:|r "
+  check(last().k == "level" and lastPrinted():sub(1, #ownHead) == ownHead and lastPrinted():find("Stufe 100", 1, true),
+    "with sharing off a highlight only I see is purple, not a guild line: " .. lastPrinted())
   shareOpt.set(true)
   advance(2)
   check(sendsOf(";Me Smith;90;") == 1, "turning sharing back on sends the waiting highlight right away")

@@ -344,7 +344,8 @@ do
   w.sched:advance(1800)
   local ok, got = Same(Ids(anna2), { e0.id, e1.id, e2.id })
   check(ok, "Anna has what she missed from Cara, who has logged off: " .. got)
-  check(Lines(anna2, "Caught up on 2 highlights from while you were away.") == 1, "one summary line counts the 2 new entries")
+  check(Lines(anna2, "|cffc69cff[Ravenquill] [Highlights]:|r Caught up on 2 highlights from while you were away.") == 1,
+    "one summary line counts the 2 new entries, purple: only Anna sees it")
   check(Lines(anna2, "Cara Moss") == 0, "no chat line per relayed entry")
   check(not Errors(anna2, bert), "no Lua errors (" .. tostring(Errors(anna2, bert)) .. ")")
 end

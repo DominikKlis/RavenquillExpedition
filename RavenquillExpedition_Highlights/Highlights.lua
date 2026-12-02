@@ -178,8 +178,8 @@ local function OnHeard(_, e)
 end
 
 local function OnSeenHere(self, e, source, opts)
-  if source == "witness" or self:Settings().echoOwn then self:Announce(e) end
   if opts.localOnly or not self:Share(e, opts) then e.held = true end
+  if source == "witness" or self:Settings().echoOwn then self:Announce(e, e.held) end
 end
 
 local SOURCES = {
