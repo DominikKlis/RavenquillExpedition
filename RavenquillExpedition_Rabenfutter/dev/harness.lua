@@ -270,6 +270,22 @@ Die(a, "Quiet Quinn")
 check(not ka:IsListed("Quiet Quinn") and not Asked(a), "the option turns it off")
 ka:Option("killers").set(true)
 
+do
+  local GS, traced = a.env.RavenquillExpedition, {}
+  local trace = GS.Trace
+  GS.Trace = function(_, cat, msg) if cat == "rf.death" then traced[#traced + 1] = msg end end
+  Die(a, "Bert Hill")
+  Die(a, "Mob Boss", { guid = "Creature-0-3" })
+  a.instance = true
+  Die(a, "Arena Andy")
+  a.instance = false
+  GS.Trace = trace
+  local all = table.concat(traced, " / ")
+  check(#traced == 5 and traced[1]:find("^recap %d+, now %d+: %d+ Kristallr") and traced[1]:find("Bert Hill Player%-2%-99")
+    and traced[2] == "skip: killer is in the guild" and traced[4] == "skip: no player hit in the last seconds"
+    and traced[5] == "skip: in an instance", "every death tells the dev log what the recap held and why no one was offered (" .. all .. ")")
+end
+
 section("Right-click menu and note popup")
 check(ka.MenuTarget({ name = "Evil Guy" }) == "Evil Guy", "a chat name becomes a menu target")
 a.units.target = { name = "Red Rex", class = "WARRIOR", race = 2, level = 58 }

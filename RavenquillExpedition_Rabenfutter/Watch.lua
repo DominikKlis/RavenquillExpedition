@@ -128,11 +128,34 @@ function K.KillerInfo(guid)
   return seen
 end
 
+local function Why(msg) GS:Trace("rf.death", msg) end
+
+local function RecapEvent(e)
+  return ("%s %s %s%s"):format(tostring(Plain(e.timestamp)), tostring(Plain(e.sourceName)), tostring(Plain(e.sourceGUID)),
+    GS.Bool(e.hideCaster) and " hidden" or "")
+end
+
+local function RecapLine(events)
+  local out = {}
+  for i, e in ipairs(events) do out[i] = RecapEvent(e) end
+  return ("recap %d, now %d: %s"):format(W.recap, GS:Now(), table.concat(out, " | "))
+end
+
+local function SkipReason(key, newest)
+  if not key then return "no player hit in the last seconds" end
+  if GS:Now() - newest > C.RECAP_FRESH then return "recap too old" end
+  if GS:IsMe(key) then return "killed by myself" end
+  if GS:IsGuildMember(key) then return "killer is in the guild" end
+end
+
 function K:ReadRecap()
   local events = NewRecap()
-  if not events then return end
+  if not events then return Why("no new death recap after recap " .. W.recap) end
   local newest, key, guid = KillerOf(events)
-  if not key or GS:Now() - newest > C.RECAP_FRESH or GS:IsMe(key) or GS:IsGuildMember(key) then return end
+  Why(RecapLine(events))
+  local skip = SkipReason(key, newest)
+  if skip then return Why("skip: " .. skip) end
+  Why("killer: " .. key)
   local info = K.KillerInfo(guid)
   if self:IsListed(key) then
     self:Learn(key, info)
@@ -175,7 +198,8 @@ if type(EventRegistry) == "table" and EventRegistry.RegisterCallback then
 end
 
 function K:OnDeath()
-  if not self.settings.killers or GS:InInstance() then return end
+  if not self.settings.killers then return Why("skip: killer offers are off") end
+  if GS:InInstance() then return Why("skip: in an instance") end
   self:After(C.RECAP_DELAY, self.ReadRecap)
 end
 
