@@ -52,12 +52,6 @@ local function BuildMotd(book)
   return motd
 end
 
-local function SetMode(home, mode)
-  home.mode = mode
-  if mode == "pick" then ns.SeedGoalPicker(home.picker) end
-  GS:RefreshOverview()
-end
-
 local function Section(book, list)
   list.heading = Text(book, "GameFontNormalLarge")
   list:SetPoint("TOPLEFT", list.heading, "BOTTOMLEFT", 0, -SECTION.below)
@@ -70,7 +64,7 @@ local function BuildBook(home, body)
   book:SetAllPoints()
   home.book = book
   home.motd = BuildMotd(book)
-  home.goal = ns.BuildGoalSection(book, function() SetMode(home, "pick") end)
+  home.goal = ns.BuildGoalSection(book)
   home.now = Section(book, ns.NowCards(book, NOW_CARD))
   home.online = Section(book, ns.RosterRows(book))
   home.feeds = {}
@@ -84,8 +78,6 @@ function ns.BuildHome(f, height)
   body:SetPoint("BOTTOMRIGHT", -4, SIZE.footer + 5)
   home.room = height - SIZE.top - SIZE.footer - SIZE.bottom
   BuildBook(home, body)
-  home.picker = ns.BuildGoalPicker(body, function() SetMode(home, nil) end)
-  home.picker:SetAllPoints()
   BuildFooter(home)
   return home
 end
@@ -248,9 +240,6 @@ end
 
 function ns.RenderHome(home, rows)
   RenderFooter(home)
-  local picking = home.mode == "pick" and GS:IsOfficer(GS:PlayerKey()) == true
-  home.book:SetShown(not picking)
-  home.picker:SetShown(picking)
-  if picking then ns.RenderGoalPicker(home.picker) else RenderBook(home, rows) end
+  RenderBook(home, rows)
   home.options.refreshAll()
 end

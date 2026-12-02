@@ -6,8 +6,6 @@ local Text = ns.Text
 local HEIGHT = 56
 local RAIDS = GS.GOAL_RAIDS
 
-local function IAmOfficer() return GS:IsOfficer(GS:PlayerKey()) == true end
-
 function ns.GoalLabel(goal) return L["RAID_" .. goal.raid] end
 
 local function BuildRaid(s)
@@ -19,26 +17,13 @@ local function BuildRaid(s)
   ns.Tip(s.about, L.GOAL_TITLE, function() return { s.goal and L.GOAL_SET_BY:format(s.goal.setBy) } end)
 end
 
-local function BuildEmpty(s, onPick)
-  s.none = Text(s, "GameFontHighlight")
-  s.none:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 12, -10)
-  s.set = CreateFrame("Button", nil, s, "UIPanelButtonTemplate")
-  s.set:SetSize(150, 22)
-  s.set:SetPoint("TOPRIGHT", 0, -2)
-  s.set:SetText(L.GOAL_SET)
-  s.set:SetScript("OnClick", onPick)
-end
-
-function ns.BuildGoalSection(parent, onPick)
+function ns.BuildGoalSection(parent)
   local s = CreateFrame("Frame", nil, parent)
   s.title = Text(s, "GameFontNormalLarge")
   s.title:SetPoint("TOPLEFT", 0, 0)
   s.title:SetText(L.GOAL_TITLE)
-  s.change = ns.TextLink(s, L.GOAL_CHANGE, onPick)
-  s.change.text:SetPoint("TOPRIGHT", -4, -3)
   BuildRaid(s)
-  BuildEmpty(s, onPick)
-  s.none:SetText(L.GOAL_NONE)
+  s:SetHeight(HEIGHT)
   local rule = s:CreateTexture(nil, "ARTWORK")
   rule:SetHeight(1)
   rule:SetPoint("BOTTOMLEFT", 0, 0)
@@ -47,22 +32,12 @@ function ns.BuildGoalSection(parent, onPick)
   return s
 end
 
-local function ShowParts(s, goal, officer)
-  for _, part in ipairs({ s.label, s.about }) do part:SetShown(goal ~= nil) end
-  s.none:SetShown(goal == nil)
-  s.set:SetShown(goal == nil)
-  s.change:SetShown(goal ~= nil and officer)
-  s.change.text:SetShown(goal ~= nil and officer)
-  s:SetHeight(HEIGHT)
-end
-
 function ns.RenderGoalSection(s)
-  local goal, officer = GS:Goal(), IAmOfficer()
+  local goal = GS:Goal()
   s.goal = goal
-  s:SetShown(goal ~= nil or officer)
-  if not (goal or officer) then return nil end
-  ShowParts(s, goal, officer)
-  if goal then s.label:SetText(ns.GoalLabel(goal)) end
+  s:SetShown(goal ~= nil)
+  if not goal then return nil end
+  s.label:SetText(ns.GoalLabel(goal))
   return HEIGHT
 end
 
@@ -81,7 +56,7 @@ local function PickerOptions(pick, onDone)
   }
 end
 
-function ns.BuildGoalPicker(parent, onDone)
+function GS.BuildGoalPicker(parent, onDone)
   local p = CreateFrame("Frame", nil, parent)
   p.title = Text(p, "GameFontNormalLarge")
   p.title:SetPoint("TOPLEFT", 16, -14)
@@ -104,9 +79,9 @@ function ns.BuildGoalPicker(parent, onDone)
   return p
 end
 
-function ns.SeedGoalPicker(p)
+function GS.SeedGoalPicker(p)
   local goal = GS:Goal()
   p.pick.raid = IndexOf(RAIDS, goal and goal.raid or "mc")
 end
 
-function ns.RenderGoalPicker(p) p.panel.refreshAll() end
+function GS.RenderGoalPicker(p) p.panel.refreshAll() end

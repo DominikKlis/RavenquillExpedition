@@ -209,7 +209,7 @@ local function HeadButton(head, i)
 end
 
 local function BuildHeads(view)
-  local head = CreateFrame("Frame", nil, view)
+  local head = CreateFrame("Frame", nil, view.body)
   head:SetSize(V.listW, V.headH)
   for _, col in ipairs({ { L.COL_NAME, V.nameX }, { L.COL_LEVEL, V.levelX } }) do
     local fs = Text(head, "GameFontNormal")
@@ -243,36 +243,63 @@ local function CreateQuest(view)
 end
 
 local function BuildMine(view)
-  view.mineHead, view.mineLabel = SectionHead(view, L.RAID_MINE)
+  view.mineHead, view.mineLabel = SectionHead(view.body, L.RAID_MINE)
   view.mineHead:SetPoint("TOPLEFT", 0, 0)
-  view.low = Text(view, "GameFontDisable")
+  view.low = Text(view.body, "GameFontDisable")
   view.low:SetPoint("TOPLEFT", V.nameX, -V.labelH - 4)
   view.low:SetWidth(V.listW - 2 * V.nameX)
   view.low:SetText(L.RAID_LOW_LEVEL:format(H.RAID_LEVEL))
   view.quests = {}
-  for i = 1, #H.RAID_KEYS do view.quests[i] = CreateQuest(view) end
+  for i = 1, #H.RAID_KEYS do view.quests[i] = CreateQuest(view.body) end
 end
 
 local function BuildGuild(view)
-  view.guildHead, view.guildLabel = SectionHead(view, L.RAID_GUILD)
+  view.guildHead, view.guildLabel = SectionHead(view.body, L.RAID_GUILD)
   BuildHeads(view)
-  view.list = GS.CreateScrollList(view, V.listW, V.pageH,
+  view.list = GS.CreateScrollList(view.body, V.listW, V.pageH,
     { default = { create = CreateRow, update = RenderRow, height = V.rowH } })
-  view.empty = Text(view, "GameFontDisable")
+  view.empty = Text(view.body, "GameFontDisable")
   view.empty:SetPoint("TOPLEFT", view.list, "TOPLEFT", V.nameX, -6)
   view.empty:SetText(L.RAID_EMPTY:format(H.RAID_LEVEL))
-  view.hidden = Text(view, "GameFontDisableSmall")
+  view.hidden = Text(view.body, "GameFontDisableSmall")
   view.hidden:SetPoint("BOTTOMLEFT", V.nameX, 24)
-  view.note = Text(view, "GameFontDisableSmall")
+  view.note = Text(view.body, "GameFontDisableSmall")
   view.note:SetPoint("BOTTOMLEFT", V.nameX, 6)
   view.note:SetText(L.RAID_NOTE)
 end
 
+local function Picking(view, on)
+  view.body:SetShown(not on)
+  view.picker:SetShown(on)
+  if on then
+    GS.SeedGoalPicker(view.picker)
+    GS.RenderGoalPicker(view.picker)
+  end
+end
+
+local function BuildGoalButton(view)
+  local b = CreateFrame("Button", nil, view.guildHead, "UIPanelButtonTemplate")
+  b:SetSize(200, 20)
+  b:SetPoint("RIGHT", -HEAD.cap, 0)
+  b:SetText(GS.OverviewL.GOAL_SET)
+  b:SetScript("OnClick", function() Picking(view, true) end)
+  view.goalButton = b
+  view.picker = GS.BuildGoalPicker(view, function()
+    Picking(view, false)
+    GS:Call(H.RenderRaid, H, view)
+  end)
+  view.picker:SetAllPoints()
+end
+
 function H:BuildRaidView(page)
+  page.body = CreateFrame("Frame", nil, page)
+  page.body:SetAllPoints()
   BuildMine(page)
   BuildGuild(page)
+  BuildGoalButton(page)
   page.readiness, self.raidPage = true, page
   page:SetScript("OnShow", function()
+    Picking(page, false)
     GS:RequestRoster()
     GS:Call(H.Refresh, H)
   end)
@@ -388,6 +415,7 @@ function H:RenderRaid(view)
   view.list:SetData(Rows(model, focus))
   view.empty:SetShown(not model.rows[1])
   view.hidden:SetText(HiddenText(model))
+  view.goalButton:SetShown(GS:IsOfficer(GS:PlayerKey()) == true)
 end
 
 function H:FocusRaid(raid)
