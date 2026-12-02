@@ -334,6 +334,23 @@ advance(20)
 run = last()
 check(count() == n + 1 and run.k == "group" and run.with[1] == "Dora Dunn",
   "a later run with a guildmate is its own line, and no first-run entry: Me has been there")
+do
+  local before = count()
+  G.inInstance, G.itype, G.instName = true, "party", "Burg Shadowfang"
+  G.group = { party1 = { "Dora", "Dunn" } }
+  fire("PLAYER_ENTERING_WORLD")
+  fire("ENCOUNTER_END", 2754, "Wolf Master Nandos", 1, 5, 1)
+  check(count() == before and H.cdb.run and H.cdb.run.inst == "Burg Shadowfang", "a boss before the last one keeps the run open")
+  advance(30)
+  fire("ENCOUNTER_END", 2755, "Archmage Arugal", 1, 5, 1)
+  local group, first = lastOf("group"), lastOf("run")
+  check(count() == before + 2 and H.cdb.run == nil and group.inst == "Burg Shadowfang" and group.with[1] == "Dora Dunn"
+    and first.inst == "Burg Shadowfang" and first.boss == "Archmage Arugal" and first.n == 2,
+    "the last boss of a dungeon ends the run at once, still inside: the group line and the first run")
+  G.inInstance, G.itype, G.instName, G.group = false, "none", "Silberwald", {}
+  fire("PLAYER_ENTERING_WORLD"); advance(H.RUN_GRACE + 5)
+  check(count() == before + 2, "leaving afterwards adds nothing")
+end
 check(H:Format({ k = "run", who = "Me Smith", first = true, n = 1, inst = "Die Todesminen" })
   :find("Me Smith  ·  |cffffd100Die Todesminen|r zum ersten Mal geschafft", 1, true), "an old first-run entry reads as a first run")
 local runBack = H.Decode("Me Smith", H.Encode(run))
