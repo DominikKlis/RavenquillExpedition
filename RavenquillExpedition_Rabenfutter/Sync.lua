@@ -119,9 +119,7 @@ ch:On("ask", function(sender, m)
 end)
 
 local function Announce(sender, m)
-  if not K.settings.announce then return end
-  if m.note ~= "" then return K:PrintGuild(L.GUILD_ADDED:format(sender, m.who, m.note)) end
-  K:PrintGuild(L.GUILD_ADDED_PLAIN:format(sender, m.who))
+  if K.settings.announce then K:GuildAdded(sender, m.who, m.note) end
 end
 
 ch:On("e", function(sender, m)

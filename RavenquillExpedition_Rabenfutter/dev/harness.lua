@@ -80,11 +80,22 @@ sched:advance(20)
 local eb = kb:Entry("Evil Guy")
 check(eb and eb.note == "camps the flight master" and eb.by == "Anna Stone", "Bert stored the entry with note and author")
 check(b.printedMatch("Anna Stone hat Evil Guy auf die Liste gesetzt: camps the flight master") ~= nil, "and was told in German")
-check(a.printedMatch("Evil Guy is now on the list.") ~= nil, "Anna got a confirmation")
+local own = a.printedMatch("Anna Stone put Evil Guy on the list: camps the flight master")
+check(own and own.rgb and own.text:find("^%[Guild%]") and not a.printedMatch("Evil Guy is now on the list."),
+  "Anna sees the same green guild line the guild gets, not a purple one")
 ka:Mark("Evil Guy", "camps the flight master in Goldshire")
 sched:advance(20)
 check(kb:Entry("Evil Guy").note == "camps the flight master in Goldshire", "a changed note replaces the old one")
 check(not b.printedMatch("in Goldshire"), "a changed note is not announced again")
+local changed = a.printed[#a.printed]
+check(changed.text:find("Evil Guy is now on the list.", 1, true) and not changed.rgb, "so Anna's own line for it stays purple")
+ka:Option("share").set(false)
+ka:Mark("Lone Larry")
+local alone = a.printed[#a.printed]
+check(alone.text:find("Lone Larry is now on the list.", 1, true) and not alone.rgb, "with sharing off the line is purple")
+ka:Unmark("Lone Larry")
+ka:Option("share").set(true)
+sched:advance(20)
 ka:Mark("Sneaky Pete", "bad|cffff0000 colours|r\nand lines")
 sched:advance(20)
 check(kb:Entry("Sneaky Pete") and not kb:Entry("Sneaky Pete").note:find("[|%c]"), "pipes and control characters never go on the wire or the list")
@@ -223,7 +234,7 @@ Answer(a, "addon:RavenquillRabenfutter:999")
 check(not ka:IsListed("Ganker Gus") and #a.errors == 0, "other links and unknown offers do nothing")
 Answer(a, link)
 local gus = ka:Entry("Ganker Gus")
-check(gus and gus.note == "Killed me in Elwynn Forest" and a.printedMatch("Ganker Gus is now on the list.") ~= nil,
+check(gus and gus.note == "Killed me in Elwynn Forest" and a.printedMatch("Anna Stone put Ganker Gus on the list: Killed me in Elwynn Forest") ~= nil,
   "answering yes lists the player with where it happened")
 check(gus and gus.class == "PRIEST" and gus.race == 5 and gus.level == nil, "with class and race from the recap's GUID")
 local listedAt = gus and gus.t
