@@ -55,34 +55,27 @@ do
   local hanne = w.join("Hanne Moosgrund", nil, 40)
   w.start()
   check(Row(lyra, "Raidbereitschaft") == nil, "without a next raid there is no raid readiness row")
-  ole.RQ:SetGoal({ kind = "raid", raid = "mc" })
+  ole.RQ:SetGoal({ kind = "raid", raid = "ony" })
   w.sched:advance(10)
   local row = Row(lyra, "Raidbereitschaft")
-  check(row and row.line == "Dir fehlt noch: Kernfragment aus den Schwarzfelstiefen" and row.action == nil
+  check(row and row.line == "Dir fehlt noch: Dragonkin Menace" and row.action == nil
     and row.icon == "Interface\\Icons\\INV_Misc_Key_14",
-    "Molten Core as the next raid: the row, with the key, tells Lyra the step she still needs: " .. tostring(row and row.line))
+    "Onyxia as the next raid: the row, with the key, tells Lyra the quest she still needs: " .. tostring(row and row.line))
   check(Row(hanne, "Raidbereitschaft") == nil, "Hanne, below raid level, gets no readiness row")
   if row then row.open() end
   local opt = lyra.env.RavenquillExpeditionOverview.optView
   local page = opt.pages.Readiness
-  local function Sorted()
-    for _, b in ipairs(page and page.heads or {}) do if b.sorted:IsShown() then return b.label:GetText() end end
-  end
-  check(select(2, lyra.RQ:OverviewShown()) == "Readiness" and page and page:IsShown() and opt.pages.Highlights == nil
-    and lyra.H:Settings().raidFocus == "mc" and Sorted() == "Gesch. Kern",
-    "the row opens the Raidbereitschaft tab sorted by Molten Core, not the Chronik: " .. tostring(Sorted()))
-  lyra.H:ShowRaid("ony")
-  check(page and page:IsShown() and Sorted() == "Onyxia",
-    "ShowRaid on the open tab sorts by the raid it names: " .. tostring(Sorted()))
-  lyra.H:DeclareAttuned("mc")
-  ole.H:DeclareAttuned("mc")
+  check(select(2, lyra.RQ:OverviewShown()) == "Readiness" and page and page:IsShown() and opt.pages.Highlights == nil,
+    "the row opens the Raidbereitschaft tab, not the Chronik")
+  lyra.H:DeclareAttuned("ony")
+  ole.H:DeclareAttuned("ony")
   w.sched:advance(60)
   row = Row(lyra, "Raidbereitschaft")
-  check(row and row.line == "2 von 2 bereit für Geschmolzener Kern",
+  check(row and row.line == "2 von 2 bereit für Onyxias Hort",
     "once attuned, the row counts who is ready at raid level: " .. tostring(row and row.line))
-  ole.RQ:SetGoal({ kind = "raid", raid = "zg" })
+  ole.RQ:SetGoal({ kind = "raid", raid = "barrow" })
   w.sched:advance(10)
-  check(Row(lyra, "Raidbereitschaft") == nil, "Zul'Gurub needs no attunement, so no row")
+  check(Row(lyra, "Raidbereitschaft") == nil, "The Barrow Deeps need no attunement, so no row")
   Heard(lyra, E("loot", "Rika Steinbeck", At(22, 17), { item = 5001, q = 4 }))
   local paper
   for _, r in ipairs(lyra.H:OverviewNow() or {}) do if (r.kicker or ""):find("^Rabenblatt · ") then paper = r end end

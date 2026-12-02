@@ -400,11 +400,15 @@ do
   local w = World()
   local mira, lyra = w.join("Mira Sturmfeder"), w.join("Lyra Distelbach")
   w.start()
-  mira.fire("QUEST_TURNED_IN", 7848, 1000, 500)
+  mira.fire("QUEST_TURNED_IN", 6403, 1000, 500)
   mira.fire("QUEST_TURNED_IN", 7622, 100, 10)
   w.settle(300)
   local facts = lyra.H:AttunementFacts()["Mira Sturmfeder"] or {}
-  check(Sent(w, "q") == 1 and facts[7848] ~= nil, "Mira's Core Fragment step reaches Lyra's raid readiness, one message")
+  check(Sent(w, "q") == 1 and facts[6403] ~= nil, "Mira's Great Masquerade step reaches Lyra's raid readiness, one message")
+  mira.fire("QUEST_TURNED_IN", 4182, 1000, 500)
+  w.settle(300)
+  facts = lyra.H:AttunementFacts()["Mira Sturmfeder"] or {}
+  check(Sent(w, "q") == 1 and facts[4182] ~= nil, "a plain chain step reaches Lyra with Mira's status, as no quest message")
   check(Count(Lines(lyra), OfKind("quest")) == 0 and Count(PaperEntries(lyra), OfKind("quest")) == 0
     and Count(Lines(mira), OfKind("quest")) == 0, "the step is no line in either chronicle or paper")
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
