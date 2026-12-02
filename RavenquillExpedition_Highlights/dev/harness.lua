@@ -1047,6 +1047,17 @@ do
 end
 
 do
+  local traced, trace = {}, GS.Trace
+  GS.Trace = function(_, cat, msg) if cat == "hl.duel" then traced[#traced + 1] = msg end end
+  fire("CHAT_MSG_SYSTEM", "Dan Hill ist vor Me Smith aus einem Duell geflohen.")
+  fire("CHAT_MSG_SYSTEM", "Ein Duell wurde abgebrochen.")
+  GS.Trace = trace
+  check(#traced == 2 and traced[1] == "DUEL_WINNER_RETREAT swap=true winner=Me Smith loser=Dan Hill: "
+    .. "Dan Hill ist vor Me Smith aus einem Duell geflohen." and traced[2] == "no pattern: Ein Duell wurde abgebrochen.",
+    "every duel line goes to the dev log with the pattern and who counts as winner (" .. table.concat(traced, " / ") .. ")")
+end
+
+do
   local now = T()
   for i, e in ipairs({ { k = "mount", epic = true }, { k = "rep", st = 8, fac = "Argentumdämmerung" },
     { k = "skill", skill = "Schmiedekunst", rank = 300 }, { k = "pvp", pk = "rank", pr = 5, name = "Feldwebel" },

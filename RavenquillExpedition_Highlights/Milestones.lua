@@ -161,10 +161,13 @@ local function OnDuel(text)
   for _, global in ipairs({ "DUEL_WINNER_KNOCKOUT", "DUEL_WINNER", "DUEL_WINNER_RETREAT" }) do
     local a, b = Match(text, global)
     if a and b then
-      if not WinnerFirst(global) then a, b = b, a end
+      local swap = not WinnerFirst(global)
+      if swap then a, b = b, a end
+      GS:Trace("hl.duel", ("%s swap=%s winner=%s loser=%s: %s"):format(global, tostring(swap), a, b, text))
       return DuelWon(GS:NormName(a), GS:NormName(b))
     end
   end
+  if text:find("[Dd]uel") then GS:Trace("hl.duel", "no pattern: " .. text) end
 end
 
 local function OnSystem(text)
