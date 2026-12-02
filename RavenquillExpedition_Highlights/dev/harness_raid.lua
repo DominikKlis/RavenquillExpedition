@@ -352,7 +352,7 @@ end
 
 local function RowLine(r)
   local mark = Plain(r.check._text)
-  return table.concat({ Plain(r.name._text), Plain(r.level._text), mark ~= "" and mark or BarText(r.bar), Plain(r.at._text) }, " | ")
+  return table.concat({ Plain(r.name._text), Plain(r.level._text), mark ~= "" and mark or BarText(r.bar) }, " | ")
 end
 
 local function TableRows(view)
@@ -491,18 +491,18 @@ do
 end
 
 local CARDS_DE = {
-  "The Barrow Deeps | 10 Spieler · Stufe 60 | bereit: 2 von 5",
-  "Hyjal Summit | 20 Spieler · Stufe 60 | bereit: 2 von 5",
-  "Onyxias Hort | 40 Spieler · Stufe 60 + Amulett | bereit: 1 von 5",
+  "The Barrow Deeps | 10 Spieler · Stufe 60 | bereit: 2 von 5 | noch kein Termin",
+  "Hyjal Summit | 20 Spieler · Stufe 60 | bereit: 2 von 5 | noch kein Termin",
+  "Onyxias Hort | 40 Spieler · Stufe 60 + Amulett | bereit: 1 von 5 | noch kein Termin",
 }
-local NEXT_DE = "Als Nächstes · Quest 13 von 16 | Stormwind Rendezvous | bei Marshal Maxwell, Brennende Steppe · allein"
+local NEXT_DE = "Als Nächstes · Quest 13 von 16 | Stormwind Rendezvous | bei Marshal Maxwell, Brennende Steppe"
   .. " | [ ] Abgeschlossen"
 local TABLE_DE = {
-  "Lyra Distelbach | 60 | 12/16 | Stormwind Rendezvous · Brennende Steppe",
-  "Mira Sturmfeder | 60 | ✔ Eingestimmt | ",
-  "Tamo Eichengrund | 57 | ✔ Eingestimmt | ",
-  "Rika Steinbeck | 58 | 14/16 | Titel aus dem Spiel · Sturmwind",
-  "Bodo Kesselring | 56 | 0/16 | Dragonkin Menace · Brennende Steppe",
+  "Lyra Distelbach | 60 | 12/16",
+  "Mira Sturmfeder | 60 | ✔ Eingestimmt",
+  "Tamo Eichengrund | 57 | ✔ Eingestimmt",
+  "Rika Steinbeck | 58 | 14/16",
+  "Bodo Kesselring | 56 | 0/16",
 }
 
 Kit.section("View: the three Forever raids on top, my Onyxia chain, the guild below, and every text fits (deDE)")
@@ -538,8 +538,12 @@ do
   check(tip[#tip] == "erledigt" and tip[1] == "1. Dragonkin Menace", "a done step says so: " .. table.concat(tip, " / "))
   tip = TipLines(lyra, view.track.segs[10])
   check(tip[2] == "Ort: Schwarzfelstiefen" and tip[3] == "Gruppe: Dungeon (5)", "a note found in Blackrock Depths: " .. table.concat(tip, " / "))
-  check(TableRows(view)[5] == "Bodo Kesselring | 56 | 12/16 | Stormwind Rendezvous · Brennende Steppe  wie du",
-    "Bodo is on my quest: 'wie du' (" .. tostring(TableRows(view)[5]) .. ")")
+  local client
+  for _, seg in ipairs(view.track.segs) do if seg.step and seg.step.quest == 6501 then client = seg end end
+  tip = TipLines(lyra, client)
+  check(tip[1]:find("Titel aus dem Spiel", 1, true) ~= nil, "a step names its quest with the client's title: " .. tostring(tip[1]))
+  check(TableRows(view)[5] == "Bodo Kesselring | 56 | 12/16" and view.list.content._children[1].at == nil,
+    "Bodo's row shows his progress, without a 'currently on' column (" .. tostring(TableRows(view)[5]) .. ")")
   check(#lyra.errors == 0 and w, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
 end
 
@@ -582,8 +586,8 @@ do
   check(goal and goal.raid == "ony" and goal.at == want and not Under(picker, view) and Under(view.list, view),
     "Festlegen sets Onyxia a week from now at 20:00 and goes back to the page")
   local cards = Cards(view)
-  check(cards[3] == "Onyxias Hort [nächster] | 40 Spieler · Stufe 60 + Amulett | bereit: 1 von 5 | " .. DateDE(want) .. " · in 7 Tagen"
-    and cards[1] == CARDS_DE[1], "the Onyxia card carries 'nächster' and the date: " .. cards[3])
+  check(cards[3] == "Onyxias Hort [Nächster Raid] | 40 Spieler · Stufe 60 + Amulett | bereit: 1 von 5 | " .. DateDE(want) .. " · in 7 Tagen"
+    and cards[1] == CARDS_DE[1], "the Onyxia card carries 'Nächster Raid' and the date: " .. cards[3])
   check(NextBox(view):find("Als Nächstes · Quest 13 von 16  Noch 4 Quests bis zum Raid am " .. DateDE(want), 1, true),
     "my next quest counts down to the raid: " .. NextBox(view))
   Click(view.cards[3])
@@ -606,7 +610,7 @@ do
   Click(box)
   check(NextBox(view) == "✔ Eingestimmt (selbst nachgetragen)", "my chain now reads attuned, added by hand, without a box: " .. NextBox(view))
   PlaceRows(view)
-  check(TableRows(view)[1] == "Lyra Distelbach | 60 | ✔ Eingestimmt | " and Cards(view)[3]:find("bereit: 2 von 5", 1, true),
+  check(TableRows(view)[1] == "Lyra Distelbach | 60 | ✔ Eingestimmt" and Cards(view)[3]:find("bereit: 2 von 5", 1, true),
     "my guild row shows the check and the Onyxia card counts two ready: " .. tostring(TableRows(view)[1]))
   w.sched:advance(120)
   check(w.sent("^H;1;a;%d+;%d+;Lyra Distelbach;60;7;ony$", "Lyra Distelbach") == 1, "one guild message went out for it")
@@ -621,10 +625,10 @@ do
   check(NextBox(view) == "Einstimmungen zählen ab Stufe 55. Bis dahin siehst du unten, wie weit die Gilde ist.",
     "one line instead of my next quest: " .. NextBox(view))
   check(Track(view):sub(1, 16) == "................", "the bar shows the chain with nothing marked: " .. Track(view))
-  Lines(TableRows(view), { "Mira Sturmfeder | 60 | ✔ Eingestimmt | ", "Tamo Eichengrund | 57 | ✔ Eingestimmt | ",
-    "Rika Steinbeck | 58 | 14/16 | Titel aus dem Spiel · Sturmwind", "Bodo Kesselring | 56 | 0/16 | Dragonkin Menace · Brennende Steppe" },
+  Lines(TableRows(view), { "Mira Sturmfeder | 60 | ✔ Eingestimmt", "Tamo Eichengrund | 57 | ✔ Eingestimmt",
+    "Rika Steinbeck | 58 | 14/16", "Bodo Kesselring | 56 | 0/16" },
     "guild row")
-  check(Cards(view)[1] == "The Barrow Deeps | 10 Spieler · Stufe 60 | bereit: 1 von 4", "the cards count the four listed: " .. Cards(view)[1])
+  check(Cards(view)[1] == "The Barrow Deeps | 10 Spieler · Stufe 60 | bereit: 1 von 4 | noch kein Termin", "the cards count the four listed: " .. Cards(view)[1])
   check(Plain(view.hidden._text) == "Nicht gelistet: 2 unter Stufe 55 · 1 ohne Ravenquill", "I count as below level: " .. Plain(view.hidden._text))
   check(FillsDown(view), "the page still stacks down to the footnote")
   local misfits = Misfits(low, view)
@@ -658,9 +662,10 @@ do
   PlaceRows(view)
   check(Tabs(lyra) == "Overview, Raid readiness, Guild Highlights" and Plain(view.mineLabel._text) == "Your attunement · Onyxia's Lair"
     and Plain(view.guildLabel._text) == "The guild", "tabs and sections in English")
-  Lines(Cards(view), { "The Barrow Deeps | 10 players · level 60 | ready: 12 of 15", "Hyjal Summit | 20 players · level 60 | ready: 12 of 15",
-    "Onyxia's Lair | 40 players · level 60 + amulet | ready: 1 of 15" }, "raid card")
-  check(NextBox(view) == "Next · quest 13 of 16 | Stormwind Rendezvous | from Marshal Maxwell, Burning Steppes · solo | [ ] Completed",
+  Lines(Cards(view), { "The Barrow Deeps | 10 players · level 60 | ready: 12 of 15 | no date yet",
+    "Hyjal Summit | 20 players · level 60 | ready: 12 of 15 | no date yet",
+    "Onyxia's Lair | 40 players · level 60 + amulet | ready: 1 of 15 | no date yet" }, "raid card")
+  check(NextBox(view) == "Next · quest 13 of 16 | Stormwind Rendezvous | from Marshal Maxwell, Burning Steppes | [ ] Completed",
     "my next quest in English: " .. NextBox(view))
   check(#view.list.data == 15 and view.list.contentH > view.list.viewH and FillsDown(view),
     "fifteen rows scroll in a list that reaches down to the footnote")
@@ -693,8 +698,8 @@ do
   lyra.fire("GUILD_ROSTER_UPDATE")
   PlaceRows(page)
   local rows = TableRows(page)
-  check(#rows == 6 and rows[5] == "Kael Wintermoor | 55 | 12/16 | Stormwind Rendezvous · Brennende Steppe  wie du",
-    "Kael is listed with his Onyxia progress, on my quest (" .. tostring(rows[5]) .. ")")
+  check(#rows == 6 and rows[5] == "Kael Wintermoor | 55 | 12/16",
+    "Kael is listed with his Onyxia progress (" .. tostring(rows[5]) .. ")")
 end
 
 Kit.finish()

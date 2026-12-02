@@ -9,7 +9,7 @@ local GOLD, DIM, GREEN, CHECK = P.GOLD, P.DIM, P.GREEN, P.CHECK
 local V = { listW = 606, pageH = 480, rowH = 20, gap = 6, foot = 24, colH = 20,
   card = { h = 62, gap = 6, pad = 8 }, next = { h = 58, pad = 10, boxW = 118 },
   track = { h = 16 },
-  col = { nameX = 8, nameW = 150, levelX = 162, levelW = 36, barX = 204, barW = 88, barH = 16, atX = 302, atW = 296 } }
+  col = { nameX = 8, nameW = 200, levelX = 216, levelW = 50, barX = 276, barW = 88, barH = 16 } }
 local TICK = { 0, 0, 0, 0.6 }
 local MAX_STEPS = 0
 for _, a in ipairs(H.ATTUNEMENTS) do MAX_STEPS = math.max(MAX_STEPS, #a.steps) end
@@ -113,16 +113,7 @@ local function CreateRow(content)
   r.bar = P.Bar(r, c.barW, c.barH)
   r.bar:SetPoint("LEFT", c.barX, 0)
   r.check = Cell(r, "GameFontHighlightSmall", c.barX, c.barW + 10)
-  r.at = Cell(r, "GameFontHighlightSmall", c.atX, c.atW)
   return r
-end
-
-local function AtText(row)
-  local st = row.raids[1]
-  if not st or st.state == "done" or not st.next then return "" end
-  local text = H.StepTitle(st.next) .. " |cff808080· " .. H.StepPlace(st.next) .. "|r"
-  if row.same then text = text .. "  |cffffd100" .. L.RAID_SAME .. "|r" end
-  return text
 end
 
 local function RenderRow(r, row)
@@ -133,7 +124,6 @@ local function RenderRow(r, row)
   r.level:SetText(tostring(row.level or ""))
   P.ShowBar(r.bar, st and st.n or 0, (st and not done) and st.m or 0)
   r.check:SetText(done and "|cff1eff00" .. CHECK .. " " .. L.RAID_ATTUNED .. "|r" or "")
-  r.at:SetText(AtText(row))
   r.own:SetShown(row.own)
 end
 
@@ -142,7 +132,7 @@ local function BuildGuild(view)
   local head = CreateFrame("Frame", nil, view.body)
   head:SetSize(V.listW, V.colH)
   local c = V.col
-  for _, col in ipairs({ { L.COL_NAME, c.nameX }, { L.COL_LEVEL, c.levelX }, { L.COL_ony, c.barX }, { L.COL_AT, c.atX } }) do
+  for _, col in ipairs({ { L.COL_NAME, c.nameX }, { L.COL_LEVEL, c.levelX }, { L.COL_ony, c.barX } }) do
     local fs = Text(head, "GameFontNormal")
     fs:SetPoint("BOTTOMLEFT", col[2], 3)
     fs:SetText(col[1])
@@ -228,7 +218,7 @@ local function RenderCard(c, raid, model, goal)
   c.tag:SetText(isGoal and L.RAID_CARD_NEXT or "")
   c.size:SetText(CardSize(raid))
   c.ready:SetText(L.RAID_CARD_READY:format(ReadyCount(model, raid)))
-  c.when:SetText(isGoal and CardWhen(goal) or "")
+  c.when:SetText(isGoal and CardWhen(goal) or "|cff808080" .. OL.GOAL_NO_DATE .. "|r")
 end
 
 local function UntilText(st, goal)
@@ -239,7 +229,7 @@ end
 local function WhereText(step)
   local place = H.StepPlace(step)
   local where = step.giver and L.RAID_STEP_AT:format(step.giver, place) or L.RAID_STEP_DROP:format(place)
-  return where .. " · " .. L["GROUP_" .. step.group]
+  return where
 end
 
 local function RenderOpen(q, st, goal)
@@ -329,18 +319,11 @@ local function Ahead(a, b, me)
   return a.who < b.who
 end
 
-local function SameStep(row, mine)
-  local st = row.raids[1]
-  return mine and st and st.state ~= "done" and mine.state ~= "done" and st.n == mine.n or false
-end
-
 local function Rows(model)
   local me = GS:PlayerKey()
-  local mine = H.AtRaidLevel() and model.mine[1]
   table.sort(model.rows, function(a, b) return Ahead(a, b, me) end)
   for _, row in ipairs(model.rows) do
     row.own = row.who == me
-    row.same = not row.own and SameStep(row, mine)
   end
   return model.rows
 end
