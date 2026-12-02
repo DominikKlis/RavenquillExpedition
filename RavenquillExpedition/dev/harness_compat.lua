@@ -47,7 +47,7 @@ for _, e in ipairs(bus.log) do
   if e.prefix == "RQE1" and e.t >= t0 then lines[#lines + 1] = ("%07.1f %s|%s"):format(e.t - t0, e.sender, e.msg) end
 end
 check(#lines == 3, ("scenario: %d core messages in 400 s after the login"):format(#lines))
-gold:compare("core.presence.scenario", lines, check)
+gold:compare("core.presence.scenario", lines, check, Golden.WireBySender)
 
 gold:finish()
 
@@ -94,7 +94,7 @@ local goalScenario = {}
 for _, e in ipairs(gbus.log) do
   if e.prefix == "RQE1" and e.t >= g0 then goalScenario[#goalScenario + 1] = ("%07.1f %s|%s"):format(e.t - g0, e.sender, e.msg) end
 end
-goalGold:compare("goal.scenario", goalScenario, check)
+goalGold:compare("goal.scenario", goalScenario, check, Golden.WireBySender)
 check(mira.RQ:Goal() ~= nil and mira.RQ:Goal().raid == "mc", "scenario: the late login learns the goal")
 goalGold:finish()
 Kit.finish()

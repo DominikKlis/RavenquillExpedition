@@ -237,7 +237,7 @@ do
   for _, x in ipairs(ticks) do shape = shape and x.msg:match("^H;1;a;%d+;%d+;Mira Sturmfeder;60;2;%l+$") ~= nil and #x.msg < 60 end
   check(shape, "each is one short record: time, sequence, name, level, class, raid (" .. tostring(ticks[1] and ticks[1].msg) .. ")")
   local C = mira.RQ.CommConst
-  local cap60, most = C.BURST + 60 * C.RATE, w.bus:maxPer(60, "Mira Sturmfeder")
+  local cap60, most = C.GUILD_BURST + 60 * C.GUILD_RATE, w.bus:maxPer(60, "Mira Sturmfeder")
   check(most <= cap60, ("all of Mira's guild messages, ticks included, stay within the core's %d per minute (%d)"):format(cap60, most))
   w.sched:advance(86400)
   local later = 0

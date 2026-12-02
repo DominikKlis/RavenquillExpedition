@@ -188,7 +188,7 @@ local function LoginCost(n, seed)
   local helloAt = (HelloOf(b, "Nina New") or { t = math.huge }).t
   return { total = #times, busiest = busiest, perSender = perSender, answeredIn = last - helloAt, confirmed = confirmed }
 end
-local cap = C.BURST + 60 * C.RATE
+local cap = C.GUILD_BURST + 60 * C.GUILD_RATE
 local ten = LoginCost(10, 31)
 check(ten.total == 11 and ten.busiest < C.BUSY_HEARD and ten.confirmed == 10,
   ("guild of 10: one login costs %d messages, at most %d in any 60 s (busy hold at %d: never reached), all %d known %d s after the announcement")

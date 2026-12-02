@@ -99,7 +99,7 @@ sched:advance(10 * 60)
 
 section("Budget per client (all prefixes)")
 local CC = A.RQ.CommConst
-local CAP60, CAP600 = CC.BURST + 60 * CC.RATE, CC.BURST + 600 * CC.RATE
+local CAP60, CAP600 = CC.GUILD_BURST + 60 * CC.GUILD_RATE, CC.GUILD_BURST + 600 * CC.GUILD_RATE
 local MC = A.ns["RavenquillExpedition_Map"].Map.C
 for _, c in ipairs(clients) do
   local m60, m600 = bus:maxPer(60, c.name), bus:maxPer(600, c.name)

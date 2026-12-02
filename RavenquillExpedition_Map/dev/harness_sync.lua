@@ -89,7 +89,7 @@ do
   local MC, CC = A.M.C, A.RQ.CommConst
   check(A.M:Interval(true) == MC.INTERVAL_MIN, ("2 active senders: interval = the %d s floor (%s)"):format(MC.INTERVAL_MIN, A.M:Interval(true)))
   local per60 = MaxPer60(bus, "Anna Alpha", 0, 700)
-  check(per60 <= 60 / MC.INTERVAL_MIN and per60 <= CC.BURST + 60 * CC.RATE,
+  check(per60 <= 60 / MC.INTERVAL_MIN and per60 <= CC.GUILD_BURST + 60 * CC.GUILD_RATE,
     ("A: at most %d map messages in any 60 s (%d)"):format(60 / MC.INTERVAL_MIN, per60))
   local prev, minGap = nil, math.huge
   for _, e in ipairs(bus.log) do
@@ -227,8 +227,8 @@ do
     worst = math.max(worst, k)
   end
   local own = MaxPer60(bus, "Anna Alpha", t1, sched.t)
-  check(worst <= CC.BURST + 60 * CC.RATE, ("client total (neighbour + map) stays <= %d per 60 s with a %d s neighbour (%d, map %d)"):format(
-    CC.BURST + 60 * CC.RATE, every2, worst, own))
+  check(worst <= CC.GUILD_BURST + 60 * CC.GUILD_RATE, ("client total (neighbour + map) stays <= %d per 60 s with a %d s neighbour (%d, map %d)"):format(
+    CC.GUILD_BURST + 60 * CC.GUILD_RATE, every2, worst, own))
   NoErrors({ A, B }, "priority: no Lua errors")
 end
 
@@ -540,8 +540,8 @@ do
     tostring(worlds[1].M:Interval(true))))
   check(steadyWorst <= math.ceil(60 / interval), ("steady: no client over %d map messages per 60 s (interval %d s, worst %d)"):format(
     math.ceil(60 / interval), interval, steadyWorst))
-  check(worstClient <= CC.BURST + 60 * CC.RATE, ("mass login included: no client over the core's %d per 60 s (%d)"):format(
-    CC.BURST + 60 * CC.RATE, worstClient))
+  check(worstClient <= CC.GUILD_BURST + 60 * CC.GUILD_RATE, ("mass login included: no client over the core's %d per 60 s (%d)"):format(
+    CC.GUILD_BURST + 60 * CC.GUILD_RATE, worstClient))
   local minSeen, staleTotal, activeMin, activeMax = math.huge, 0, math.huge, 0
   for _, w in ipairs(worlds) do
     local seen = 0

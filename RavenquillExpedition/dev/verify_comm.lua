@@ -142,10 +142,11 @@ local function CheckErrors(w, phase)
 end
 
 local function CheckRate(w, phase)
-  local C = w.c.RQ.CommConst
-  local cap = C.BURST + 60 * C.RATE
-  local most = w.bus:maxPer(60, ME, PREFIXES)
-  if most > cap then return ("%d of our messages within 60 s, cap is %d %s"):format(most, cap, phase) end
+  local over, busiest = w.bus:overGameLimits(ME, PREFIXES)
+  if over > 0 then return ("%d of our messages over the game's %d per prefix (+1/s) %s"):format(over, Kit.GAME.PREFIX_BURST, phase) end
+  if busiest > Kit.GAME.CHANNEL_PER_SECOND then
+    return ("%d of our messages within one second, the game drops more than %d %s"):format(busiest, Kit.GAME.CHANNEL_PER_SECOND, phase)
+  end
 end
 
 local function CheckSafety(w, phase)

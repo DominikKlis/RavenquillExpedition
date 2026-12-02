@@ -39,10 +39,9 @@ for lvl = 32, 40 do a.fire("PLAYER_LEVEL_UP", lvl) end
 sched:advance(600)
 check(levels["Anna Stone"].level == 40 and b.printedMatch("Stufe 40 erreicht") ~= nil, "a burst of 9 level-ups: the newest arrives")
 local sends = bus:sentBy("Anna Stone", function(e) return e.chat == "GUILD" end)
-local gap = math.huge
-for i = 2, #sends do gap = math.min(gap, sends[i].t - sends[i - 1].t) end
-local per60 = bus:maxPer(60, "Anna Stone")
-check(per60 <= 15 and gap >= 1, ("paced by the core: %d per 60 s (<= 15 measured-safe/2), closest two %s s apart"):format(per60, tostring(gap)))
+local over, busiest = bus:overGameLimits("Anna Stone")
+check(#sends <= 4 and over == 0 and busiest <= Kit.GAME.CHANNEL_PER_SECOND,
+  ("one level-up at a time, paced by the core: %d sent, %d over the game's per-prefix limit, busiest second %d"):format(#sends, over, busiest))
 
 section("Messages the module never sees")
 b.fire("CHAT_MSG_ADDON", "RQE1", "EX;1;lvl;Cora Vale;60", "GUILD", "Anna Stone-Realm")

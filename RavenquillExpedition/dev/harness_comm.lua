@@ -2,85 +2,154 @@ local DEV = (arg[0]:gsub("[^/\\]*$", ""))
 local Kit = dofile(DEV .. "testkit.lua")
 local check, section = Kit.check, Kit.section
 
-local evt = setmetatable({}, { __mode = "k" })
-local function EvtChannel(c)
-  if not evt[c] then
-    evt[c] = c.newModule("Evt" .. (c.name:gsub("%s", ""))):NewRawChannel({ prefix = "TstEvt", lane = "event" })
-    c.prefixes.TstEvt = true
+local lanes = setmetatable({}, { __mode = "k" })
+local function Lane(c, prefix)
+  lanes[c] = lanes[c] or {}
+  if not lanes[c][prefix] then
+    lanes[c][prefix] = c.newModule("Lane" .. prefix):NewRawChannel({ prefix = prefix, lane = "event" })
+    c.prefixes[prefix] = true
   end
-  return evt[c]
+  return lanes[c][prefix]
 end
-local function Send(c, text, cb)
-  for _, x in ipairs(c.bus.clients) do EvtChannel(x) end
-  return EvtChannel(c):Send(text, cb and { onResult = cb })
+local function SendOn(c, prefix, text, cb)
+  for _, x in ipairs(c.bus.clients) do Lane(x, prefix) end
+  return Lane(c, prefix):Send(text, cb and { onResult = cb })
 end
+local function Send(c, text, cb) return SendOn(c, "TstEvt", text, cb) end
+local GAME = Kit.GAME
+local INSTANT = 0.15
 
-section("Event lane: budget, order, echo results")
-local sched, bus, a = Kit.Two()
-local b
+section("Event lane: as fast as the game allows, in order, echo results")
+local sched, bus, a, b = Kit.Two()
 local C = a.RQ.CommConst
-local PACE = 1 / C.RATE
-local CAP60 = C.BURST + 60 * C.RATE
-local function minGapOf(list)
-  local g = math.huge
-  for i = 2, #list do g = math.min(g, list[i].t - list[i - 1].t) end
-  return g
+local function ownEvt() return bus:sentBy("Anna Stone", function(e) return e.prefix == "TstEvt" end) end
+local function SentSince(t0) return bus:sentBy("Anna Stone", function(e) return e.t >= t0 end) end
+local function WithinGameLimits(label)
+  local over, busiest = bus:overGameLimits("Anna Stone")
+  check(over == 0 and busiest <= GAME.CHANNEL_PER_SECOND,
+    ("%s: never over the game's %d per prefix (+1/s) or %d per second on the channel (%d over, busiest second %d)")
+      :format(label, GAME.PREFIX_BURST, GAME.CHANNEL_PER_SECOND, over, busiest))
 end
 local results = {}
 local N = 20
 for i = 1, N do Send(a, "m" .. i, function(s) results[i] = s end) end
-sched:advance(2)
-check(#bus:sentBy("Anna Stone") == 1, "the first goes out on the first pump tick (1 s)")
-sched:advance(58)
-local inMinute = #bus:sentBy("Anna Stone")
-check(inMinute >= 60 * C.RATE and inMinute <= CAP60,
-  ("paced: %d in the first 60 s (%d..%d)"):format(inMinute, 60 * C.RATE, CAP60))
-sched:advance(PACE * N + 60)
-local sends = bus:sentBy("Anna Stone")
-check(#sends == N and sends[1].msg == "m1" and sends[N].msg == "m" .. N, "all " .. N .. " in order (" .. #sends .. ")")
-check(minGapOf(sends) >= PACE, ("queued at once: one per pump tick, never two within %d s (closest %s s)"):format(PACE, tostring(minGapOf(sends))))
-check(bus:maxPer(60, "Anna Stone") <= CAP60, ("never more than %d in 60 s (burst %d + refill)"):format(CAP60, C.BURST))
+sched:advance(INSTANT)
+check(#ownEvt() == GAME.PREFIX_BURST, ("%d queued on one prefix: the first %d go out within %.2f s (%d)")
+  :format(N, GAME.PREFIX_BURST, INSTANT, #ownEvt()))
+sched:advance(N - GAME.PREFIX_BURST + 1)
+local sends = ownEvt()
+check(#sends == N and sends[1].msg == "m1" and sends[N].msg == "m" .. N, "then one per second, all " .. N .. " in order (" .. #sends .. ")")
+sched:advance(5)
 check(results[1] == "delivered" and results[N] == "delivered", "every message reports its echo (delivered)")
 sched:advance(60)
-check(math.abs(a.RQ:CommState().tokens - C.BURST) < 1e-9, "idle: the bucket refills to the burst (" .. a.RQ:CommState().tokens .. ")")
-for _ = 1, C.BURST - 1 do a.env.C_ChatInfo.SendAddonMessage("OtherAddon", "x", "GUILD") end
-local function ownEvt() return bus:sentBy("Anna Stone", function(e) return e.prefix == "TstEvt" end) end
+check(math.abs(a.RQ:CommState().tokens - C.GUILD_BURST) < 1e-9, "idle: the shared bucket refills to its burst (" .. a.RQ:CommState().tokens .. ")")
+local P4 = { "TstA", "TstB", "TstC", "TstD" }
 local t0 = sched.t
-Send(a, "after-small-burst")
-sched:advance(2)
-local last = ownEvt()[N + 1]
-check(last and last.msg == "after-small-burst" and last.t - t0 <= 1, "a token left after another addon's small burst: sent at once")
+for i = 1, C.GUILD_BURST + 1 do SendOn(a, P4[(i - 1) % #P4 + 1], "s" .. i) end
+sched:advance(INSTANT)
+check(#SentSince(t0) == C.GUILD_BURST, ("%d queued at once on %d prefixes: %d go out within %.2f s (%d)")
+  :format(C.GUILD_BURST + 1, #P4, C.GUILD_BURST, INSTANT, #SentSince(t0)))
+sched:advance(1 / C.GUILD_RATE + C.TICK)
+local burst = SentSince(t0)
+local refillGap = burst[C.GUILD_BURST + 1] and burst[C.GUILD_BURST + 1].t - burst[C.GUILD_BURST].t
+check(refillGap and burst[C.GUILD_BURST + 1].msg == "s" .. (C.GUILD_BURST + 1) and refillGap >= 1 / C.GUILD_RATE - 1e-9,
+  ("the next one waits for the shared bucket to refill (%s s later, one token per %.3f s)"):format(tostring(refillGap), 1 / C.GUILD_RATE))
+sched:advance(30)
+t0 = sched.t
+for i = 1, GAME.PREFIX_BURST + 1 do SendOn(a, "TstOne", "o" .. i) end
+sched:advance(INSTANT)
+check(#SentSince(t0) == GAME.PREFIX_BURST, ("%d on one prefix: %d go out at once (%d)"):format(GAME.PREFIX_BURST + 1, GAME.PREFIX_BURST, #SentSince(t0)))
+sched:advance(1.5)
+local one = SentSince(t0)
+local prefixGap = one[GAME.PREFIX_BURST + 1] and one[GAME.PREFIX_BURST + 1].t - one[GAME.PREFIX_BURST].t
+check(prefixGap and prefixGap >= 1 / GAME.PREFIX_RATE - 1e-9 and prefixGap <= 1 / GAME.PREFIX_RATE + INSTANT,
+  ("the %dth about 1 s later, when the prefix refills (%s s)"):format(GAME.PREFIX_BURST + 1, tostring(prefixGap)))
+sched:advance(30)
+local P10, heard = {}, 0
+for i = 1, 10 do
+  P10[i] = "TstS" .. i
+  Lane(a, P10[i])
+  Lane(b, P10[i]):OnMessage(function() heard = heard + 1 end)
+end
+t0 = sched.t
+local steady, longest = 60 * GAME.SAFE_RATE, 0
+for i = 1, steady do sched:at(t0 + (i - 1) / GAME.SAFE_RATE, function() SendOn(a, P10[(i - 1) % #P10 + 1], "u" .. i) end) end
+for _ = 1, steady + GAME.SAFE_RATE do
+  sched:advance(1 / GAME.SAFE_RATE)
+  longest = math.max(longest, a.RQ:CommState().queued)
+end
+check(#SentSince(t0) == steady and longest <= 1,
+  ("%d per second for 60 s on %d prefixes: all %d sent, the queue never holds more than %d"):format(GAME.SAFE_RATE, #P10, #SentSince(t0), longest))
+sched:advance(5)
+check(heard == steady, ("and the guildmate reads all of them (%d of %d)"):format(heard, steady))
+sched:advance(30)
+t0 = sched.t
+local LOGIN, order = { TstA = 12, TstB = 9, TstC = 6 }, {}
+for round = 1, 12 do
+  for _, p in ipairs({ "TstA", "TstB", "TstC" }) do if round <= LOGIN[p] then order[#order + 1] = p end end
+end
+for i, p in ipairs(order) do SendOn(a, p, "l" .. i) end
+sched:advance(10)
+local login = SentSince(t0)
+local drained = login[#login] and login[#login].t - t0
+check(#login == #order and drained <= 4, ("a login-like queue of %d on 3 prefixes (12, 9, 6) drains in %s s (<= 4)")
+  :format(#order, tostring(drained)))
+WithinGameLimits("all of the above")
 sched:advance(60)
-for _ = 1, C.BURST + 2 do a.env.C_ChatInfo.SendAddonMessage("OtherAddon", "x", "GUILD") end
-check(a.RQ:CommState().tokens == 0, "a bigger foreign burst empties the bucket, never below 0")
+for _ = 1, C.GUILD_BURST - 1 do a.env.C_ChatInfo.SendAddonMessage("OtherAddon", "x", "GUILD") end
+local countBefore = #ownEvt()
+t0 = sched.t
+Send(a, "after-small-burst")
+sched:advance(INSTANT)
+local last = ownEvt()[countBefore + 1]
+check(last and last.msg == "after-small-burst", "a token left after another addon's small burst: sent at once")
+sched:advance(60)
+for _ = 1, C.GUILD_BURST + 2 do a.env.C_ChatInfo.SendAddonMessage("OtherAddon", "x", "GUILD") end
+check(a.RQ:CommState().tokens == 0, "a bigger foreign burst empties the shared bucket, never below 0")
 t0 = sched.t
 Send(a, "after-big-burst")
-sched:advance(PACE - 1)
-check(#ownEvt() == N + 1, "then ours waits for the next token")
-sched:advance(PACE + 1)
-last = ownEvt()[N + 2]
-check(last and last.msg == "after-big-burst" and last.t - t0 >= PACE and last.t - t0 <= PACE + 5,
-  ("and goes out once one refilled (%s s, token every %d s)"):format(last and tostring(last.t - t0) or "-", PACE))
+sched:advance(1 / C.GUILD_RATE - 0.01)
+check(#ownEvt() == countBefore + 1, "then ours waits for the next token")
+sched:advance(1)
+last = ownEvt()[countBefore + 2]
+check(last and last.msg == "after-big-burst" and last.t - t0 <= 1 / C.GUILD_RATE + C.TICK + 1e-9,
+  ("and goes out once one refilled (%s s, a token every %.3f s)"):format(last and tostring(last.t - t0) or "-", 1 / C.GUILD_RATE))
 sched:advance(120)
 t0 = sched.t
-local K = C.BURST + 4
+local K = GAME.PREFIX_BURST + 4
 for i = 1, K do sched:at(t0 + i - 1, function() Send(a, "b" .. i) end) end
-sched:advance(K + 60)
-local bs = {}
+sched:advance(K + 5)
+local bs, slowest = {}, 0
 for _, e in ipairs(ownEvt()) do if e.msg:match("^b%d+$") then bs[#bs + 1] = e end end
-check(#bs == K, "all " .. K .. " of the second-by-second messages went out (" .. #bs .. ")")
-local firstSpan = bs[C.BURST] and bs[C.BURST].t - bs[1].t or math.huge
-check(firstSpan < (C.BURST - 1) * PACE, ("the first %d within %s s (burst, faster than one per %d s)"):format(C.BURST, tostring(firstSpan), PACE))
-local paced = true
-for i = C.BURST + 2, K do if bs[i].t - bs[i - 1].t < PACE - 1 then paced = false end end
-check(paced and bs[K].t - bs[1].t >= (K - C.BURST - 1) * PACE,
-  ("then paced by the refill (last one %s s after the first)"):format(tostring(bs[K].t - bs[1].t)))
-check(bus:maxPer(60, "Anna Stone", { TstEvt = true }) <= CAP60, ("still within %d per 60 s"):format(CAP60))
+for i, e in ipairs(bs) do slowest = math.max(slowest, e.t - (t0 + i - 1)) end
+check(#bs == K and slowest <= INSTANT, ("%d messages, one per second on one prefix: each goes out within %.2f s (slowest %.2f s)")
+  :format(K, INSTANT, slowest))
 local r1, r2
 Send(a, "same", function(s) r1 = s end)
 Send(a, "same", function(s) r2 = s end)
 sched:advance(120)
 check(r1 == "delivered" and r2 == "delivered", "two identical messages: both echoed (" .. tostring(r1) .. ", " .. tostring(r2) .. ")")
+
+section("A refused send holds back only its own prefix")
+sched, bus, a, b = Kit.Two()
+local refusedA, triesA = true, 0
+local passSend = a.env.C_ChatInfo.SendAddonMessage
+a.env.C_ChatInfo.SendAddonMessage = function(prefix, ...)
+  if refusedA and prefix == "TstA" then triesA = triesA + 1; return 11 end
+  return passSend(prefix, ...)
+end
+t0 = sched.t
+SendOn(a, "TstA", "a1"); SendOn(a, "TstA", "a2"); SendOn(a, "TstB", "b1")
+sched:advance(INSTANT)
+local outB = SentSince(t0)
+check(#outB == 1 and outB[1].msg == "b1", ("prefix A refused: B's message goes out at once anyway (%s)"):format(tostring(outB[1] and outB[1].msg)))
+sched:advance(10)
+check(triesA >= 9 and triesA <= 11 and #SentSince(t0) == 1,
+  ("the refused one is retried once per second (%d tries in 10 s), its prefix waits"):format(triesA))
+refusedA = false
+sched:advance(1 + INSTANT)
+local outA = SentSince(t0)
+check(#outA == 3 and outA[2].msg == "a1" and outA[3].msg == "a2", "once the game takes it, A's messages follow in their order")
 
 section("Instances and combat don't hold; a refused send stays queued")
 sched, bus, a = Kit.Two()
@@ -92,12 +161,12 @@ check(inside == "delivered" and #ownEvt() == 1, "inside an instance a message go
 check(a.RQ:OverviewSyncState() == "ok", "and the /rq sync line says ok, not paused (" .. a.RQ:OverviewSyncState() .. ")")
 sched, bus, a = Kit.Two()
 local queuedIn = {}
-for i = 1, C.BURST + 2 do Send(a, "q" .. i, function(s) queuedIn[i] = s end) end
+for i = 1, 5 do Send(a, "q" .. i, function(s) queuedIn[i] = s end) end
 a.instance = true
 a.fire("PLAYER_ENTERING_WORLD")
-sched:advance(PACE * (C.BURST + 2) + 30)
-check(#ownEvt() == C.BURST + 2 and queuedIn[C.BURST + 2] == "delivered",
-  ("entering an instance keeps the queue and delivers it (%d of %d)"):format(#ownEvt(), C.BURST + 2))
+sched:advance(30)
+check(#ownEvt() == 5 and queuedIn[5] == "delivered",
+  ("entering an instance keeps the queue and delivers it (%d of %d)"):format(#ownEvt(), 5))
 sched, bus, a = Kit.Two()
 a.combat = true
 local inCombat
@@ -115,8 +184,8 @@ a.RQ.Trace = function(_, cat, msg, data) if cat == "comm.tx" and data == "TstEvt
 refuse = 11
 Send(a, "r", function(s) refused = s end)
 sched:advance(60)
-check(refused == nil and #ownEvt() == 1 and tries >= 2 and tries <= 60 / 4,
-  ("a send the game refuses (code 11) stays queued and is retried at most once per pump tick (%d tries in 60 s)"):format(tries))
+check(refused == nil and #ownEvt() == 1 and tries >= 2 and tries <= 60 / C.RETRY + 1,
+  ("a send the game refuses (code 11) stays queued and is retried at most once per %d s (%d tries in 60 s)"):format(C.RETRY, tries))
 check(txTrace == "error 11", "the trace shows the game's own result code (" .. tostring(txTrace) .. ")")
 a.combat, refuse = false, nil
 a.fire("PLAYER_REGEN_ENABLED")
@@ -133,13 +202,16 @@ check(not okRefused and whyRefused == "send error" and a.RQ:CommState().hold == 
 section("Holds: throttled, busy guild")
 sched, bus, a = Kit.Two()
 a.throttle = true
+t0 = sched.t
 Send(a, "z")
-sched:advance(3)
+sched:advance(1)
 a.throttle = false
-sched:advance(20)
-check(#bus:sentBy("Anna Stone") == 0 and a.RQ:CommState().hold > 0, "a throttled result holds sending for 30 s")
-sched:advance(40)
-check(#bus:sentBy("Anna Stone") == 1, "after the hold it goes out")
+sched:advance(C.HOLD_THROTTLED - 1.5)
+check(#bus:sentBy("Anna Stone") == 0 and a.RQ:CommState().hold > 0, ("a throttled result holds sending for %d s"):format(C.HOLD_THROTTLED))
+sched:advance(1)
+local afterHold = bus:sentBy("Anna Stone")[1]
+check(afterHold and afterHold.t - t0 <= C.HOLD_THROTTLED + 2 * C.TICK + 1e-9,
+  ("after the hold it goes out (%s s after it was queued)"):format(afterHold and tostring(afterHold.t - t0) or "-"))
 local sched2, bus2 = Kit.Setup()
 local cs = { Kit.Client(sched2, bus2, "Anna Stone") }
 local noisy = math.ceil(C.BUSY_HEARD / C.HEARD_PER_SENDER)
@@ -147,13 +219,13 @@ for i = 1, noisy do cs[#cs + 1] = Kit.Client(sched2, bus2, "Noisy" .. i .. " Fie
 for _, c in ipairs(cs) do c.login() end
 sched2:advance(5)
 for _ = 1, C.HEARD_PER_SENDER + 4 do Send(cs[2], "noise") end
-sched2:advance(PACE * (C.HEARD_PER_SENDER + 4) + 5)
+sched2:advance(10)
 Send(cs[1], "solo")
 sched2:advance(5)
 check(#bus2:sentBy("Anna Stone") == 1, ("one chatty client (%d messages) doesn't hold Anna"):format(C.HEARD_PER_SENDER + 4))
 sched2:advance(90)
 for i = 2, #cs do for _ = 1, C.HEARD_PER_SENDER do Send(cs[i], "noise") end end
-sched2:advance(PACE * C.HEARD_PER_SENDER + 5)
+sched2:advance(10)
 check(#cs[1].RQ.Comm.heard >= C.BUSY_HEARD, ("%d senders x %d heard (counted %d)"):format(noisy, C.HEARD_PER_SENDER, #cs[1].RQ.Comm.heard))
 Send(cs[1], "mine")
 sched2:advance(5)
@@ -161,36 +233,20 @@ check(#bus2:sentBy("Anna Stone") == 1, ("busy guild (%d+ event messages heard in
 sched2:advance(90)
 check(#bus2:sentBy("Anna Stone") == 2, "and sends once it quiets down")
 
-section("A chatty other addon can't silence the suite (in game: War Effort sends every 5-50 s)")
+section("A chatty other addon doesn't hold the suite back (in game: War Effort sends every 5-50 s)")
 sched, bus, a = Kit.Two()
-local every = PACE - 1
+local every = 0.25
 sched:at(sched.t + 1, function() a.env.C_ChatInfo.SendAddonMessage("WEFF1", "x", "GUILD") end, every)
 sched:advance(60)
-check(a.RQ:CommState().tokens < 1, ("the other addon (every %d s) keeps our bucket empty"):format(every))
 local got3 = {}
 local queuedAt = sched.t
-for i = 1, 3 do Send(a, "starved" .. i, function(s) got3[i] = s end) end
-local minTokens = math.huge
-for _ = 1, C.STARVE + 120 do sched:advance(1); minTokens = math.min(minTokens, a.RQ:CommState().tokens) end
-local own = bus:sentBy("Anna Stone", function(e) return e.prefix == "TstEvt" end)
-local minGap = minGapOf(own)
-check(#own == 3 and got3[3] == "delivered", ("all 3 of ours went out anyway (%d sent)"):format(#own))
-check(own[1] and own[1].t - queuedAt >= C.STARVE and own[1].t - queuedAt <= C.STARVE + 5,
-  ("the first only after waiting %d s (%s s)"):format(C.STARVE, own[1] and tostring(own[1].t - queuedAt) or "-"))
-check(minGap >= PACE, ("our own messages stay >= %d s apart (closest %s s)"):format(PACE, minGap == math.huge and "-" or tostring(minGap)))
-check(minTokens >= -1, ("the bucket never goes below -1 (lowest %.1f)"):format(minTokens))
-
-section("Starving with a wait that is not a whole second (GetTime() never is in game)")
-sched, bus, a = Kit.Two()
-sched:at(sched.t + 1, function() a.env.C_ChatInfo.SendAddonMessage("WEFF1", "x", "GUILD") end, PACE - 1)
-sched:advance(60)
-local starved = {}
-Send(a, "whole", function(s) starved[1] = s end)
-sched:advance(0.5)
-Send(a, "half", function(s) starved[2] = s end)
-sched:advance(C.STARVE + 60)
-check(starved[1] == "delivered" and starved[2] == "delivered" and #a.errors == 0,
-  ("both go out after starving, no Lua error (%s, %s, %s)"):format(tostring(starved[1]), tostring(starved[2]), tostring(a.errors[1])))
+for i = 1, 3 do Send(a, "chatty" .. i, function(s) got3[i] = s end) end
+sched:advance(INSTANT)
+local own = ownEvt()
+check(#own == 3 and own[3].t - queuedAt <= INSTANT,
+  ("another addon sending %d per second leaves room: all 3 of ours go out within %.2f s (%d sent)"):format(1 / every, INSTANT, #own))
+sched:advance(5)
+check(got3[3] == "delivered", "and are echoed (" .. tostring(got3[3]) .. ")")
 
 section("Slow mode: our messages never come back")
 sched, bus, a = Kit.Two()
@@ -335,8 +391,9 @@ local n = 0
 sb:OnMessage(function() n = n + 1 end)
 for i = 1, C.INTAKE_STATE_PER_MIN + 5 do b.fire("CHAT_MSG_ADDON", "TstPos", "x" .. i, "GUILD", "Cora Vale-Realm") end
 check(n == C.INTAKE_STATE_PER_MIN, ("state prefixes: at most %d per sender per minute (%d)"):format(C.INTAKE_STATE_PER_MIN, n))
-check(C.INTAKE_STATE_PER_MIN >= CAP60 and C.INTAKE_PER_MIN >= CAP60,
-  ("intake caps (%d / %d) read everything one paced client can send (%d per 60 s)"):format(C.INTAKE_PER_MIN, C.INTAKE_STATE_PER_MIN, CAP60))
+check(C.INTAKE_STATE_PER_MIN >= 60 / C.STATE_QUIET and C.INTAKE_PER_MIN >= C.GUILD_BURST + 60 * C.GUILD_RATE,
+  ("intake caps read everything one paced client can send: events %d (bucket allows %d per 60 s), state %d (one per %d s)")
+    :format(C.INTAKE_PER_MIN, C.GUILD_BURST + 60 * C.GUILD_RATE, C.INTAKE_STATE_PER_MIN, C.STATE_QUIET))
 local heardBefore = #b.RQ.Comm.heard
 check(heardBefore == 0, "state messages don't count towards the busy hold")
 local m = 0

@@ -204,8 +204,9 @@ fire("PLAYER_LEVEL_UP", 30); advance(3)
 local CC = GS.CommConst
 local vTimes = {}
 for _, x in ipairs(G.sent) do if x.msg:find("H;1;v;", 1, true) then vTimes[#vTimes + 1] = x.t end end
-check(CC.BURST >= 3 and #vTimes == 3, "three highlights sent within the burst (" .. #vTimes .. ")")
-check(vTimes[3] and vTimes[3] - vTimes[2] < 1 / CC.RATE, ("the third without waiting for a refill (%s s after the second)"):format(
+check(CC.GUILD_BURST >= 3 and #vTimes == 3, "three highlights sent within the burst (" .. #vTimes .. ")")
+check(vTimes[3] and vTimes[3] - vTimes[2] <= 3 + CC.TICK + 1e-9,
+  ("the third without waiting for a refill, as soon as it is earned 3 s after the second (%s s)"):format(
   vTimes[3] and tostring(vTimes[3] - vTimes[2]) or "-"))
 advance(40)
 check(sentKind("v") == 3, "nothing sent twice while waiting for the echo")
@@ -215,8 +216,8 @@ check(outboxSize() == 0, "echo clears the outbox")
 advance(120)
 env.C_ChatInfo.SendAddonMessage("RQEMap1", "x", "GUILD")
 env.C_ChatInfo.SendAddonMessage("GCAdv1", "y", "WHISPER")
-check(GS.Comm.foreign == 1 and math.abs(GS.Comm.tokens - (CC.BURST - 1)) < 0.01,
-  ("a foreign GUILD send costs a token, a whisper doesn't (%.2f of %d)"):format(GS.Comm.tokens, CC.BURST))
+check(GS.Comm.foreign == 1 and math.abs(GS:CommState().tokens - (CC.GUILD_BURST - 1)) < 0.01,
+  ("a foreign GUILD send costs a token, a whisper doesn't (%.2f of %d)"):format(GS:CommState().tokens, CC.GUILD_BURST))
 
 local n = count()
 G.bags[0][3] = 304; fire("BAG_UPDATE_DELAYED"); advance(2)

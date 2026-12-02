@@ -187,9 +187,10 @@ do
     while S.relayQueue[1] do
       local item = table.remove(S.relayQueue, math.random(#S.relayQueue))
       local id = ItemId(item)
+      local offeredAt = S.offered[id]
       S.offered[id] = nil
       local typ, m = RelayOf(item)
-      if typ and not Fresh(S.heard[id], C.OPEN) then return id, typ, m end
+      if typ and not (S.heard[id] and S.heard[id] >= offeredAt) then return id, typ, m end
     end
   end
 
@@ -207,8 +208,8 @@ do
 
   local function Offer(item)
     local id = ItemId(item)
-    if S.offered[id] or Fresh(S.heard[id], C.OPEN) then return end
-    S.offered[id] = true
+    if S.offered[id] then return end
+    S.offered[id] = GetTime()
     S.relayQueue[#S.relayQueue + 1] = item
     Later("relay", PumpRelays)
   end
