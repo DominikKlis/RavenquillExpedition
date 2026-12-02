@@ -9,7 +9,8 @@ H.MOUNT_MIN_SPEED = 7.5
 H.MOUNT_TIER_LEVEL = { 40, 60 }
 H.REP_MILESTONE = 8
 H.SKILL_TOP = 300
-H.DUEL_EVERY = 86400
+H.DUEL_SESSION = 7200
+H.DUEL_SCORE_MAX = 999
 H.PVP_RANK_FACTION = 2800
 
 local function Store(key)
@@ -149,22 +150,39 @@ local function WinnerFirst(global)
   return not (one and two and two < one)
 end
 
-local function DuelWon(winner, foe)
-  if winner ~= GS:PlayerKey() or GS:IsGuildMember(foe) ~= true then return end
-  local duels, now = Store("duels"), GS:Now()
-  local fresh = now - (duels[foe] or 0) >= H.DUEL_EVERY
-  if fresh then duels[foe] = now end
-  Report("duel", { foe = foe }, fresh)
+local function Series(foe, now)
+  local all = Store("duelSeries")
+  local s = all[foe]
+  if type(s) ~= "table" or now - (tonumber(s.at) or 0) > H.DUEL_SESSION then
+    s = { w = 0, l = 0 }
+    all[foe] = s
+  end
+  s.at = now
+  return s
+end
+
+local function DuelEnded(winner, loser)
+  local me = GS:PlayerKey()
+  local won = winner == me
+  local foe = won and loser or winner
+  if not (won or loser == me) or GS:IsGuildMember(foe) ~= true then return end
+  local s = Series(foe, GS:Now())
+  if not won then s.l = math.min(s.l + 1, H.DUEL_SCORE_MAX) return end
+  s.w = math.min(s.w + 1, H.DUEL_SCORE_MAX)
+  Report("duel", { foe = foe, w = s.w, l = s.l }, true)
 end
 
 local function OnDuel(text)
   for _, global in ipairs({ "DUEL_WINNER_KNOCKOUT", "DUEL_WINNER", "DUEL_WINNER_RETREAT" }) do
     local a, b = Match(text, global)
     if a and b then
-      if not WinnerFirst(global) then a, b = b, a end
-      return DuelWon(GS:NormName(a), GS:NormName(b))
+      local swap = not WinnerFirst(global)
+      if swap then a, b = b, a end
+      GS:Trace("hl.duel", ("%s swap=%s winner=%s loser=%s: %s"):format(global, tostring(swap), a, b, text))
+      return DuelEnded(GS:NormName(a), GS:NormName(b))
     end
   end
+  if text:find("[Dd]uel") then GS:Trace("hl.duel", "no pattern: " .. text) end
 end
 
 local function OnSystem(text)

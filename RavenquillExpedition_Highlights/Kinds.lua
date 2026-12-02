@@ -172,7 +172,12 @@ H.KINDS = {
   },
   duel = {
     code = "u", chat = true, icon = "Ability_Dualwield", sound = "duel",
-    format = function(_, e) return L.DUEL:format(NonEmpty(e.foe, "?")) end,
+    format = function(_, e)
+      local text = L.DUEL:format(NonEmpty(e.foe, "?"))
+      local w, l = tonumber(e.w), tonumber(e.l)
+      if not (w and l) or w + l < 2 then return text end
+      return text .. L.DUEL_SCORE:format(w, l)
+    end,
   },
   attune = {
     code = "a", chat = false, icon = "INV_Misc_Key_14", hidden = Always,

@@ -334,6 +334,23 @@ advance(20)
 run = last()
 check(count() == n + 1 and run.k == "group" and run.with[1] == "Dora Dunn",
   "a later run with a guildmate is its own line, and no first-run entry: Me has been there")
+do
+  local before = count()
+  G.inInstance, G.itype, G.instName = true, "party", "Burg Shadowfang"
+  G.group = { party1 = { "Dora", "Dunn" } }
+  fire("PLAYER_ENTERING_WORLD")
+  fire("ENCOUNTER_END", 2754, "Wolf Master Nandos", 1, 5, 1)
+  check(count() == before and H.cdb.run and H.cdb.run.inst == "Burg Shadowfang", "a boss before the last one keeps the run open")
+  advance(30)
+  fire("ENCOUNTER_END", 2755, "Archmage Arugal", 1, 5, 1)
+  local group, first = lastOf("group"), lastOf("run")
+  check(count() == before + 2 and H.cdb.run == nil and group.inst == "Burg Shadowfang" and group.with[1] == "Dora Dunn"
+    and first.inst == "Burg Shadowfang" and first.boss == "Archmage Arugal" and first.n == 2,
+    "the last boss of a dungeon ends the run at once, still inside: the group line and the first run")
+  G.inInstance, G.itype, G.instName, G.group = false, "none", "Silberwald", {}
+  fire("PLAYER_ENTERING_WORLD"); advance(H.RUN_GRACE + 5)
+  check(count() == before + 2, "leaving afterwards adds nothing")
+end
 check(H:Format({ k = "run", who = "Me Smith", first = true, n = 1, inst = "Die Todesminen" })
   :find("Me Smith  ·  |cffffd100Die Todesminen|r zum ersten Mal geschafft", 1, true), "an old first-run entry reads as a first run")
 local runBack = H.Decode("Me Smith", H.Encode(run))
@@ -1040,14 +1057,39 @@ end
 
 do
   local before = count()
+  local function Line() return H.KINDS.duel.format(H, newest()) end
   fire("CHAT_MSG_SYSTEM", "Me Smith hat Bud Stone in einem Duell besiegt.")
-  check(count() == before + 1 and newest().k == "duel" and newest().foe == "Bud Stone", "winning a duel against a guildie is a highlight")
-  fire("CHAT_MSG_SYSTEM", "Me Smith hat Bud Stone in einem Duell besiegt.")
+  check(count() == before + 1 and newest().k == "duel" and newest().foe == "Bud Stone" and Line() == "Duell gegen Bud Stone gewonnen",
+    "winning a duel against a guildie is a highlight, the first one without a score (" .. Line() .. ")")
   fire("CHAT_MSG_SYSTEM", "Bud Stone hat Me Smith in einem Duell besiegt.")
   fire("CHAT_MSG_SYSTEM", "Rando Pug ist vor Me Smith aus einem Duell geflohen.")
-  check(count() == before + 1, "a rematch the same day, a lost duel and a duel against a stranger are no highlights")
+  check(count() == before + 1, "a lost duel and a duel against a stranger are no highlights")
+  advance(1800)
+  fire("CHAT_MSG_SYSTEM", "Me Smith hat Bud Stone in einem Duell besiegt.")
+  check(count() == before + 2 and newest().w == 2 and newest().l == 1 and Line() == "Duell gegen Bud Stone gewonnen – es steht 2:1",
+    "every rematch won is a new line with the score, losses count too (" .. Line() .. ")")
+  local code, m = H.ToMessage(newest())
+  local back = H.Decode("Me Smith", H.Encode(newest()))
+  check(code == "u" and m.w == 2 and m.l == 1 and back and back.w == 2 and back.l == 1,
+    "the score travels to guildmates")
+  advance(H.DUEL_SESSION + 1)
+  fire("CHAT_MSG_SYSTEM", "Me Smith hat Bud Stone in einem Duell besiegt.")
+  check(count() == before + 3 and newest().w == 1 and newest().l == 0 and Line() == "Duell gegen Bud Stone gewonnen",
+    "after a two-hour break the count starts again (" .. Line() .. ")")
   fire("CHAT_MSG_SYSTEM", "Cara Moss ist vor Me Smith aus einem Duell geflohen.")
-  check(count() == before + 2 and newest().foe == "Cara Moss", "a guildie fleeing from a duel counts as a win")
+  check(count() == before + 4 and newest().foe == "Cara Moss" and newest().w == 1,
+    "a guildie fleeing from a duel counts as a win, each foe has an own score")
+end
+
+do
+  local traced, trace = {}, GS.Trace
+  GS.Trace = function(_, cat, msg) if cat == "hl.duel" then traced[#traced + 1] = msg end end
+  fire("CHAT_MSG_SYSTEM", "Dan Hill ist vor Me Smith aus einem Duell geflohen.")
+  fire("CHAT_MSG_SYSTEM", "Ein Duell wurde abgebrochen.")
+  GS.Trace = trace
+  check(#traced == 2 and traced[1] == "DUEL_WINNER_RETREAT swap=true winner=Me Smith loser=Dan Hill: "
+    .. "Dan Hill ist vor Me Smith aus einem Duell geflohen." and traced[2] == "no pattern: Ein Duell wurde abgebrochen.",
+    "every duel line goes to the dev log with the pattern and who counts as winner (" .. table.concat(traced, " / ") .. ")")
 end
 
 do
