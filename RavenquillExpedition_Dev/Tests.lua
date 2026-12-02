@@ -1133,17 +1133,22 @@ Dev:Register("shots", function(t)
   t:after(1, Next)
 end, 90, { manual = true })
 
-local LIMITS = { echoWait = 10, gap = 15 }
+local LIMITS = { echoWait = 10 }
+
+local function Prefixes(first, n)
+  local out = {}
+  for i = 0, n - 1 do out[#out + 1] = "RQL" .. (first + i) end
+  return out
+end
 
 local LIMIT_STEPS = {
-  { name = "long alone", prefixes = { "RQP4" }, count = 10, size = 250, wait = 0 },
-  { name = "short over 5 prefixes", prefixes = { "RQP5", "RQP6", "RQP7", "RQP8", "RQP9" }, count = 10, size = 8, wait = LIMITS.gap },
-  { name = "255 bytes", prefixes = { "RQPA" }, count = 1, size = 255, wait = LIMITS.gap },
-  { name = "256 bytes", prefixes = { "RQPB" }, count = 1, size = 256, wait = 3 },
-  { name = "100 bytes x5", prefixes = { "RQPC" }, count = 5, size = 100, wait = LIMITS.gap },
-  { name = "100 bytes x10", prefixes = { "RQPD" }, count = 10, size = 100, wait = LIMITS.gap },
-  { name = "250 bytes each second", prefixes = { "RQPE" }, count = 10, size = 250, every = 1, wait = LIMITS.gap },
-  { name = "120 bytes over 3 prefixes", prefixes = { "RQPF", "RQPG", "RQPH" }, count = 4, size = 120, wait = LIMITS.gap },
+  { name = "25 at once over 5 prefixes", prefixes = Prefixes(1, 5), count = 5, wait = 0 },
+  { name = "25 at once, 10 s later", prefixes = Prefixes(6, 5), count = 5, wait = 10 },
+  { name = "fill 20 at once", prefixes = Prefixes(11, 4), count = 5, wait = 25 },
+  { name = "then 4/s for 20 s over 8 prefixes", prefixes = Prefixes(15, 8), count = 80, every = 0.25, rotate = true, wait = 0 },
+  { name = "fill 20 at once again", prefixes = Prefixes(23, 4), count = 5, wait = 25 },
+  { name = "then 1/s for 15 s", prefixes = Prefixes(27, 1), count = 15, every = 1, wait = 0 },
+  { name = "2/s for 20 s over 4 prefixes", prefixes = Prefixes(28, 4), count = 40, every = 0.5, rotate = true, wait = 25 },
 }
 
 local function ResultNames()
@@ -1184,8 +1189,9 @@ end
 
 local function SendOne(probe, phase, i)
   local step = phase.step
-  for _, prefix in ipairs(step.prefixes) do
-    ProbeSend(probe, phase, prefix, Padded(probe.token .. ":" .. prefix .. ":" .. i .. ":", step.size))
+  local prefixes = step.rotate and { step.prefixes[(i - 1) % #step.prefixes + 1] } or step.prefixes
+  for _, prefix in ipairs(prefixes) do
+    ProbeSend(probe, phase, prefix, Padded(probe.token .. ":" .. prefix .. ":" .. i .. ":", step.size or 8))
   end
 end
 
@@ -1256,4 +1262,4 @@ Dev:Register("comm.limits", function(t)
       t:done()
     end)
   end)
-end, 160, { manual = true })
+end, 200, { manual = true })
