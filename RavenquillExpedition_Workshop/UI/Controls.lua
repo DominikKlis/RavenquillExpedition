@@ -155,7 +155,7 @@ local function CreateSearchBox(parent, width, placeholder, tipText, onChange)
 end
 
 UI.PROF_BAR_W, UI.PROF_DROP, UI.PROF_BAR_H = 340, 19, 29
-UI.RANKBAR = { fill = "Skillbar_Fill_Flipbook_", flare = "Skillbar_Flare_", rows = 30, cols = 2, frames = 60, duration = 2,
+UI.RANKBAR = { fill = "Skillbar_Fill_Flipbook_", flare = "Skillbar_Flare_", rows = 30, cols = 2, frames = 60, frameH = 34, duration = 2,
   defaultFill = { atlas = "Skillbar_Fill_Flipbook_Leatherworking" }, defaultFlare = { atlas = "Skillbar_Flare_Leatherworking" } }
 function UI.RankBarAtlases(prof)
   local R = UI.RANKBAR
@@ -169,6 +169,12 @@ function UI.RankBarAtlases(prof)
   end
   return fill, HasAtlas(flare) and flare or nil, info
 end
+function UI.RankBarRows(info)
+  local R = UI.RANKBAR
+  local rows = type(info) == "table" and type(info.height) == "number" and math.floor(info.height / R.frameH + 0.5) or 0
+  return rows >= 1 and rows or R.rows
+end
+
 local function SplitProfessions()
   local own, trusted = GCA:OwnProfessions()
   local mine, others = {}, {}
@@ -236,6 +242,7 @@ function Picker.FlipBook(btn)
   local ag = btn.fill:CreateAnimationGroup()
   local a = ag:CreateAnimation("FlipBook")
   a:SetFlipBookRows(R.rows); a:SetFlipBookColumns(R.cols); a:SetFlipBookFrames(R.frames); a:SetDuration(R.duration)
+  btn.flip = a
   if ag.SetLooping then ag:SetLooping("NONE") end
   if ag.SetScript then
     pcall(ag.SetScript, ag, "OnFinished", function()
@@ -348,9 +355,13 @@ function Picker.SkillRatio(rank, maxRank)
   return 0
 end
 
-function Picker.PlayFill(self, fill, key, ratio)
+function Picker.PlayFill(self, fill, key, ratio, rows)
   if not (self.anim and self.animKey ~= key and ratio > 0) then return end
   self.animKey = key
+  if self.flip then
+    self.flip:SetFlipBookRows(rows)
+    self.flip:SetFlipBookFrames(rows * UI.RANKBAR.cols)
+  end
   if self.anim.Stop then pcall(self.anim.Stop, self.anim) end
   SetAtlasSafe(self.fill, fill)
   self.animPlayed = pcall(self.anim.Play, self.anim)
@@ -358,7 +369,7 @@ end
 
 function Picker.AtlasFillCoords(self, info, ratio, trackW)
   local l, r, t = info.leftTexCoord, info.rightTexCoord, info.topTexCoord
-  local fh = math.min(info.bottomTexCoord - t, 1 / UI.RANKBAR.rows)
+  local fh = (info.bottomTexCoord - t) / UI.RankBarRows(info)
   local fw = (r - l) / UI.RANKBAR.cols
   if self.clip then
     self.stillTC = { l, l + fw, t, t + fh }
@@ -377,7 +388,7 @@ function Picker.SetAtlasSkill(self, ratio, rank, maxRank, prof, trackW)
     Picker.AtlasFillCoords(self, info, ratio, trackW)
     self.fillAtlas, self.flareAtlas = fill, flare
     if flare then SetAtlasSafe(self.flare, flare) end
-    Picker.PlayFill(self, fill, tostring(prof) .. ":" .. tostring(rank) .. "/" .. tostring(maxRank), ratio)
+    Picker.PlayFill(self, fill, tostring(prof) .. ":" .. tostring(rank) .. "/" .. tostring(maxRank), ratio, UI.RankBarRows(info))
   end
   self.fill:SetShown(ratio > 0 and fill ~= nil)
   self.flare:SetShown(ratio > 0 and ratio < 1 and self.flareAtlas ~= nil and fill ~= nil)

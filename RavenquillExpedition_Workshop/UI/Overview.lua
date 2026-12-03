@@ -8,7 +8,7 @@ local PANEL_TOP, PANEL_BOTTOM = P.PANEL_TOP, P.PANEL_BOTTOM
 
 local O = {
   GAP = 3, COLS = 2, ROWS_SHOWN = 4, MAX_RANK = 300,
-  SLOT = 34, ICON = 28, BAR_H = 29, FILL_H = 18, FILL_LEFT = 2, FILL_TOP = -3, FILL_RIGHT = 7, TABLE_TOP = -54, ROW_H = 14, STATUS = 9,
+  SLOT = 34, ICON = 28, BAR_H = 23, FILL_H = 18, FILL_LEFT = 2, FILL_TOP = -3, FILL_RIGHT = 7, TABLE_TOP = -54, ROW_H = 14, STATUS = 9,
   NAME_X = 31, NAME_W = 150, SPEC_W = 92, RANK_W = 24, COL_GAP = 8,
   OFFLINE_ALPHA = 0.62, HOVER_ALPHA = 0.28,
   STATUS_ICON = { [true] = "Interface\\FriendsFrame\\StatusIcon-Online", [false] = "Interface\\FriendsFrame\\StatusIcon-Offline" },

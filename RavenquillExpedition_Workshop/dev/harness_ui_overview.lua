@@ -23,8 +23,11 @@ advance(1)
 
 local atlasInfo = env.C_Texture.GetAtlasInfo
 env.C_Texture.GetAtlasInfo = function(name)
+  if name == "Skillbar_Fill_Flipbook_Enchanting" then
+    return { width = 1712, height = 1258, file = 1, leftTexCoord = 0, rightTexCoord = 0.836, topTexCoord = 0, bottomTexCoord = 0.615 }
+  end
   if tostring(name):match("^Skillbar_") then
-    return { width = 1712, height = 1020, file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
+    return { width = 1712, height = 1020, file = 1, leftTexCoord = 0, rightTexCoord = 0.836, topTexCoord = 0, bottomTexCoord = 0.499 }
   end
   return atlasInfo(name)
 end
@@ -123,6 +126,13 @@ check(not bs.bar.fill._shown and plays(bs) == 0, "a profession nobody has: an em
 check(plays(lw) == 1 and plays(eng) == 1, "opening the overview plays each bar's flipbook once")
 check(lw.bar.flare._atlas == "Skillbar_Flare_Leatherworking" and not lw.bar.flare._shown and eng.bar.flare._shown,
   "the flare marks the fill's end, hidden on a full bar")
+local still, ench = lw.bar.stillTC, cardOf("Enchanting")
+check(math.abs((still[4] - still[3]) - 0.499 / 30) < 1e-9 and math.abs((still[2] - still[1]) - 0.836 / 2) < 1e-9,
+  "the resting frame is one flipbook frame of the atlas region: " .. (still[4] - still[3]) .. " x " .. (still[2] - still[1]))
+check(lw.bar.flip._SetFlipBookRows[1] == 30 and ench.bar.flip._SetFlipBookRows[1] == 37 and ench.bar.flip._SetFlipBookFrames[1] == 74,
+  "rows come from the atlas height like Blizzard's (1020/34, 1258/34): " .. ench.bar.flip._SetFlipBookRows[1])
+check(math.abs((ench.bar.stillTC[4] - ench.bar.stillTC[3]) - 0.615 / 37) < 1e-9, "Enchanting rests on one of its 37 rows")
+check(lw.bar._h == 23, "the bar keeps the progress bar art's own 23 px height: " .. tostring(lw.bar._h))
 UIx:RefreshCrafters()
 check(plays(lw) == 1, "a refresh while it stays open does not replay it")
 tabOf("all")._scripts.OnClick(tabOf("all"))
