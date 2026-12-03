@@ -144,7 +144,10 @@ local board = GCA:NewSyncedStore({ tag = "WB", version = 1, store = "board", key
   onChange = function(_, o, old, sender, relayed) GCA:OnOrderChanged(o, old, sender, relayed) end })
 GCA.board = board
 
-function GCA:OnOrderChanged() self:Invalidate() end
+function GCA:OnOrderChanged(o, old, sender, relayed)
+  self:Invalidate()
+  self:NoticeOrder(o, old, sender, relayed)
+end
 
 function GCA:Order(key) return board:Get(key) end
 

@@ -241,6 +241,41 @@ check(D.GCA:Order(key).note == "green please size M" and B.GCA:Order(lateKey).cr
   "relayed orders carry the note and the crafter")
 check(NoErrors(), "no Lua errors so far")
 
+section("Chat lines")
+local marks = {}
+local function Mark() for _, c in pairs(clients) do marks[c.name] = #c.printed end end
+local function Said(c) return c.printedSince(marks[c.name] or 0) end
+local function Says(c, text) return Said(c):find(text, 1, true) ~= nil end
+Mark()
+local talk = A.GCA:RequestOrder(LW, VEST, 2, "chat")
+advance(5)
+local NEW = "Anna Stone requests 2× Embossed Leather Vest, a recipe you know: claim it in the Orders tab."
+check(Says(B, NEW) and Says(E, NEW), "Bert and Emil, who know the vest, get one line: " .. Said(B))
+check(Said(C) == "" and Said(D) == "" and Said(A) == "", "Cora and Dora (no recipe) and Anna herself get none")
+E.GCA:SetSetting("orderChatOff", true)
+Mark()
+local quiet = A.GCA:RequestOrder(LW, VEST, 1, "")
+advance(5)
+check(Says(B, "requests 1× Embossed Leather Vest") and Said(E) == "", "with the option off Emil gets no line, Bert still does")
+E.GCA:SetSetting("orderChatOff", nil)
+Mark()
+B.GCA:ActOnOrder(talk, "claim")
+advance(5)
+check(Says(A, "Bert Hill took on your order: 2× Embossed Leather Vest.") and Said(B) == "",
+  "the requester hears of the claim, the crafter gets no line for his own write: " .. Said(A))
+Mark()
+B.GCA:ActOnOrder(talk, "crafted")
+advance(5)
+check(Says(A, "Bert Hill crafted your order: 2× Embossed Leather Vest. Mark it Received once you have it."), "and when it is crafted")
+Mark()
+E.GCA:ActOnOrder(quiet, "claim")
+advance(5)
+A.GCA:ActOnOrder(quiet, "cancel")
+advance(5)
+check(Says(E, "Anna Stone cancelled the order you took on: 1× Embossed Leather Vest."), "the crafter hears of a cancel: " .. Said(E))
+local waiting = A.GCA:RequestOrder(LW, VEST, 4, "still open")
+advance(5)
+
 section("Concurrent claims converge")
 local race = A.GCA:RequestOrder(LW, VEST, 3, "race")
 local raceKey = A.GCA.OrderKey(race)
@@ -251,6 +286,7 @@ check(StateOf(B, raceKey) == "claimed:Bert Hill#2" and StateOf(E, raceKey) == "c
 advance(10)
 ok, wrong = Everywhere(raceKey, "claimed:Bert Hill#2")
 check(ok, "same second: the lower name keeps the order on every client " .. wrong)
+check(E.printedMatch("Bert Hill was quicker and claimed 3× Embossed Leather Vest.") ~= nil, "Emil hears that Bert was quicker")
 check(not InList(E, "jobs", raceKey) and InList(B, "jobs", raceKey) and Actions(E, raceKey) == "", "Emil's job list drops it")
 local race2 = A.GCA:RequestOrder(LW, VEST, 1, "race two")
 local race2Key = A.GCA.OrderKey(race2)
@@ -266,6 +302,9 @@ check(ok, "one second apart, neither saw the other: the earlier claim wins every
 
 section("A stale view after login loses to what happened meanwhile")
 local F = Login("Finn Moor")
+advance(300)
+check(F.GCA:Order(A.GCA.OrderKey(waiting)).state == "open" and F.GCA:IsKnown(VEST, LW) and not F.printedMatch("requests"),
+  "catching up on an open order he can craft prints nothing: only live requests get a line")
 local stale = A.GCA:RequestOrder(LW, VEST, 1, "stale")
 local staleKey = A.GCA.OrderKey(stale)
 advance(10)

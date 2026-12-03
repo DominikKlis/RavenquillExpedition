@@ -71,6 +71,12 @@ local function buttons(b)
 end
 local function click(btn) btn._scripts.OnClick(btn) end
 
+section("Jetzt in der Gilde: one Orders row while something waits on you")
+local first = GCA:OverviewNow()
+check(#first == 1 and first[1].title == "Orders" and first[1].action == "View"
+  and first[1].line == "Open orders you can craft: 1 · Orders you claimed: 1 · Crafted for you, to confirm: 1",
+  "the row names what waits: " .. tostring(first[1] and first[1].line))
+
 section("The Orders tab")
 open("orders")
 local errors = UIx.errorCount
@@ -167,6 +173,15 @@ check(not dlg._shown and #printed == before, "Cancel closes the popup and posts 
 check(UIx.ClampQty("abc") == 1 and UIx.ClampQty("0") == 1 and UIx.ClampQty("7") == 7 and UIx.ClampQty("99") == 20,
   "quantity: not a number or below 1 -> 1, above 20 -> 20")
 check(UIx.errorCount == errors, "no error reported")
+
+section("The overview row opens the tab, and goes when nothing waits")
+local row1 = GCA:OverviewNow()[1]
+UIx:SetView("make")
+row1.open()
+check(row1.line == "Orders you claimed: 2" and UIx.view == "orders" and UIx.orderList == "jobs",
+  "two jobs: 'View' opens the Orders tab on My jobs (" .. row1.line .. ")")
+for _, key in ipairs({ K(boots), K(job) }) do GCA:ActOnOrder(GCA:Order(key), "crafted") end
+check(#GCA:OverviewNow() == 0, "both jobs crafted, your own order still open: nothing waits on you, no row")
 
 section("German")
 ns.locale = "deDE"

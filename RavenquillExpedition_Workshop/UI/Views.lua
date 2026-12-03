@@ -22,15 +22,11 @@ local function CommissionTip()
   return { n == 0 and L.ENTRY_CRAFTERS_NONE or n == 1 and L.ENTRY_CRAFTERS_1 or string.format(L.ENTRY_CRAFTERS, n) }
 end
 
-local WAITING = { { "craftable", "ENTRY_ORDERS_CRAFTABLE" }, { "jobs", "ENTRY_ORDERS_JOBS" }, { "confirm", "ENTRY_ORDERS_CONFIRM" } }
-
 local function OrdersCount() return GCA:OrdersWaiting().total end
 
 local function OrdersTip()
-  local n, lines = GCA:OrdersWaiting(), {}
-  for _, w in ipairs(WAITING) do
-    if n[w[1]] > 0 then lines[#lines + 1] = string.format(L[w[2]], n[w[1]]) end
-  end
+  local n = GCA:OrdersWaiting()
+  local lines = GCA:OrdersWaitingLines(n)
   if not lines[1] then lines[1] = L.ENTRY_ORDERS_NONE end
   lines[#lines + 1] = string.format(L.ENTRY_ORDERS_OPEN, n.open)
   return lines
