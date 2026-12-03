@@ -171,6 +171,7 @@ local nowA = A.RQ:Now()
 notes["Old Ozzy"] = { by = "Anna Stone", t = nowA - 40 * DAY, text = "long ago" }
 notes["Broken"] = "not a table"
 notes["No Time"] = { by = "Anna Stone", text = "?" }
+notes["Refused"] = { by = "Anna Stone", t = nowA, text = "nope" }
 B.online, C.online, E.online = false, false, false
 local F = Notes("Finn Moor")
 sched:advance(1500)
@@ -179,10 +180,15 @@ local sentOld = bus:count(function(e) return e.sender == "Anna Stone" and e.msg:
 check(sentOld == 1 and F.store:Get("Old Ozzy") == nil and F.store:Get("Mob1") ~= nil,
   "an entry past the expiry that Anna still sends is not taken up by a newcomer")
 A.store:Prune()
-check(notes["Old Ozzy"] == nil and notes["Broken"] == nil and notes["No Time"] == nil, "Anna's own prune drops expired and damaged entries")
+check(notes["Old Ozzy"] == nil and notes["Broken"] == nil and notes["No Time"] == nil and notes["Refused"] == nil,
+  "Anna's own prune drops expired and damaged entries and those the accept hook refuses")
 local n = Count(notes)
 check(n == 60 and notes["Red Rex"] == nil and notes["Mob1"] == nil and notes["Mob70"] ~= nil and notes["Loud Lea"] ~= nil,
   ("over the cap of 60: the oldest go first (%d left)"):format(n))
+notes["Old Again"] = { by = "Anna Stone", t = nowA - 40 * DAY, text = "long ago" }
+A.store:Restart()
+sched:advance(60)
+check(notes["Old Again"] == nil, "a new session prunes before its catch-up ask")
 
 section("A new guild starts a new session")
 local function AsksBy(who) return bus:count(function(e) return e.sender == who and e.msg:find("^SS;1;ask;") ~= nil end) end

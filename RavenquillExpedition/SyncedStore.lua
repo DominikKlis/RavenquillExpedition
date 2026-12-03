@@ -97,10 +97,16 @@ local function DropBeyond(entries, max, first)
   for i = 1, #list - max do entries[list[i].key] = nil end
 end
 
+function Store:Keeps(key, rec, now)
+  if type(rec) ~= "table" or type(rec.t) ~= "number" then return false end
+  if self.spec.expired and self.spec.expired(rec, now) then return false end
+  return self.spec.accept(key, rec, nil, rec.by) ~= nil
+end
+
 function Store:Prune()
   local spec, entries, now = self.spec, self:All(), GS:Now()
   for key, rec in pairs(entries) do
-    if type(rec) ~= "table" or type(rec.t) ~= "number" or (spec.expired and spec.expired(rec, now)) then entries[key] = nil end
+    if not self:Keeps(key, rec, now) then entries[key] = nil end
   end
   if spec.max then DropBeyond(entries, spec.max, spec.evictFirst or OlderFirst) end
 end
@@ -228,6 +234,7 @@ end
 
 function Store:Login()
   self.mod:After(self.C.ASK_DELAY + math.random(0, self.C.ASK_JITTER), function()
+    self:Prune()
     self.S.wantAsk = true
     self:Retry()
   end)
