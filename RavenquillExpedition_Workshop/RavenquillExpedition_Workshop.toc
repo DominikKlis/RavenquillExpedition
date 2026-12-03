@@ -19,6 +19,8 @@ Data\Tailoring.lua
 Data\Engineering.lua
 Data\Enchanting.lua
 Data\Alchemy.lua
+Data\Cooking.lua
+Data\FirstAid.lua
 Data\Enchants.lua
 Data\Weights.lua
 Data\Sources.lua

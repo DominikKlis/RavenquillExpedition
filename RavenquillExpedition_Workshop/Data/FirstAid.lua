@@ -1,0 +1,38 @@
+local _, ns = ...
+ns.Recipes = ns.Recipes or {}
+ns.RecipeMeta = ns.RecipeMeta or {}
+ns.RecipeMeta.FirstAid = { skillLine = 129, rows = 32 }
+ns.Recipes.FirstAid = {
+  [3275] = { item = 1251, skill = 1, src = "trainer", name = "Linen Bandage", r = { {2589,1} } },
+  [3276] = { item = 2581, skill = 40, src = "trainer", name = "Heavy Linen Bandage", r = { {2589,2} } },
+  [3277] = { item = 3530, skill = 80, src = "trainer", name = "Wool Bandage", r = { {2592,1} } },
+  [3278] = { item = 3531, skill = 115, src = "trainer", name = "Heavy Wool Bandage", r = { {2592,2} } },
+  [7928] = { item = 6450, skill = 150, src = "trainer", name = "Silk Bandage", r = { {4306,1} } },
+  [7929] = { item = 6451, skill = 180, src = "pattern", name = "Heavy Silk Bandage", r = { {4306,2} } },
+  [7934] = { item = 6452, skill = 80, src = "trainer", name = "Anti-Venom", r = { {1475,1} } },
+  [7935] = { item = 6453, skill = 130, src = "pattern", name = "Strong Anti-Venom", r = { {1288,1} } },
+  [10840] = { item = 8544, skill = 210, src = "pattern", name = "Mageweave Bandage", r = { {4338,1} } },
+  [10841] = { item = 8545, skill = 240, src = "other", name = "Heavy Mageweave Bandage", r = { {4338,2} } },
+  [18629] = { item = 14529, skill = 260, src = "other", name = "Runecloth Bandage", r = { {14047,1} } },
+  [18630] = { item = 14530, skill = 290, src = "other", name = "Heavy Runecloth Bandage", r = { {14047,2} } },
+  [23787] = { item = 19440, skill = 300, src = "pattern", name = "Powerful Anti-Venom", r = { {19441,1} } },
+  [30021] = { item = 23684, skill = 290, src = "pattern", name = "Crystal Infused Bandage", r = { {23567,1}, {14047,10} } },
+  [470349] = { item = 232433, skill = 300, src = "pattern", name = "Dense Runecloth Bandage", r = { {14530,2} } },
+  [1230117] = { item = 279968, skill = 20, src = "trainer", name = "First Aid Kit", r = { {1251,3}, {159,1} } },
+  [1244431] = { item = 118, skill = 1, src = "trainer", name = "Minor Healing Potion", r = { {3371,1}, {2678,1}, {2447,1} } },
+  [1244432] = { item = 858, skill = 55, src = "trainer", name = "Lesser Healing Potion", r = { {3371,1}, {2678,2}, {2450,1} } },
+  [1244433] = { item = 929, skill = 110, src = "trainer", name = "Healing Potion", r = { {3372,1}, {2692,1}, {2453,1} } },
+  [1244434] = { item = 1710, skill = 155, src = "pattern", name = "Greater Healing Potion", r = { {3372,1}, {2692,3}, {3357,1} } },
+  [1244435] = { item = 3928, skill = 215, src = "pattern", name = "Superior Healing Potion", r = { {8925,1}, {3713,1}, {8838,1} } },
+  [1244436] = { item = 13446, skill = 275, src = "pattern", name = "Major Healing Potion", r = { {8925,1}, {3713,3}, {13464,1} } },
+  [1259341] = { item = 255715, skill = 215, src = "pattern", name = "Potent Anti-Venom", r = { {255645,1} } },
+  [1259342] = { item = 255716, skill = 90, src = "trainer", name = "Simple Poultice", r = { {3174,1}, {2678,1}, {2723,1} } },
+  [1259343] = { item = 255717, skill = 140, src = "pattern", name = "Clever Poultice", r = { {1468,1}, {3713,1}, {2686,1} } },
+  [1259344] = { item = 255718, skill = 210, src = "pattern", name = "Superior Poultice", r = { {7070,1}, {2692,1}, {2596,1} } },
+  [1259345] = { item = 255719, skill = 280, src = "pattern", name = "Powerful Poultice", r = { {7080,1}, {2692,1}, {2594,1} } },
+  [1259347] = { item = 255720, skill = 120, src = "trainer", name = "Woolen Tourniquet", r = { {2592,2}, {2321,2} } },
+  [1259348] = { item = 255721, skill = 200, src = "pattern", name = "Leather Tourniquet", r = { {4304,2}, {4291,2} } },
+  [1259349] = { item = 255722, skill = 265, src = "pattern", name = "Surgical Tourniquet", r = { {8170,2}, {14047,2}, {8343,2} } },
+  [1262996] = { item = 279940, skill = 140, src = "pattern", name = "Toxin Study", r = { {6452,1}, {8544,2}, {4470,2} } },
+  [1263001] = { item = 279951, skill = 300, src = "pattern", name = "Plague Doctor's Laboratory", r = { {4470,2}, {6453,2}, {14530,5} } },
+}
