@@ -423,9 +423,9 @@ do
     local tc = rb.fill._SetTexCoord
     check(rb.barKind == "atlas" and rb.fill._atlas == "Skillbar_Fill_Flipbook_Leatherworking" and rb.flare._atlas == "Skillbar_Flare_Leatherworking"
       and rb.clip and rb.fill._w == UIx.PROF_BAR_W - 10 and math.abs(rb.clip._w - (UIx.PROF_BAR_W - 10) * 0.5) < 1e-9
-      and tc and math.abs(tc[1] - 0.1) < 1e-9 and math.abs(tc[2] - 0.5) < 1e-9 and math.abs(tc[4] - 1 / 30) < 1e-9
+      and tc and math.abs(tc[1] - 0.5) < 1e-9 and math.abs(tc[2] - 0.9) < 1e-9 and math.abs(tc[3] - 29 / 30) < 1e-9 and math.abs(tc[4] - 1) < 1e-9
       and rb.flare._shown and rb.flare._points[1][2] == rb.clip,
-      "rank bar: LW flipbook fill at full width in a clipping frame cut to 50 %, one frame (row 1 of 30, column 1 of 2), flare at the cut")
+      "rank bar: LW flipbook fill at full width in a clipping frame cut to 50 %, resting on the last frame (row 30 of 30, column 2 of 2), flare at the cut")
     local anim = {}
     local fakeAG = { Play = function() anim.played = (anim.played or 0) + 1 end, Stop = function() end, SetLooping = function(_, v) anim.loop = v end,
       CreateAnimation = function(_, kind)

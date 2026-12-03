@@ -367,13 +367,19 @@ function Picker.PlayFill(self, fill, key, ratio, rows)
   self.animPlayed = pcall(self.anim.Play, self.anim)
 end
 
+function Picker.Playing(self)
+  return self.anim ~= nil and self.anim.IsPlaying ~= nil and self.anim:IsPlaying() == true
+end
+
 function Picker.AtlasFillCoords(self, info, ratio, trackW)
   local l, r, t = info.leftTexCoord, info.rightTexCoord, info.topTexCoord
-  local fh = (info.bottomTexCoord - t) / UI.RankBarRows(info)
-  local fw = (r - l) / UI.RANKBAR.cols
+  local rows, cols = UI.RankBarRows(info), UI.RANKBAR.cols
+  local fh = (info.bottomTexCoord - t) / rows
+  local fw = (r - l) / cols
   if self.clip then
-    self.stillTC = { l, l + fw, t, t + fh }
-    self.fill:SetTexCoord(l, l + fw, t, t + fh)
+    local fl, ft = l + fw * (cols - 1), t + fh * (rows - 1)
+    self.stillTC = { fl, fl + fw, ft, ft + fh }
+    if not Picker.Playing(self) then self.fill:SetTexCoord(fl, fl + fw, ft, ft + fh) end
     self.clip:SetWidth(math.max(1, trackW * ratio))
   else
     self.fill:SetTexCoord(l, l + fw * math.max(ratio, 0.001), t, t + fh)
@@ -384,7 +390,7 @@ end
 function Picker.SetAtlasSkill(self, ratio, rank, maxRank, prof, trackW)
   local fill, flare, info = UI.RankBarAtlases(prof or GCA:SelectedProfession())
   if fill then
-    SetAtlasSafe(self.fill, fill)
+    if not Picker.Playing(self) then SetAtlasSafe(self.fill, fill) end
     Picker.AtlasFillCoords(self, info, ratio, trackW)
     self.fillAtlas, self.flareAtlas = fill, flare
     if flare then SetAtlasSafe(self.flare, flare) end
@@ -392,6 +398,24 @@ function Picker.SetAtlasSkill(self, ratio, rank, maxRank, prof, trackW)
   end
   self.fill:SetShown(ratio > 0 and fill ~= nil)
   self.flare:SetShown(ratio > 0 and ratio < 1 and self.flareAtlas ~= nil and fill ~= nil)
+end
+
+function UI.PrewarmRankBars()
+  if UI.rankWarm then return UI.rankWarm end
+  local holder = CreateFrame("Frame", nil, UIParent)
+  holder:SetSize(1, 1)
+  holder:Hide()
+  holder.textures = {}
+  for _, p in ipairs(GCA.PROFESSIONS) do
+    local fill = UI.RankBarAtlases(p.key)
+    if fill then
+      local tex = holder:CreateTexture(nil, "ARTWORK")
+      SetAtlasSafe(tex, fill)
+      holder.textures[#holder.textures + 1] = tex
+    end
+  end
+  UI.rankWarm = holder
+  return holder
 end
 
 function UI.BuildRankFill(owner, track, trackW, prof)

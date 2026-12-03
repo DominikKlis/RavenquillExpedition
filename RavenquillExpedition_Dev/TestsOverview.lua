@@ -42,6 +42,15 @@ local function BarLine(bar)
   return ("bar %s, fill %.0f of %.0f px, %s"):format(tostring(bar.barKind), clipW, bar.track:GetWidth() or 0, playing)
 end
 
+local function ReportWarm(t, UI)
+  local textures = UI.rankWarm and UI.rankWarm.textures or {}
+  local loaded = 0
+  for _, tex in ipairs(textures) do
+    if tex.IsObjectLoaded and tex:IsObjectLoaded() then loaded = loaded + 1 end
+  end
+  t:ok(#textures > 0, ("rank bar textures preloaded at login: %d, loaded: %d"):format(#textures, loaded))
+end
+
 local function ReportCards(t, UI)
   for _, card in ipairs(UI.overviewPage.cards) do
     t:note(("%s: '%s', %d shown, %s, art %s, %s"):format(card.prof, tostring(card.bar.text:GetText()), #(card.shown or {}),
@@ -84,6 +93,7 @@ Dev:Register("craft.overview", function(t)
     if not b:IsEnabled() then disabled[#disabled + 1] = b.def.id end
   end
   t:note("disabled tabs: " .. (disabled[1] and table.concat(disabled, ", ") or "none"))
+  ReportWarm(t, UI)
   ReportCards(t, UI)
   CheckSwitch(t, UI)
   if not wasShown then rawget(_G, "RavenquillExpeditionCraftFrame"):Hide() end

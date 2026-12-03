@@ -133,8 +133,18 @@ check(lw.bar.flip._SetFlipBookRows[1] == 30 and ench.bar.flip._SetFlipBookRows[1
   "rows come from the atlas height like Blizzard's (1020/34, 1258/34): " .. ench.bar.flip._SetFlipBookRows[1])
 check(math.abs((ench.bar.stillTC[4] - ench.bar.stillTC[3]) - 0.615 / 37) < 1e-9, "Enchanting rests on one of its 37 rows")
 check(lw.bar._h == 23, "the bar keeps the progress bar art's own 23 px height: " .. tostring(lw.bar._h))
+local function coords(card) return table.concat(card.bar.fill._SetTexCoord or {}, ",") end
+local before = coords(lw)
+lw.bar.fill._SetTexCoord = nil
 UIx:RefreshCrafters()
 check(plays(lw) == 1, "a refresh while it stays open does not replay it")
+check(lw.bar.fill._SetTexCoord == nil, "a refresh while the flipbook plays leaves its frames alone")
+lw.bar.anim:Finish()
+local tc = lw.bar.fill._SetTexCoord
+check(tc and math.abs(tc[1] - 0.418) < 1e-9 and math.abs(tc[3] - 0.499 * 29 / 30) < 1e-9 and math.abs(tc[4] - 0.499) < 1e-9,
+  "when it ends it stays on the last frame, the one it just showed: " .. coords(lw) .. " (was " .. before .. ")")
+UIx:RefreshCrafters()
+check(coords(lw) == table.concat(tc, ","), "a later refresh keeps that last frame")
 tabOf("all")._scripts.OnClick(tabOf("all"))
 tabOf("overview")._scripts.OnClick(tabOf("overview"))
 check(plays(lw) == 2 and lw.bar.clip._w == trackW(lw), "showing the overview again replays it, still full")
@@ -165,6 +175,14 @@ UIx.frame:Hide()
 UIx.frame:Show(); advance(1)
 UIx:SetView("commission")
 check(UIx.commissionTab == "overview" and UIx.overviewPage._shown, "reopening the window starts on the overview again")
+
+section("Entering the world loads every profession's fill texture before the window opens")
+GCA.UI.rankWarm = nil
+GCA.eventHandlers.PLAYER_ENTERING_WORLD(GCA)
+local warm = {}
+for i, t in ipairs(GCA.UI.rankWarm and GCA.UI.rankWarm.textures or {}) do warm[i] = t._atlas end
+check(#warm == 8 and warm[1] == "Skillbar_Fill_Flipbook_Leatherworking" and warm[8] == "Skillbar_Fill_Flipbook_FirstAid",
+  "all eight flipbook atlases are set at login: " .. table.concat(warm, ","))
 
 check((UIx.errorCount or 0) == 0, "no error reported")
 H.finish()

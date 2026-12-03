@@ -98,8 +98,10 @@ function Frame:CreateAnimationGroup()
   local ag = New("AnimationGroup", self)
   ag._plays = 0
   ag.CreateAnimation = function(g, kind) local a = New("Animation", g); a._kind = kind; g._anim = a; return a end
-  ag.Play = function(g) g._plays = g._plays + 1 end
-  ag.Stop = function(g) g._stops = (g._stops or 0) + 1 end
+  ag.Play = function(g) g._plays = g._plays + 1; g._playing = true end
+  ag.Stop = function(g) g._stops = (g._stops or 0) + 1; g._playing = false end
+  ag.IsPlaying = function(g) return g._playing == true end
+  ag.Finish = function(g) g._playing = false; if g._scripts.OnFinished then g._scripts.OnFinished(g) end end
   return ag
 end
 function Frame:CreateFontString() local t = New("FontString"); t._parent = self; return t end
