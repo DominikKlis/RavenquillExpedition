@@ -114,46 +114,30 @@ local sameSize = true
 for _, c in ipairs(UIx.overviewPage.cards) do sameSize = sameSize and c._w == cw and c._h == ch end
 check(sameSize and cw > 0 and ch > 0, "every card has the same size: " .. cw .. "x" .. ch)
 
-section("Rank bars: Blizzard's flipbook fill, full width at once, played once per opening")
+section("Rank bars built like Blizzard's ProfessionsRankBarTemplate: atlas, flipbook, no texture coordinates")
 local function trackW(card) return card.barW - 9 end
-local function plays(card) return card.bar.plays or 0 end
-local function tick(card, dt) local tk = card.bar.ticker; if tk._scripts.OnUpdate then tk._scripts.OnUpdate(tk, dt) end end
+local function plays(card) return card.bar.anim and card.bar.anim._plays or 0 end
+local ench = cardOf("Enchanting")
 check(lw.bar.barKind == "atlas" and lw.bar.fill._atlas == "Skillbar_Fill_Flipbook_Leatherworking"
   and eng.bar.fill._atlas == "Skillbar_Fill_Flipbook_Engineering", "the bar fill is the profession's flipbook atlas")
-check(lw.bar.clip and lw.bar.clip._w == trackW(lw) and lw.bar.fill._shown,
+check(lw.bar.fill._SetTexCoord == nil and ench.bar.fill._SetTexCoord == nil,
+  "the fill's texture coordinates are never set, so the flipbook cuts its frames from the atlas")
+check(lw.bar.clip and lw.bar.clip._w == trackW(lw) and lw.bar.fill._w == trackW(lw) and lw.bar.fill._shown,
   "a full bar is filled across the whole track as soon as the overview shows: " .. tostring(lw.bar.clip and lw.bar.clip._w) .. " of " .. trackW(lw))
 check(math.abs(eng.bar.clip._w - trackW(eng) * 275 / 300) < 0.01, "275/300 fills 275/300 of the track: " .. eng.bar.clip._w)
+local flip = lw.bar.flip
+check(flip._SetFlipBookColumns[1] == 2 and flip._SetFlipBookRows[1] == 30 and flip._SetFlipBookFrames[1] == 60 and flip._SetDuration[1] == 2
+  and flip._SetFlipBookFrameWidth[1] == 0 and flip._SetSmoothing[1] == "NONE" and lw.bar.anim._SetLooping[1] == "NONE",
+  "Blizzard's flipbook: 2 columns, rows from the atlas, 2 s, no smoothing, no looping")
+check(ench.bar.flip._SetFlipBookRows[1] == 37 and ench.bar.flip._SetFlipBookFrames[1] == 74,
+  "rows come from the atlas height (1258/34 for Enchanting): " .. ench.bar.flip._SetFlipBookRows[1])
 check(not bs.bar.fill._shown and plays(bs) == 0, "a profession nobody has: an empty bar, nothing played")
 check(plays(lw) == 1 and plays(eng) == 1, "opening the overview plays each bar's flipbook once")
 check(lw.bar.flare._atlas == "Skillbar_Flare_Leatherworking" and not lw.bar.flare._shown and eng.bar.flare._shown,
   "the flare marks the fill's end, hidden on a full bar")
-local still, ench = lw.bar.stillTC, cardOf("Enchanting")
-check(math.abs((still[4] - still[3]) - 0.499 / 30) < 1e-9 and math.abs((still[2] - still[1]) - 0.836 / 2) < 1e-9,
-  "the resting frame is one flipbook frame of the atlas region: " .. (still[4] - still[3]) .. " x " .. (still[2] - still[1]))
-check(lw.bar.frames.rows == 30 and ench.bar.frames.rows == 37 and ench.bar.frames.cols == 2,
-  "rows come from the atlas height like Blizzard's (1020/34, 1258/34): " .. ench.bar.frames.rows)
-local first = lw.bar.fill._SetTexCoord
-check(first[1] == 0 and first[3] == 0 and math.abs(first[2] - 0.418) < 1e-9 and math.abs(first[4] - 0.499 / 30) < 1e-9,
-  "it starts on the atlas region's first frame, not a slice of the whole file: " .. table.concat(first, ","))
-tick(lw, 1.0)
-local mid = lw.bar.fill._SetTexCoord
-check(mid[1] == 0 and math.abs(mid[3] - 0.499 * 15 / 30) < 1e-9 and math.abs(mid[4] - 0.499 * 16 / 30) < 1e-9,
-  "after 1 of 2 s it shows frame 31 of 60 (row 16, column 1) inside the region: " .. table.concat(mid, ","))
-check(math.abs((ench.bar.stillTC[4] - ench.bar.stillTC[3]) - 0.615 / 37) < 1e-9, "Enchanting rests on one of its 37 rows")
 check(lw.bar._h == 23, "the bar keeps the progress bar art's own 23 px height: " .. tostring(lw.bar._h))
-local function coords(card) return table.concat(card.bar.fill._SetTexCoord or {}, ",") end
-local before = coords(lw)
-lw.bar.fill._SetTexCoord = nil
 UIx:RefreshCrafters()
-check(plays(lw) == 1, "a refresh while it stays open does not replay it")
-check(lw.bar.fill._SetTexCoord == nil, "a refresh while the flipbook plays leaves its frames alone")
-tick(lw, 1.1)
-check(not lw.bar.playing and lw.bar.ticker._scripts.OnUpdate == nil, "after 2 s it stops stepping")
-local tc = lw.bar.fill._SetTexCoord
-check(tc and math.abs(tc[1] - 0.418) < 1e-9 and math.abs(tc[3] - 0.499 * 29 / 30) < 1e-9 and math.abs(tc[4] - 0.499) < 1e-9,
-  "when it ends it stays on the last frame, the one it just showed: " .. coords(lw) .. " (was " .. before .. ")")
-UIx:RefreshCrafters()
-check(coords(lw) == table.concat(tc, ","), "a later refresh keeps that last frame")
+check(plays(lw) == 1 and lw.bar.fill._SetTexCoord == nil, "a refresh while it stays open neither replays it nor touches its frames")
 tabOf("all")._scripts.OnClick(tabOf("all"))
 tabOf("overview")._scripts.OnClick(tabOf("overview"))
 check(plays(lw) == 2 and lw.bar.clip._w == trackW(lw), "showing the overview again replays it, still full")
