@@ -1223,3 +1223,31 @@ Dev:Register("probe.deathrecap", function(t)
   t:note(("waiting up to %d s for a death"):format(RECAP_PROBE_WAIT))
   WatchDeath(t)
 end, RECAP_PROBE_WAIT + 20, { manual = true })
+
+local OFFER_WAIT = 90
+
+Dev:Register("rf.offer", function(t)
+  local K = RQ:GetModule("Rabenfutter")
+  if not (K and K.OfferKiller and K.watch) then
+    t:ok(false, "Rabenfutter is loaded")
+    return t:done()
+  end
+  local take, clicked = K.TakeOffer, nil
+  K.TakeOffer = function(_, link) clicked = link; return false end
+  local info = K.CleanInfo({ class = "ROGUE", race = 2, level = 60 })
+  K:OfferKiller("Probe Ganker", info, "Dev probe")
+  local id = K.watch.offerCount
+  t:note(("offer %d posted to chat: click [Put on the list] within %d s"):format(id, OFFER_WAIT))
+  local function Finish()
+    K.TakeOffer = take
+    K.watch.offers[id] = nil
+    t:ok(clicked == "addon:RavenquillRabenfutter:" .. id, "a click on the link reaches the offer (" .. tostring(clicked) .. ")")
+    t:note("nothing was listed or shared")
+    t:done()
+  end
+  local function Poll(left)
+    if clicked or left <= 0 then return Finish() end
+    t:after(1, function() Poll(left - 1) end)
+  end
+  Poll(OFFER_WAIT)
+end, OFFER_WAIT + 15, { manual = true })
