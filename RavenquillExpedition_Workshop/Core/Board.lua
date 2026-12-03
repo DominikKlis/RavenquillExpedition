@@ -40,7 +40,6 @@ local function Final(o)
   local st = B.STATES[o.state]
   return st ~= nil and st.final == true
 end
-GCA.OrderFinal = Final
 
 function GCA.CleanOrderNote(note)
   note = GCA.Plain(note, "string") or ""

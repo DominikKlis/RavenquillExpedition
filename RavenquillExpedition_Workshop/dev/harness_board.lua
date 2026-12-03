@@ -445,7 +445,7 @@ advance(16 * DAY)
 local Last = Login("Anna Stone", againDB)
 advance(60)
 local openLeft = 0
-for _, o in pairs(Last.GCA.board:All()) do if not Last.GCA.OrderFinal(o) then openLeft = openLeft + 1 end end
+for _, o in pairs(Last.GCA.board:All()) do if not Last.GCA.BOARD.STATES[o.state].final then openLeft = openLeft + 1 end end
 check(openLeft == 0, "every unfinished order older than 30 days is pruned too")
 local store = Last.GCA.board:All()
 for k in pairs(store) do store[k] = nil end
@@ -458,7 +458,7 @@ end
 store["Anna Stone#zz"] = { state = "open" }
 Last.GCA.board:Prune()
 local finals, opens = 0, 0
-for _, o in pairs(store) do if Last.GCA.OrderFinal(o) then finals = finals + 1 else opens = opens + 1 end end
+for _, o in pairs(store) do if Last.GCA.BOARD.STATES[o.state].final then finals = finals + 1 else opens = opens + 1 end end
 check(finals + opens == Last.GCA.BOARD.MAX and opens == 140 and store["Anna Stone#zz"] == nil,
   ("the cap keeps %d orders, dropping broken records and finished orders first (%d open, %d finished)")
     :format(Last.GCA.BOARD.MAX, opens, finals))
