@@ -1224,30 +1224,38 @@ Dev:Register("probe.deathrecap", function(t)
   WatchDeath(t)
 end, RECAP_PROBE_WAIT + 20, { manual = true })
 
-local OFFER_WAIT = 90
+local OFFER_WAIT, OFFER_KEEP, OFFER_KEY = 90, 15, "Probe Ganker"
+
+local function OfferCleanup(K, share)
+  K:Unmark(OFFER_KEY)
+  K:Store()[OFFER_KEY] = nil
+  K.Share = share
+end
 
 Dev:Register("rf.offer", function(t)
   local K = RQ:GetModule("Rabenfutter")
-  if not (K and K.OfferKiller and K.watch) then
+  if not (K and K.OfferKiller and K.watch and K.Store) then
     t:ok(false, "Rabenfutter is loaded")
     return t:done()
   end
-  local take, clicked = K.TakeOffer, nil
-  K.TakeOffer = function(_, link) clicked = link; return false end
+  local share = K.Share
+  K.Share = function() end
   local info = K.CleanInfo({ class = "ROGUE", race = 2, level = 60 })
-  K:OfferKiller("Probe Ganker", info, "Dev probe")
+  K:OfferKiller(OFFER_KEY, info, "Dev probe")
   local id = K.watch.offerCount
-  t:note(("offer %d posted to chat: click [Put on the list] within %d s"):format(id, OFFER_WAIT))
-  local function Finish()
-    K.TakeOffer = take
+  t:note(("offer %d posted to chat: click it within %d s; it lists %s for %d s without telling the guild"):format(id,
+    OFFER_WAIT, OFFER_KEY, OFFER_KEEP))
+  local function Finish(listed)
     K.watch.offers[id] = nil
-    t:ok(clicked == "addon:RavenquillRabenfutter:" .. id, "a click on the link reaches the offer (" .. tostring(clicked) .. ")")
-    t:note("nothing was listed or shared")
+    OfferCleanup(K, share)
+    t:ok(listed, "a click on the link put " .. OFFER_KEY .. " on the list")
+    t:ok(K:Store()[OFFER_KEY] == nil, "the probe entry is gone again, nothing was shared")
     t:done()
   end
   local function Poll(left)
-    if clicked or left <= 0 then return Finish() end
+    if K:IsListed(OFFER_KEY) then return t:after(OFFER_KEEP, function() Finish(true) end) end
+    if left <= 0 then return Finish(false) end
     t:after(1, function() Poll(left - 1) end)
   end
   Poll(OFFER_WAIT)
-end, OFFER_WAIT + 15, { manual = true })
+end, OFFER_WAIT + OFFER_KEEP + 15, { manual = true })
