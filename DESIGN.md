@@ -2,7 +2,7 @@
 
 Every window, panel and control in the suite should feel like part of the game.
 
-- **Copy first.** Before designing or building a window, find the Blizzard frame that does the same job and copy its
+- **Copy first.** Before designing or building a window, find the Blizzard frame that does a similar job and copy its
   layout, sizes, fonts and atlases.
 - **Inherit Blizzard templates** where they exist. Rebuild a template with its own atlases and sizes only when it
   brings behaviour we can't use (spell buttons, secure code).
