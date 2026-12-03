@@ -38,7 +38,7 @@ end
 
 local function BarLine(bar)
   local clipW = bar.clip and bar.clip:GetWidth() or 0
-  local playing = bar.anim and bar.anim:IsPlaying() and "playing" or "still"
+  local playing = bar.playing and "playing" or "still"
   return ("bar %s, fill %.0f of %.0f px, %s"):format(tostring(bar.barKind), clipW, bar.track:GetWidth() or 0, playing)
 end
 
@@ -112,7 +112,7 @@ end
 
 local function ProbeLine(at, card)
   local bar = card.bar
-  local playing = bar.anim and bar.anim:IsPlaying() and "playing" or "still"
+  local playing = bar.playing and "playing" or "still"
   return ("%.1fs %s: %s, shown %s, alpha %.2f, fill %.0fx%.0f, clip %.0f, %s"):format(at, card.prof, playing,
     tostring(bar.fill:IsVisible()), bar.fill:GetAlpha(), bar.fill:GetWidth() or 0, bar.fill:GetHeight() or 0,
     bar.clip and bar.clip:GetWidth() or 0, FrameOf(bar))

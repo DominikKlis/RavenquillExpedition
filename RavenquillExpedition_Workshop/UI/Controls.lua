@@ -237,22 +237,6 @@ function Picker.ClipHolder(btn, track, trackW)
   return holder
 end
 
-function Picker.FlipBook(btn)
-  local R = UI.RANKBAR
-  local ag = btn.fill:CreateAnimationGroup()
-  local a = ag:CreateAnimation("FlipBook")
-  a:SetFlipBookRows(R.rows); a:SetFlipBookColumns(R.cols); a:SetFlipBookFrames(R.frames); a:SetDuration(R.duration)
-  btn.flip = a
-  if ag.SetLooping then ag:SetLooping("NONE") end
-  if ag.SetScript then
-    pcall(ag.SetScript, ag, "OnFinished", function()
-      local tc = btn.stillTC
-      if tc then btn.fill:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
-    end)
-  end
-  btn.anim = ag
-end
-
 function Picker.AtlasBar(btn, track, trackW)
   local holder = Picker.ClipHolder(btn, track, trackW)
   btn.fill = holder:CreateTexture(nil, "ARTWORK")
@@ -262,9 +246,7 @@ function Picker.AtlasBar(btn, track, trackW)
   btn.flare = track:CreateTexture(nil, "ARTWORK", nil, 2)
   btn.flare:SetSize(53, 16)
   btn.flare:SetPoint("RIGHT", btn.clip or btn.fill, "RIGHT", 0, 0)
-  if btn.clip and btn.fill.CreateAnimationGroup then
-    if not pcall(Picker.FlipBook, btn) then btn.anim = nil end
-  end
+  if btn.clip then btn.ticker = holder end
   if btn.flare.SetBlendMode then pcall(btn.flare.SetBlendMode, btn.flare, "ADD") end
   btn.barKind = "atlas"
 end
@@ -355,20 +337,35 @@ function Picker.SkillRatio(rank, maxRank)
   return 0
 end
 
-function Picker.PlayFill(self, fill, key, ratio, rows)
-  if not (self.anim and self.animKey ~= key and ratio > 0) then return end
-  self.animKey = key
-  if self.flip then
-    self.flip:SetFlipBookRows(rows)
-    self.flip:SetFlipBookFrames(rows * UI.RANKBAR.cols)
+function Picker.ShowFrame(self, i)
+  local g = self.frames
+  local col, row = i % g.cols, math.floor(i / g.cols)
+  local l, t = g.l + g.fw * col, g.t + g.fh * row
+  self.fill:SetTexCoord(l, l + g.fw, t, t + g.fh)
+end
+
+function Picker.Step(self, elapsed)
+  local g, duration = self.frames, UI.RANKBAR.duration
+  local total = g.rows * g.cols
+  self.playT = self.playT + (elapsed or 0)
+  Picker.ShowFrame(self, math.min(total - 1, math.floor(self.playT / duration * total)))
+  if self.playT >= duration then
+    self.playing = false
+    self.ticker:SetScript("OnUpdate", nil)
   end
-  if self.anim.Stop then pcall(self.anim.Stop, self.anim) end
+end
+
+function Picker.PlayFill(self, fill, key, ratio)
+  if not (self.ticker and self.frames and self.animKey ~= key and ratio > 0) then return end
+  self.animKey = key
   SetAtlasSafe(self.fill, fill)
-  self.animPlayed = pcall(self.anim.Play, self.anim)
+  self.playing, self.playT, self.plays = true, 0, (self.plays or 0) + 1
+  Picker.ShowFrame(self, 0)
+  self.ticker:SetScript("OnUpdate", function(_, elapsed) Picker.Step(self, elapsed) end)
 end
 
 function Picker.Playing(self)
-  return self.anim ~= nil and self.anim.IsPlaying ~= nil and self.anim:IsPlaying() == true
+  return self.playing == true
 end
 
 function Picker.AtlasFillCoords(self, info, ratio, trackW)
@@ -377,6 +374,7 @@ function Picker.AtlasFillCoords(self, info, ratio, trackW)
   local fh = (info.bottomTexCoord - t) / rows
   local fw = (r - l) / cols
   if self.clip then
+    self.frames = { l = l, t = t, fw = fw, fh = fh, rows = rows, cols = cols }
     local fl, ft = l + fw * (cols - 1), t + fh * (rows - 1)
     self.stillTC = { fl, fl + fw, ft, ft + fh }
     if not Picker.Playing(self) then self.fill:SetTexCoord(fl, fl + fw, ft, ft + fh) end
@@ -394,7 +392,7 @@ function Picker.SetAtlasSkill(self, ratio, rank, maxRank, prof, trackW)
     Picker.AtlasFillCoords(self, info, ratio, trackW)
     self.fillAtlas, self.flareAtlas = fill, flare
     if flare then SetAtlasSafe(self.flare, flare) end
-    Picker.PlayFill(self, fill, tostring(prof) .. ":" .. tostring(rank) .. "/" .. tostring(maxRank), ratio, UI.RankBarRows(info))
+    Picker.PlayFill(self, fill, tostring(prof) .. ":" .. tostring(rank) .. "/" .. tostring(maxRank), ratio)
   end
   self.fill:SetShown(ratio > 0 and fill ~= nil)
   self.flare:SetShown(ratio > 0 and ratio < 1 and self.flareAtlas ~= nil and fill ~= nil)

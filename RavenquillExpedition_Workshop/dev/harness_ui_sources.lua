@@ -420,28 +420,26 @@ do
   local rb = UIx.CreateProfessionPicker and UIx.CreateProfessionPicker(UIx.frame, UIx.frame)
   if rb then
     rb:SetSkill("Lederverarbeitung 150/300", 150, 300, "Leatherworking")
+    if rb.ticker._scripts.OnUpdate then rb.ticker._scripts.OnUpdate(rb.ticker, 2) end
     local tc = rb.fill._SetTexCoord
     check(rb.barKind == "atlas" and rb.fill._atlas == "Skillbar_Fill_Flipbook_Leatherworking" and rb.flare._atlas == "Skillbar_Flare_Leatherworking"
       and rb.clip and rb.fill._w == UIx.PROF_BAR_W - 10 and math.abs(rb.clip._w - (UIx.PROF_BAR_W - 10) * 0.5) < 1e-9
       and tc and math.abs(tc[1] - 0.5) < 1e-9 and math.abs(tc[2] - 0.9) < 1e-9 and math.abs(tc[3] - 29 / 30) < 1e-9 and math.abs(tc[4] - 1) < 1e-9
       and rb.flare._shown and rb.flare._points[1][2] == rb.clip,
       "rank bar: LW flipbook fill at full width in a clipping frame cut to 50 %, resting on the last frame (row 30 of 30, column 2 of 2), flare at the cut")
-    local anim = {}
-    local fakeAG = { Play = function() anim.played = (anim.played or 0) + 1 end, Stop = function() end, SetLooping = function(_, v) anim.loop = v end,
-      CreateAnimation = function(_, kind)
-        anim.kind = kind
-        return { SetFlipBookRows = function(_, v) anim.rows = v end, SetFlipBookColumns = function(_, v) anim.cols = v end,
-          SetFlipBookFrames = function(_, v) anim.frames = v end, SetDuration = function(_, v) anim.dur = v end }
-      end }
-    local origCT2 = Frame.CreateTexture
-    Frame.CreateTexture = function(self, ...) local tex = origCT2(self, ...); tex.CreateAnimationGroup = function() return fakeAG end; return tex end
     local rb2 = UIx.CreateProfessionPicker(UIx.frame, UIx.frame)
-    Frame.CreateTexture = origCT2
     rb2:SetSkill("x", 150, 300, "Leatherworking"); rb2:SetSkill("x", 150, 300, "Leatherworking")
-    check(rb2.anim == fakeAG and anim.kind == "FlipBook" and anim.rows == 30 and anim.cols == 2 and anim.frames == 60 and anim.dur == 2
-      and anim.loop == "NONE" and anim.played == 1, "rank bar: FlipBook 30x2, 60 frames, 2 s, played once per new rank (not on every refresh)")
+    local frames = {}
+    local tk = rb2.ticker
+    for _ = 1, 20 do
+      if tk._scripts.OnUpdate then tk._scripts.OnUpdate(tk, 0.125) end
+      local c = rb2.fill._SetTexCoord
+      frames[#frames + 1] = math.floor((c[1] - 0.1) / 0.4 + 0.5) + 2 * math.floor(c[3] * 30 + 0.5)
+    end
+    check(rb2.plays == 1 and frames[8] == 30 and frames[16] == 59 and frames[20] == 59 and not rb2.playing,
+      "rank bar: 30x2 frames stepped over 2 s, played once per new rank (not on every refresh), then held: " .. table.concat(frames, ","))
     rb2:SetSkill("x", 151, 300, "Leatherworking")
-    check(anim.played == 2, "rank bar: a new rank plays it again")
+    check(rb2.plays == 2, "rank bar: a new rank plays it again")
     rb:SetSkill("Schneiderei 300/300", 300, 300, "Tailoring")
     check(rb.fill._atlas == "Skillbar_Fill_Flipbook_Tailoring" and rb.flare._atlas == "Skillbar_Flare_Leatherworking" and not rb.flare._shown,
       "rank bar: the profession's own fill when the client has it, LW flare as fallback, no flare at 100 %")
