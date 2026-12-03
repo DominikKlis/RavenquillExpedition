@@ -220,14 +220,14 @@ local client = Kit.Client(sched, nil, "Me Stone", { env = env, epoch = 180000000
   env.Minimap._w, env.Minimap._h, env.Minimap._cx, env.Minimap._cy, env.Minimap._scale = 140, 140, 1000, 700, 1
 end })
 
-local ns = client.ns.RavenquillExpedition_CraftAdvisor
+local ns = client.ns.RavenquillExpedition_Workshop
 local SOURCES = ns.Sources
 ns.Sources = nil
 local GCA = ns.GCA
 local fire = function(_, ev, ...) client.fire(ev, ...) end
-env.RavenquillExpeditionCraftDB = { settings = { minimapAngle = 200 } }
+env.RavenquillExpeditionWorkshopDB = { settings = { minimapAngle = 200 } }
 fire(GCA, "ADDON_LOADED", "RavenquillExpedition")
-fire(GCA, "ADDON_LOADED", "RavenquillExpedition_CraftAdvisor")
+fire(GCA, "ADDON_LOADED", "RavenquillExpedition_Workshop")
 fire(GCA, "PLAYER_LOGIN")
 advance(3)
 

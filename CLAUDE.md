@@ -17,7 +17,7 @@ CurseForge install or this clone, chosen with `scripts/switch-addons.ps1 dev|cur
 - Releases happen by pushing an annotated `v*` tag (`-alpha` / `-beta` suffix sets the CurseForge release type, the
   tag message is the changelog; the workflow needs the `CF_API_KEY` secret). Only push a tag when the user asks: it
   publishes to CurseForge.
-- `RavenquillExpedition_CraftAdvisor` ships. Its recipe data in `Data/` is maintained by hand: no generator, and no
+- `RavenquillExpedition_Workshop` ships. Its recipe data in `Data/` is maintained by hand: no generator, and no
   addon other than Auctionator may be needed at runtime or to build or test it (SimGear only for the optional score
   tests). `dev/harness_data.lua` checks the data.
 - Tests: `bash scripts/run-tests.sh [lua-binary]` (Lua 5.4): harnesses, luacheck (if installed), architecture

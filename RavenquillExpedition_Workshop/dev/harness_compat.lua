@@ -27,7 +27,7 @@ end
 NewWorld()
 
 local Files = dofile(DEV .. "files.lua")
-local CA = "RavenquillExpedition_CraftAdvisor"
+local CA = "RavenquillExpedition_Workshop"
 local FILES = Files.kitFiles(Files.list({ except = { "Data/Sources.lua", "Data/ExtraSources.lua", "Auction.lua",
   "RecipeSources.lua", "UI" } }))
 local LEGACY = Files.kitFiles({ "Data/Leatherworking.lua", "dev/fixtures/compat_0.2.0/Core.lua", "dev/fixtures/compat_0.2.0/Sync.lua" })
@@ -69,11 +69,11 @@ local function NewClient(name, gear, opts)
         assert(chan == "GUILD", "non-GUILD send: " .. tostring(chan))
         return send(prefix, msg, chan)
       end
-      env.RavenquillExpeditionCraftDB = {}
+      env.RavenquillExpeditionWorkshopDB = {}
     end })
   c.GCA = c.ns[CA].GCA
-  c.setDB = function(db) c.env.RavenquillExpeditionCraftDB = db end
-  c.getDB = function() return c.env.RavenquillExpeditionCraftDB end
+  c.setDB = function(db) c.env.RavenquillExpeditionWorkshopDB = db end
+  c.getDB = function() return c.env.RavenquillExpeditionWorkshopDB end
   return c
 end
 

@@ -6,7 +6,7 @@ local L = GS.OverviewL
 local KNOWN_ADDONS = {
   { module = "Highlights", addon = "RavenquillExpedition_Highlights", slash = "hl", icon = "Interface\\Icons\\INV_Misc_Note_01" },
   { module = "Map", addon = "RavenquillExpedition_Map", slash = "map", icon = "Interface\\Icons\\INV_Misc_Map_01" },
-  { module = "Craft", addon = "RavenquillExpedition_CraftAdvisor", slash = "craft", title = L.CRAFT_TITLE,
+  { module = "Craft", addon = "RavenquillExpedition_Workshop", slash = "craft", title = L.CRAFT_TITLE,
     icon = "Interface\\Icons\\Trade_BlackSmithing" },
   { module = "Rabenfutter", addon = "RavenquillExpedition_Rabenfutter", slash = "futter", icon = "Interface\\Icons\\Ability_Rogue_FeignDeath" },
 }

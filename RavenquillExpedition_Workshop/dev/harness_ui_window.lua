@@ -224,7 +224,7 @@ do
   b = show(d)
   b.crafted:SetChecked(true); b.crafted._scripts.OnClick(b.crafted)
   local mark = GCA:CraftedMark("Bud Stone", "Leatherworking", 3762)
-  check(mark and mark.item == 4244 and env.RavenquillExpeditionCraftDB.crafted[GCA.charKey]["Bud Stone"].Leatherworking[3762] == mark,
+  check(mark and mark.item == 4244 and env.RavenquillExpeditionWorkshopDB.crafted[GCA.charKey]["Bud Stone"].Leatherworking[3762] == mark,
     "ticking stores the mark in SavedVariables (per character)")
   b = show(d)
   check(b.crafted._checked == true, "box shows the mark after a refresh")
@@ -232,7 +232,7 @@ do
   check(H.tip[1] == "Crafted" and tipText():find("Crafted for Bud Stone", 1, true) and tipText():find("wearing it", 1, true),
     "box tooltip = the label as title + the explanation")
   b.crafted:SetChecked(false); b.crafted._scripts.OnClick(b.crafted)
-  check(GCA:CraftedMark("Bud Stone", "Leatherworking", 3762) == nil and env.RavenquillExpeditionCraftDB.crafted[GCA.charKey]["Bud Stone"] == nil,
+  check(GCA:CraftedMark("Bud Stone", "Leatherworking", 3762) == nil and env.RavenquillExpeditionWorkshopDB.crafted[GCA.charKey]["Bud Stone"] == nil,
     "unticking removes the mark (and empty tables)")
   b = show(fakeSug({ kind = "enchant", enchant = { enchant = 247, name = "Minor Agility" }, item = { name = "Bracers" }, slot = 9,
     cand = { spellID = 7779, enchant = true, recipe = { skill = 80, src = "trainer", r = {} } } }))

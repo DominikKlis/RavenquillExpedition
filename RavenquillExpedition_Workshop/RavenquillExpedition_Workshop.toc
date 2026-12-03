@@ -7,9 +7,9 @@
 ## Version: 0.15.0-beta
 ## Dependencies: RavenquillExpedition
 ## OptionalDeps: Auctionator
-## SavedVariables: RavenquillExpeditionCraftDB
+## SavedVariables: RavenquillExpeditionWorkshopDB
 ## IconTexture: Interface\Icons\Trade_BlackSmithing
-## AddonCompartmentFunc: RavenquillExpedition_CraftAdvisor_OnCompartmentClick
+## AddonCompartmentFunc: RavenquillExpedition_Workshop_OnCompartmentClick
 
 Locales\enUS.lua
 Locales\deDE.lua

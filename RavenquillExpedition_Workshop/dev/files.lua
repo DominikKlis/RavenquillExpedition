@@ -2,7 +2,7 @@ local DEV = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("[^/\\]*$", ""))
 if DEV == "" then DEV = "./" end
 local ROOT = DEV .. "../"
 local TocFiles = dofile(ROOT .. "../RavenquillExpedition/dev/toc.lua")
-local ADDON = "RavenquillExpedition_CraftAdvisor"
+local ADDON = "RavenquillExpedition_Workshop"
 
 local F = { ROOT = ROOT }
 local GROUPS = {

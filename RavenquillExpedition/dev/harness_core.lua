@@ -244,10 +244,10 @@ fire("PLAYER_GUILD_UPDATE")
 fire("GUILD_ROSTER_UPDATE")
 check(RQ:MaxLevel() == 60, "MaxLevel")
 
-section("Wire helpers (byte-compatible with Map's and CraftAdvisor's own)")
+section("Wire helpers (byte-compatible with Map's and Workshop's own)")
 local W = RQ.Wire
 check(W.b36(0) == "0" and W.b36(46655) == "zzz" and W.b36(-5) == "0" and W.b36(1800000000) == "tro8w0", "b36 (Map's form, negatives -> 0)")
-check(W.b36s(-37) == "-11" and W.b36s(35) == "z", "b36s (CraftAdvisor's form, '-' for negatives)")
+check(W.b36s(-37) == "-11" and W.b36s(35) == "z", "b36s (Workshop's form, '-' for negatives)")
 check(W.n36("zzz") == 46655 and W.n36("ZZ") == nil and W.n36("ZZ", true) == 1295 and W.n36("123456789") == nil and W.n36("") == nil,
   "n36 strict / loose, max 8 digits")
 local parts = W.Split("a;;b;")

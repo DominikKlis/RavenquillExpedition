@@ -1,7 +1,7 @@
 local ROOT = (arg[0]:gsub("[^/\\]*$", "")) .. "../"
 local Kit = dofile(ROOT .. "../RavenquillExpedition/dev/testkit.lua")
 local check, section = Kit.check, Kit.section
-local CA = "RavenquillExpedition_CraftAdvisor"
+local CA = "RavenquillExpedition_Workshop"
 local Files = dofile(ROOT .. "dev/files.lua")
 local FILES = Files.kitFiles(Files.list({ except = { "Data/Sources.lua", "Data/ExtraSources.lua", "Sync", "RecipeSources.lua", "UI" } }))
 

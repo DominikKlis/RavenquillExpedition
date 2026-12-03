@@ -41,7 +41,7 @@ local bus = Kit.Bus(sched)
 bus.latency = 0.2
 local sendResult
 
-local CA = "RavenquillExpedition_CraftAdvisor"
+local CA = "RavenquillExpedition_Workshop"
 local Files = dofile(ROOT .. "dev/files.lua")
 local FILES = Files.kitFiles(Files.list({ except = { "Data/Sources.lua", "Data/ExtraSources.lua", "Auction.lua", "RecipeSources.lua", "UI" } }))
 
@@ -108,7 +108,7 @@ local function NewClient(name, gear, db, opts)
       if sendResult then local r = sendResult(msg, kc); if r ~= nil and r ~= 0 then return r end end
       return send(prefix, msg, chan)
     end
-    env.RavenquillExpeditionCraftDB = db
+    env.RavenquillExpeditionWorkshopDB = db
     if opts.files then kc.newFrame = function() return setmetatable({ _scripts = {}, _events = {} }, LegacyFrame) end end
   end })
   local ns = c.ns[CA]

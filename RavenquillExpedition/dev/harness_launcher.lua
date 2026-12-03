@@ -26,7 +26,7 @@ local me = Kit.Client(sched, nil, "Me Smith", { guild = "Die Gilde", epoch = 180
     if template == "ButtonFrameTemplate" then error("no template in mock") end
     return create(otype, name, parent, template)
   end
-  env.RavenquillExpeditionCraftDB = { settings = { minimapAngle = 200 } }
+  env.RavenquillExpeditionWorkshopDB = { settings = { minimapAngle = 200 } }
 end })
 local env, coreNS, RQ, fire, tip = me.env, me.coreNs, me.RQ, me.fire, me.tip
 local Minimap = env.Minimap
@@ -63,9 +63,9 @@ fire("PLAYER_LOGIN")
 section("Settings: one-time copy of the Craft Advisor's button")
 local s = env.RavenquillExpeditionDB.launcher
 check(type(s) == "table" and s.angle == 200 and not s.dragged and not s.hide, "launcher settings copied from the old Craft Advisor button (angle 200)")
-env.RavenquillExpeditionCraftDB.settings.minimapHide = true
+env.RavenquillExpeditionWorkshopDB.settings.minimapHide = true
 check(RQ:LauncherSettings() == s and not s.hide, "copied once: later changes to the old settings don't matter")
-env.RavenquillExpeditionCraftDB.settings.minimapHide = nil
+env.RavenquillExpeditionWorkshopDB.settings.minimapHide = nil
 
 section("Placement")
 local btn = coreNS.LauncherButton()
