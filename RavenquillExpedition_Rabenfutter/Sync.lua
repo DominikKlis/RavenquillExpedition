@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-local K, L = ns.K, ns.L
+local K = ns.K
 local GS = RavenquillExpedition
 
 local C = { ASK_DELAY = 15, ASK_JITTER = 20, ASK_WAIT = 180, NEXT_PAGE = 5, ANSWER_MIN = 3, ANSWER_JITTER = 20,
@@ -119,9 +119,7 @@ ch:On("ask", function(sender, m)
 end)
 
 local function Announce(sender, m)
-  if not K.settings.announce then return end
-  if m.note ~= "" then return K:PrintGuild(L.GUILD_ADDED:format(sender, m.who, m.note)) end
-  K:PrintGuild(L.GUILD_ADDED_PLAIN:format(sender, m.who))
+  if K.settings.announce then K:GuildAdded(sender, m.who, m.note) end
 end
 
 ch:On("e", function(sender, m)
