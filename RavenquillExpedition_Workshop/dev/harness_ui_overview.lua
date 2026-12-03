@@ -1,0 +1,134 @@
+local H = dofile((arg[0]:gsub("[^/\\]*$", "")) .. "uikit.lua")
+local env, GCA, check, section, advance = H.env, H.GCA, H.check, H.section, H.advance
+local plain, captureTip, tipText = H.plain, H.captureTip, H.tipText
+H.lateGlobals()
+
+local roster = { { "Alice Wren", "MAGE", true }, { "Bob Marsh", "WARRIOR", false }, { "Cora Vale", "HUNTER", true },
+  { "Dan Reed", "PRIEST", true }, { "Eve Lark", "ROGUE", false }, { "Finn Moss", "DRUID", true } }
+env.GetNumGuildMembers = function() return #roster end
+env.GetGuildRosterInfo = function(i)
+  local r = roster[i]
+  if r then return r[1], "Member", 1, 40, r[2], "Zone", "", "", r[3], 0, r[2] end
+end
+GCA.RQ:ReadRoster()
+GCA.RequestCrafters = function() end
+
+GCA:StoreCrafter("Alice Wren", 100, { Leatherworking = { rank = 300, ids = { 3762, 2160 } }, Enchanting = { rank = 225, ids = { 7779 } } })
+GCA:StoreCrafter("Bob Marsh", 100, { Leatherworking = { rank = 250, ids = { 3762, 2153 } } })
+GCA:StoreCrafter("Cora Vale", 100, { Tailoring = { rank = 120, ids = { 9999999 } }, Engineering = { rank = 200, ids = { 9999998 } } })
+GCA:StoreCrafter("Dan Reed", 100, { Leatherworking = { rank = 280, ids = { 3762 } }, Engineering = { rank = 275, ids = { 9999998 } } })
+GCA:StoreCrafter("Eve Lark", 100, { Leatherworking = { rank = 150, ids = { 3762 } }, Engineering = { rank = 100, ids = { 9999998 } } })
+GCA:StoreCrafter("Finn Moss", 100, { Leatherworking = { rank = 200, ids = { 3762 } }, Engineering = { rank = 50, ids = { 9999998 } } })
+advance(1)
+
+local UIx = GCA.UI
+local function open()
+  UIx.frame = nil
+  UIx:Toggle(); advance(1)
+  UIx = GCA.UI
+  UIx.tabs[2]._scripts.OnClick(UIx.tabs[2])
+end
+local function tabOf(id)
+  for _, b in ipairs(UIx.profTabs.tabs) do
+    if b.def.id == id then return b end
+  end
+end
+local function cardOf(prof)
+  for _, c in ipairs(UIx.overviewPage.cards) do
+    if c.prof == prof then return c end
+  end
+end
+local function rowNames(card)
+  local out = {}
+  for _, row in ipairs(card.rows) do
+    if row.name._text ~= "" then out[#out + 1] = row.name._text .. "=" .. row.rank._text end
+  end
+  return table.concat(out, ",")
+end
+local function crafterKeys()
+  local out = {}
+  for _, d in ipairs(UIx.crafterList.data or {}) do
+    if d.rowKind == nil then out[#out + 1] = d.key end
+  end
+  return table.concat(out, ",")
+end
+
+section("The commission view opens on the overview, with side tabs on the window's right edge")
+open()
+check(UIx.view == "commission" and UIx.crafterView._shown, "the 'Get crafted' tab shows the commission view")
+check(UIx.commissionTab == "overview" and UIx.overviewPage._shown and not UIx.crafterInset._shown and not UIx.crafterDetail._shown,
+  "the overview replaces the crafter list and the recipe panel")
+local ids = {}
+for i, b in ipairs(UIx.profTabs.tabs) do ids[i] = b.def.id end
+check(table.concat(ids, ",") == "overview,all,Leatherworking,Blacksmithing,Tailoring,Engineering,Enchanting,Alchemy,Cooking,FirstAid",
+  "tabs: Overview, All, then every profession in order: " .. table.concat(ids, ","))
+check(UIx.profTabs:IsVisible() and tabOf("overview").selected._shown and not tabOf("all").selected._shown,
+  "the tabs are visible and Overview is selected")
+check(tabOf("overview").icon._tex == "Interface\\Icons\\INV_Misc_Book_09" and tabOf("all").icon._tex == "Interface\\Icons\\INV_Misc_Note_01"
+  and tabOf("Cooking").icon._tex == "Interface\\Icons\\INV_Misc_Food_15", "tab icons: book, note, the profession icons")
+
+section("A profession tab is disabled exactly when no guildmate has it")
+local disabled = {}
+for _, b in ipairs(UIx.profTabs.tabs) do
+  if not b:IsEnabled() then disabled[#disabled + 1] = b.def.id end
+end
+check(table.concat(disabled, ",") == "Blacksmithing,Alchemy,Cooking,FirstAid", "disabled: " .. table.concat(disabled, ","))
+check(tabOf("Blacksmithing").icon._SetDesaturated[1] == true and tabOf("Leatherworking").icon._SetDesaturated[1] == false,
+  "a disabled tab's icon is grey")
+captureTip(); tabOf("Leatherworking")._scripts.OnEnter(tabOf("Leatherworking"))
+check(tipText() == "Leatherworking\n5 guildmates share their recipes", "tab tooltip: name and how many share it: " .. tipText())
+captureTip(); tabOf("Blacksmithing")._scripts.OnEnter(tabOf("Blacksmithing"))
+check(tipText() == "Blacksmithing\nNobody in the guild shares this profession", "disabled tab tooltip: " .. tipText())
+
+section("Overview cards: crafters sorted by rank, four rows at most")
+local profs = {}
+for i, c in ipairs(UIx.overviewPage.cards) do profs[i] = c.prof end
+check(table.concat(profs, ",") == "Leatherworking,Blacksmithing,Tailoring,Engineering,Enchanting,Alchemy,Cooking,FirstAid",
+  "one card per profession, the primary ones first: " .. table.concat(profs, ","))
+local lw, eng, bs = cardOf("Leatherworking"), cardOf("Engineering"), cardOf("Blacksmithing")
+check(rowNames(lw) == "Alice Wren=300,Dan Reed=280,Bob Marsh=250" and lw.more._shown and lw.more._text == "+2 more",
+  "five crafters: the best three and '+2 more': " .. rowNames(lw) .. " / " .. tostring(lw.more._text))
+check(rowNames(eng) == "Dan Reed=275,Cora Vale=200,Eve Lark=100,Finn Moss=50" and not eng.more._shown,
+  "four crafters: all four rows, no '+N more': " .. rowNames(eng))
+check(plain(lw.bar.text._text) == "Leatherworking 300/300" and plain(eng.bar.text._text) == "Engineering 275/300",
+  "the bar names the profession and the guild's best rank")
+check(lw.rows[3].name._alpha == UIx.OVERVIEW.OFFLINE_ALPHA and lw.rows[1].name._alpha == 1
+  and lw.rows[1].status._tex == "Interface\\FriendsFrame\\StatusIcon-Online" and lw.rows[3].status._tex == "Interface\\FriendsFrame\\StatusIcon-Offline",
+  "offline crafters are dimmed with the offline status icon")
+check(bs.empty._shown and plain(bs.empty._text) == "Nobody in the guild has this profession" and rowNames(bs) == ""
+  and plain(bs.bar.text._text) == "Blacksmithing 0/300" and not bs:IsEnabled(), "a profession nobody has: its card says so")
+check(lw.rows[1].spec._text == "", "no specialization known yet: the column stays empty")
+local cw, ch = lw._w, lw._h
+local sameSize = true
+for _, c in ipairs(UIx.overviewPage.cards) do sameSize = sameSize and c._w == cw and c._h == ch end
+check(sameSize and cw > 0 and ch > 0, "every card has the same size: " .. cw .. "x" .. ch)
+
+section("Hovering a card lists every crafter; clicking it opens that profession")
+captureTip(); lw._scripts.OnEnter(lw)
+local tip = plain(tipText())
+check(H.tip[1] == "Leatherworking" and select(2, tip:gsub(" | ", "")) == 5 and tip:find("Eve Lark | 150", 1, true)
+  and H.tip[#H.tip] == "<Click to see the recipes>", "card tooltip: every crafter with rank, then the click hint: " .. tip:gsub("\n", " / "))
+lw._scripts.OnClick(lw)
+check(UIx.commissionTab == "Leatherworking" and tabOf("Leatherworking").selected._shown and not tabOf("overview").selected._shown
+  and not UIx.overviewPage._shown and UIx.crafterInset._shown, "the click selects the Leatherworking tab and shows the lists")
+
+section("A profession tab filters the crafters and the recipes")
+check(crafterKeys() == "Alice Wren,Dan Reed,Finn Moss,Bob Marsh,Eve Lark", "only leatherworkers on the left: " .. crafterKeys())
+check(plain(UIx.crafterSub._text) == "Crafters: 5 (3 online)  ·  recipes: 3", "only Leatherworking recipes: " .. plain(UIx.crafterSub._text))
+local allTab = tabOf("all")
+allTab._scripts.OnClick(allTab)
+check(crafterKeys() == "Alice Wren,Cora Vale,Dan Reed,Finn Moss,Bob Marsh,Eve Lark", "All: every crafter: " .. crafterKeys())
+check(plain(UIx.crafterSub._text) == "Crafters: 6 (4 online)  ·  recipes: 4", "All: every recipe: " .. plain(UIx.crafterSub._text))
+
+section("The tabs belong to the commission view only")
+UIx:SetView("make", "member")
+check(not UIx.profTabs:IsVisible(), "the Craft view has no side tabs")
+UIx:SetView("commission")
+check(UIx.profTabs:IsVisible(), "back on 'Get crafted' they show again")
+UIx.frame:Hide()
+UIx.frame:Show(); advance(1)
+UIx:SetView("commission")
+check(UIx.commissionTab == "overview" and UIx.overviewPage._shown, "reopening the window starts on the overview again")
+
+check((UIx.errorCount or 0) == 0, "no error reported")
+H.finish()

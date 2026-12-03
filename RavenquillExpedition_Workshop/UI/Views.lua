@@ -141,6 +141,7 @@ end
 function UI:ResetView()
   self.view = GCA:HasCraftingProfession() and UI.DEFAULT_VIEW or UI.NO_PROFESSION_VIEW
   self.scope = UI.DEFAULT_SCOPE
+  UI.commissionTab = UI.OVERVIEW_TAB
 end
 
 function UI:SetView(view, scope)

@@ -188,6 +188,7 @@ function ns.SideTab(f, prev, onClick)
   ns.Tip(b, function() return b.title or "" end)
   return b
 end
+GS.SideTab = ns.SideTab
 
 local copy
 local function CopyBox()
