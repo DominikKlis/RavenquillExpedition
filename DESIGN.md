@@ -4,17 +4,15 @@ Every window, panel and control in the suite should feel like part of the game.
 
 - **Copy first.** Before designing or building a window, find the Blizzard frame that does the same job and copy its
   layout, sizes, fonts and atlases.
-- **Inherit Blizzard templates** where they exist: `ButtonFrameTemplate`, `UIPanelButtonTemplate`,
-  `PanelTabButtonTemplate`, side tabs, rank bars and so on. Rebuild a template with its own atlases and sizes only when
-  it brings behaviour we can't use (spell buttons, secure code).
+- **Inherit Blizzard templates** where they exist. Rebuild a template with its own atlases and sizes only when it
+  brings behaviour we can't use (spell buttons, secure code).
 - **Invent a component only when no Blizzard one fits**, and build it from Blizzard atlases and fonts too.
 - No CSS or hand-drawn imitations, and no textures cropped from screenshots.
 
-## Tabs
+## Use components the way Blizzard does
 
-- Bottom tabs (`PanelTabButtonTemplate`) switch a window's main views.
-- Side tabs (`common-sidetab`) switch icon categories, as in the spellbook and the `/rq` overview.
-- Text tabs inside a frame are for two or three short sub-views.
+Pick a component the way Blizzard would for the same job, and look at how Blizzard's own windows use it. A control
+should mean in our windows what it means in theirs.
 
 ## The game files are the reference
 
