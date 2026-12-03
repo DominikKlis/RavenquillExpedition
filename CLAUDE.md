@@ -43,4 +43,13 @@ CurseForge install or this clone, chosen with `scripts/switch-addons.ps1 dev|cur
   log, BugGrabber errors and FrameXML.log (`--runs`, `--cat <prefix>`; `WOW_DIR` overrides the game folder). Don't
   edit addon files while the user is logging in.
 - Options go into the `/rq` overview, not chat commands. Player-facing text in English and German locale files.
+- **Every UI looks and feels like Blizzard's own.** Before designing or building a window, find the Blizzard frame
+  that does the same job and copy its layout, sizes, fonts and atlases. Inherit Blizzard templates where they exist
+  (`ButtonFrameTemplate`, `UIPanelButtonTemplate`, `PanelTabButtonTemplate`, side tabs, rank bars, ...). Rebuild a
+  template with its own atlases and sizes only when it brings behaviour we can't use (spell buttons, secure code).
+  Invent a component only when no Blizzard one fits, and build it from Blizzard atlases and fonts too. No CSS or
+  hand-drawn imitations, no textures cropped from screenshots.
+- The game files are the reference. `RavenquillExpedition/dev/preview/art.py` and its `casc` module read atlases,
+  textures, fonts and FrameXML from the installed client (`wowf`). Forever loads the `Camelot` variants of
+  Blizzard's addons and the `-c60` atlases. Mockups in `designs/` use those extracted textures and FrameXML sizes.
 - Say what you verified (with file:line or test output) and what you could not test, e.g. anything in game.
