@@ -282,19 +282,68 @@ check(not ka:IsListed("Quiet Quinn") and not Asked(a), "the option turns it off"
 ka:Option("killers").set(true)
 
 do
-  local GS, traced = a.env.RavenquillExpedition, {}
-  local trace = GS.Trace
-  GS.Trace = function(_, cat, msg) if cat == "rf.death" then traced[#traced + 1] = msg end end
-  Die(a, "Bert Hill")
-  Die(a, "Mob Boss", { guid = "Creature-0-3" })
-  a.instance = true
-  Die(a, "Arena Andy")
-  a.instance = false
-  GS.Trace = trace
-  local all = table.concat(traced, " / ")
-  check(#traced == 5 and traced[1]:find("^recap %d+, now %d+: %d+ Kristallr") and traced[1]:find("Bert Hill Player%-2%-99")
-    and traced[2] == "skip: killer is in the guild" and traced[4] == "skip: no player hit in the last seconds"
-    and traced[5] == "skip: in an instance", "every death tells the dev log what the recap held and why no one was offered (" .. all .. ")")
+  local GS = a.env.RavenquillExpedition
+  local function Traced(fn)
+    local lines, trace = {}, GS.Trace
+    GS.Trace = function(_, cat, msg) if cat == "rf.death" then lines[#lines + 1] = msg end end
+    fn()
+    GS.Trace = trace
+    return lines, table.concat(lines, " / ")
+  end
+  local function Has(lines, pattern)
+    for _, traced in ipairs(lines) do if traced:find(pattern) then return true end end
+    return false
+  end
+
+  local lines, all = Traced(function()
+    Die(a, "Bert Hill")
+    Die(a, "Mob Boss", { guid = "Creature-0-3" })
+    a.instance = true
+    Die(a, "Arena Andy", { noRecap = true })
+    a.instance = false
+  end)
+  check(#lines == 9 and lines[1]:find("^recap %d+, now %d+, 2 events$") and lines[2]:find("^event 1: %d+ Kristallr")
+    and lines[3]:find("^event 2: %d+ Bert Hill Player%-2%-99$") and lines[4] == "skip: killer is in the guild"
+    and lines[8] == "skip: no player hit in the last seconds" and lines[9] == "skip: in an instance",
+    "every death tells the dev log each recap event and why no one was offered (" .. all .. ")")
+
+  lines, all = Traced(function() Die(a, "Stale Sam", { noRecap = true }) end)
+  check(#lines == 1 and lines[1]:find("^no new death recap after recap %d+$"),
+    "a death without a new recap says so in the dev log (" .. all .. ")")
+
+  local now = a.env.time()
+  local mob = "Creature-0-5250-0-3104-61-0000ABCDEF"
+  a.recaps[#a.recaps + 1] = {
+    { timestamp = now, sourceGUID = mob .. "1", sourceName = "Kristallrückenbasilisk" },
+    { timestamp = now, sourceGUID = mob .. "2", sourceName = "Kristallrückenbasilisk" },
+    { timestamp = now, sourceGUID = mob .. "3", sourceName = "Kristallrückenbasilisk" },
+    { timestamp = now - 1, sourceGUID = "Player-4395-0A1B2C3D", sourceName = "Bert Hill" },
+  }
+  lines, all = Traced(function() Die(a, nil, { noRecap = true }) end)
+  local longest = 0
+  for _, traced in ipairs(lines) do longest = math.max(longest, #traced) end
+  check(longest <= 120 and Has(lines, "Bert Hill Player%-4395%-0A1B2C3D$"),
+    "with real-length GUIDs every line fits the dev log's 120 characters, the player hit included (" .. all .. ")")
+
+  local SECRET = {}
+  a.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+  a.recaps[#a.recaps + 1] = { { timestamp = a.env.time(), sourceGUID = SECRET, sourceName = SECRET } }
+  lines, all = Traced(function() Die(a, nil, { noRecap = true }) end)
+  a.env.issecretvalue = nil
+  check(Has(lines, "^event 1: %d+ <secret> <secret>$") and not Has(lines, "nil"),
+    "hidden recap fields show as <secret>, not as missing (" .. all .. ")")
+end
+
+do
+  local guild = a.guild
+  a.guild = nil
+  local printed = #a.printed
+  ka:Mark("Lone Larry", "")
+  a.guild = guild
+  local text = a.printed[printed + 1] and a.printed[printed + 1].text or ""
+  check(text:find("Lone Larry is now on the list.", 1, true) and not a.printedMatch("put Lone Larry on the list"),
+    "without a guild a new mark is your own line, not a guild line nobody got")
+  ka:Unmark("Lone Larry")
 end
 
 section("Right-click menu and note popup")

@@ -116,7 +116,7 @@ function K:Mark(key, note, info)
   if not key or GS:IsMe(key) then return end
   local fresh = not self:IsListed(key)
   local e = self:Write(key, true, note, info)
-  if fresh and self.settings.share then self:GuildAdded(GS:PlayerKey(), key, e.note) else self:Print(L.ADDED:format(key)) end
+  if fresh and self.settings.share and GS:GuildKey() then self:GuildAdded(GS:PlayerKey(), key, e.note) else self:Print(L.ADDED:format(key)) end
   return e
 end
 

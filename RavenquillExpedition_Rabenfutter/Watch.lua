@@ -130,15 +130,19 @@ end
 
 local function Why(msg) GS:Trace("rf.death", msg) end
 
-local function RecapEvent(e)
-  return ("%s %s %s%s"):format(tostring(Plain(e.timestamp)), tostring(Plain(e.sourceName)), tostring(Plain(e.sourceGUID)),
+local function Shown(v)
+  if GS.IsSecret(v) then return "<secret>" end
+  return tostring(v)
+end
+
+local function RecapEvent(i, e)
+  return ("event %d: %s %s %s%s"):format(i, Shown(e.timestamp), Shown(e.sourceName), Shown(e.sourceGUID),
     GS.Bool(e.hideCaster) and " hidden" or "")
 end
 
-local function RecapLine(events)
-  local out = {}
-  for i, e in ipairs(events) do out[i] = RecapEvent(e) end
-  return ("recap %d, now %d: %s"):format(W.recap, GS:Now(), table.concat(out, " | "))
+local function TraceRecap(events)
+  Why(("recap %d, now %d, %d events"):format(W.recap, GS:Now(), #events))
+  for i, e in ipairs(events) do Why(RecapEvent(i, e)) end
 end
 
 local function SkipReason(key, newest)
@@ -152,7 +156,7 @@ function K:ReadRecap()
   local events = NewRecap()
   if not events then return Why("no new death recap after recap " .. W.recap) end
   local newest, key, guid = KillerOf(events)
-  Why(RecapLine(events))
+  TraceRecap(events)
   local skip = SkipReason(key, newest)
   if skip then return Why("skip: " .. skip) end
   Why("killer: " .. key)
