@@ -103,7 +103,6 @@ WithinGameLimits("all of the above")
 sched:advance(60)
 for _ = 1, C.GUILD_BURST - 1 do a.env.C_ChatInfo.SendAddonMessage("OtherAddon", "x", "GUILD") end
 local countBefore = #ownEvt()
-t0 = sched.t
 Send(a, "after-small-burst")
 sched:advance(INSTANT)
 local last = ownEvt()[countBefore + 1]
@@ -136,7 +135,7 @@ sched:advance(120)
 check(r1 == "delivered" and r2 == "delivered", "two identical messages: both echoed (" .. tostring(r1) .. ", " .. tostring(r2) .. ")")
 
 section("A refused send holds back only its own prefix")
-sched, bus, a, b = Kit.Two()
+sched, bus, a = Kit.Two()
 local refusedA, triesA = true, 0
 local passSend = a.env.C_ChatInfo.SendAddonMessage
 a.env.C_ChatInfo.SendAddonMessage = function(prefix, ...)
@@ -157,7 +156,7 @@ local outA = SentSince(t0)
 check(#outA == 3 and outA[2].msg == "a1" and outA[3].msg == "a2", "once the game takes it, A's messages follow in their order")
 
 section("A boss fight locks every addon message (code 11): one probe at a time, all of it goes out when the fight ends")
-sched, bus, a, b = Kit.Two()
+sched, bus, a = Kit.Two()
 local attempts = 0
 local lockedSend = a.env.C_ChatInfo.SendAddonMessage
 a.env.C_ChatInfo.SendAddonMessage = function(...)
@@ -581,17 +580,17 @@ check(#old.errors == 0 and #old.printed == oldPrinted and oldFromNew == 1,
 
 do
 local RELEASED_INTAKE = 15
-local P3 = { "TstA", "TstB", "TstC" }
+local LOGIN_PREFIXES = { "TstA", "TstB", "TstC" }
 local function LoginQueue(c, tag)
-  for i = 1, 27 do SendOn(c, P3[(i - 1) % 3 + 1], tag .. i) end
+  for i = 1, 27 do SendOn(c, LOGIN_PREFIXES[(i - 1) % 3 + 1], tag .. i) end
 end
-local function RQE1Burst(c, tag, n)
+local function RQE1Burst(c, tag, count)
   local ch = c.newModule("Burst" .. tag):NewChannel({ tag = tag, version = 1 })
   ch:Define("m", { fields = { { "i", "int" } } })
-  for i = 1, n do ch:Send("m", { i = i }) end
+  for i = 1, count do ch:Send("m", { i = i }) end
 end
-local function Since(onBus, who, t0, pred)
-  return onBus:sentBy(who, function(e) return e.t >= t0 and (not pred or pred(e)) end)
+local function Since(onBus, who, from, pred)
+  return onBus:sentBy(who, function(e) return e.t >= from and (not pred or pred(e)) end)
 end
 local function Drained(list) return list[#list] and list[#list].t - list[1].t or math.huge end
 
@@ -607,17 +606,17 @@ elder.RQ:SendGuild("X", "hallo")
 schedM:advance(70)
 check(sender.RQ:IsPeer("Alt Frau"), "precondition: the new client has heard the old one (the 0.2.0 fixture, reading "
   .. RELEASED_INTAKE .. " per sender per minute like every release up to 0.14.3)")
-local elderBefore, t0 = elder.RQ.Comm.received, schedM.t
+local elderBefore, start = elder.RQ.Comm.received, schedM.t
 RQE1Burst(sender, "TB", 27)
 schedM:advance(6)
-check(#Since(busM, "Neu Mann", t0) == RELEASED_INTAKE,
-  ("27 queued: the first %d go out as fast as the game allows (%d within 6 s)"):format(RELEASED_INTAKE, #Since(busM, "Neu Mann", t0)))
+check(#Since(busM, "Neu Mann", start) == RELEASED_INTAKE,
+  ("27 queued: the first %d go out as fast as the game allows (%d within 6 s)"):format(RELEASED_INTAKE, #Since(busM, "Neu Mann", start)))
 schedM:advance(50)
-check(#Since(busM, "Neu Mann", t0) == RELEASED_INTAKE, "the rest wait while the old guildmate is online")
+check(#Since(busM, "Neu Mann", start) == RELEASED_INTAKE, "the rest wait while the old guildmate is online")
 schedM:advance(120)
-local burst = Since(busM, "Neu Mann", t0, OnPrefix("RQE1"))
-check(#burst == 27 and burst[RELEASED_INTAKE + 1].t - burst[1].t >= 60,
-  ("all 27 go out, the 16th %.1f s after the first"):format(burst[RELEASED_INTAKE + 1] and burst[RELEASED_INTAKE + 1].t - burst[1].t or -1))
+local firstBurst = Since(busM, "Neu Mann", start, OnPrefix("RQE1"))
+check(#firstBurst == 27 and firstBurst[RELEASED_INTAKE + 1].t - firstBurst[1].t >= 60,
+  ("all 27 go out, the 16th %.1f s after the first"):format(firstBurst[RELEASED_INTAKE + 1] and firstBurst[RELEASED_INTAKE + 1].t - firstBurst[1].t or -1))
 check(elder.RQ.Comm.received - elderBefore == 27,
   ("the old client reads all 27, none dropped by its intake limit (%d)"):format(elder.RQ.Comm.received - elderBefore))
 check(busM:maxPer(60, "Neu Mann") <= RELEASED_INTAKE,
@@ -641,9 +640,9 @@ elder.online = false
 sender.fire("GUILD_ROSTER_UPDATE")
 local offAt = schedM.t
 schedM:advance(C.IDLE_TICK + 3)
-local after = Since(busM, "Neu Mann", t1, OnPrefix("RQE1"))
-check(#after == 27 and after[27].t - offAt <= C.IDLE_TICK + 3,
-  ("the old guildmate goes offline: the cap lifts, all 27 out %.1f s later"):format(after[27] and after[27].t - offAt or -1))
+local released = Since(busM, "Neu Mann", t1, OnPrefix("RQE1"))
+check(#released == 27 and released[27].t - offAt <= C.IDLE_TICK + 3,
+  ("the old guildmate goes offline: the cap lifts, all 27 out %.1f s later"):format(released[27] and released[27].t - offAt or -1))
 check(#sender.errors + #elder.errors == 0, "no Lua errors (" .. tostring(sender.errors[1] or elder.errors[1]) .. ")")
 end
 

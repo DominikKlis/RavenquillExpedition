@@ -227,17 +227,17 @@ function GS:NotePeerIntake(key, perMinute)
   if intakes then intakes[key] = perMinute end
 end
 
-local function MightBeOnline(key, rosterRead)
+local function MightBeOnline(key, rosterKnown)
   local member = GS:RosterEntry(key)
-  return not rosterRead or (member and member.online)
+  return not rosterKnown or (member and member.online)
 end
 
 function GS:IntakeCap(onUnknown)
   local peers, legacy = self:Peers(), self.CommConst.LEGACY_INTAKE_PER_MIN
   if not peers then return legacy end
-  local intakes, now, rosterRead, cap = self:PeerIntakes(), self:Now(), next(self.roster) ~= nil, math.huge
+  local intakes, now, rosterKnown, cap = self:PeerIntakes(), self:Now(), next(self.roster) ~= nil, math.huge
   for key, t in pairs(peers) do
-    if FreshPeer(t, now) and not self:IsMe(key) and MightBeOnline(key, rosterRead) then
+    if FreshPeer(t, now) and not self:IsMe(key) and MightBeOnline(key, rosterKnown) then
       if not intakes[key] and onUnknown then onUnknown(key) end
       cap = math.min(cap, intakes[key] or legacy)
     end
