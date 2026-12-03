@@ -3,7 +3,7 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
-local C = { KILL_WINDOW = 10, RECAP_DELAY = 1, RECAP_FRESH = 60, RECAP_SCAN = 50, NAMEPLATES = 40, RAID_WARNING_SOUND = 8959 }
+local C = { KILL_WINDOW = 10, RECAP_DELAY = 1, RECAP_FRESH = 60, NAMEPLATES = 40, RAID_WARNING_SOUND = 8959 }
 local W = { lastAlert = {}, recap = 0, races = nil, offers = {}, offerCount = 0 }
 local LINK = "RavenquillRabenfutter"
 K.watch = W
@@ -60,15 +60,21 @@ end
 
 local function Stamp(e) return Plain(e.timestamp, "number") or 0 end
 
+local function Newest(events)
+  local newest = 0
+  for _, e in ipairs(events) do newest = math.max(newest, Stamp(e)) end
+  return newest
+end
+
 local function NewRecap()
   local R = C_DeathRecap
-  if type(R) ~= "table" then return end
-  local id, last = W.recap, W.recap + C.RECAP_SCAN
-  while id < last and GS.Bool(SafeCall(R.HasRecapEvents, id + 1)) do id = id + 1 end
-  if id == W.recap then return end
-  W.recap = id
-  local events = SafeCall(R.GetRecapEvents, id)
-  return type(events) == "table" and events or nil
+  if type(R) ~= "table" or not GS.Bool(SafeCall(R.HasRecapEvents)) then return end
+  local events = SafeCall(R.GetRecapEvents)
+  if type(events) ~= "table" or not events[1] then return end
+  local newest = Newest(events)
+  if newest <= W.recap then return end
+  W.recap = newest
+  return events
 end
 
 local function PlayerHit(e, me, newest)
@@ -79,8 +85,7 @@ local function PlayerHit(e, me, newest)
 end
 
 local function KillerOf(events)
-  local me, newest = Plain(SafeCall(UnitGUID, "player"), "string"), 0
-  for _, e in ipairs(events) do newest = math.max(newest, Stamp(e)) end
+  local me, newest = Plain(SafeCall(UnitGUID, "player"), "string"), Newest(events)
   local best, name, guid = -1, nil, nil
   for _, e in ipairs(events) do
     local t, who, from = PlayerHit(e, me, newest)
@@ -141,7 +146,7 @@ local function RecapEvent(i, e)
 end
 
 local function TraceRecap(events)
-  Why(("recap %d, now %d, %d events"):format(W.recap, GS:Now(), #events))
+  Why(("recap of %.1f, now %d, %d events"):format(W.recap, GS:Now(), #events))
   for i, e in ipairs(events) do Why(RecapEvent(i, e)) end
 end
 
@@ -154,7 +159,7 @@ end
 
 function K:ReadRecap()
   local events = NewRecap()
-  if not events then return Why("no new death recap after recap " .. W.recap) end
+  if not events then return Why(("no new death recap since the one of %.1f"):format(W.recap)) end
   local newest, key, guid = KillerOf(events)
   TraceRecap(events)
   local skip = SkipReason(key, newest)

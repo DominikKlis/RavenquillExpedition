@@ -41,9 +41,12 @@ local function World(env, c)
   env.RaidNotice_AddMessage = function(_, text) c.banners[#c.banners + 1] = text end
   env.GetRealZoneText = function() return c.zone end
   c.recaps = {}
+  local function LatestId() return #c.recaps > 0 and 29 + #c.recaps or nil end
   env.C_DeathRecap = {
-    HasRecapEvents = function(id) return c.recaps[id] ~= nil end,
-    GetRecapEvents = function(id) return c.recaps[id] end,
+    HasRecapEvents = function(id) return LatestId() ~= nil and (id == nil or id == LatestId()) end,
+    GetRecapEvents = function(id)
+      if LatestId() and (id == nil or id == LatestId()) then return c.recaps[#c.recaps] end
+    end,
   }
   env.EventRegistry = { RegisterCallback = function(_, event, fn) if event == "SetItemRef" then c.itemRef = fn end end }
   env.StaticPopupDialogs = {}
@@ -302,13 +305,13 @@ do
     Die(a, "Arena Andy", { noRecap = true })
     a.instance = false
   end)
-  check(#lines == 9 and lines[1]:find("^recap %d+, now %d+, 2 events$") and lines[2]:find("^event 1: %d+ Kristallr")
+  check(#lines == 9 and lines[1]:find("^recap of %d+%.%d, now %d+, 2 events$") and lines[2]:find("^event 1: %d+ Kristallr")
     and lines[3]:find("^event 2: %d+ Bert Hill Player%-2%-99$") and lines[4] == "skip: killer is in the guild"
     and lines[8] == "skip: no player hit in the last seconds" and lines[9] == "skip: in an instance",
     "every death tells the dev log each recap event and why no one was offered (" .. all .. ")")
 
   lines, all = Traced(function() Die(a, "Stale Sam", { noRecap = true }) end)
-  check(#lines == 1 and lines[1]:find("^no new death recap after recap %d+$"),
+  check(#lines == 1 and lines[1]:find("^no new death recap since the one of %d+%.%d$"),
     "a death without a new recap says so in the dev log (" .. all .. ")")
 
   local now = a.env.time()
