@@ -21,6 +21,14 @@ GCA:StoreCrafter("Eve Lark", 100, { Leatherworking = { rank = 150, ids = { 3762 
 GCA:StoreCrafter("Finn Moss", 100, { Leatherworking = { rank = 200, ids = { 3762 } }, Engineering = { rank = 50, ids = { 9999998 } } })
 advance(1)
 
+local atlasInfo = env.C_Texture.GetAtlasInfo
+env.C_Texture.GetAtlasInfo = function(name)
+  if tostring(name):match("^Skillbar_") then
+    return { width = 1712, height = 1020, file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
+  end
+  return atlasInfo(name)
+end
+
 local UIx = GCA.UI
 local function open()
   UIx.frame = nil
@@ -102,6 +110,24 @@ local cw, ch = lw._w, lw._h
 local sameSize = true
 for _, c in ipairs(UIx.overviewPage.cards) do sameSize = sameSize and c._w == cw and c._h == ch end
 check(sameSize and cw > 0 and ch > 0, "every card has the same size: " .. cw .. "x" .. ch)
+
+section("Rank bars: Blizzard's flipbook fill, full width at once, played once per opening")
+local function trackW(card) return card.barW - 9 end
+local function plays(card) return card.bar.anim and card.bar.anim._plays or 0 end
+check(lw.bar.barKind == "atlas" and lw.bar.fill._atlas == "Skillbar_Fill_Flipbook_Leatherworking"
+  and eng.bar.fill._atlas == "Skillbar_Fill_Flipbook_Engineering", "the bar fill is the profession's flipbook atlas")
+check(lw.bar.clip and lw.bar.clip._w == trackW(lw) and lw.bar.fill._shown,
+  "a full bar is filled across the whole track as soon as the overview shows: " .. tostring(lw.bar.clip and lw.bar.clip._w) .. " of " .. trackW(lw))
+check(math.abs(eng.bar.clip._w - trackW(eng) * 275 / 300) < 0.01, "275/300 fills 275/300 of the track: " .. eng.bar.clip._w)
+check(not bs.bar.fill._shown and plays(bs) == 0, "a profession nobody has: an empty bar, nothing played")
+check(plays(lw) == 1 and plays(eng) == 1, "opening the overview plays each bar's flipbook once")
+check(lw.bar.flare._atlas == "Skillbar_Flare_Leatherworking" and not lw.bar.flare._shown and eng.bar.flare._shown,
+  "the flare marks the fill's end, hidden on a full bar")
+UIx:RefreshCrafters()
+check(plays(lw) == 1, "a refresh while it stays open does not replay it")
+tabOf("all")._scripts.OnClick(tabOf("all"))
+tabOf("overview")._scripts.OnClick(tabOf("overview"))
+check(plays(lw) == 2 and lw.bar.clip._w == trackW(lw), "showing the overview again replays it, still full")
 
 section("Hovering a card lists every crafter; clicking it opens that profession")
 captureTip(); lw._scripts.OnEnter(lw)

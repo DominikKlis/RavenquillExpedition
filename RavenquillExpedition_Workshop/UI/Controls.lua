@@ -383,6 +383,17 @@ function Picker.SetAtlasSkill(self, ratio, rank, maxRank, prof, trackW)
   self.flare:SetShown(ratio > 0 and ratio < 1 and self.flareAtlas ~= nil and fill ~= nil)
 end
 
+function UI.BuildRankFill(owner, track, trackW, prof)
+  if UI.RankBarAtlases(prof) then return Picker.AtlasBar(owner, track, trackW) end
+  Picker.PlainFill(owner, track, false, nil)
+end
+
+function UI.PaintRankFill(owner, ratio, rank, maxRank, prof, trackW)
+  if owner.barKind == "atlas" then return Picker.SetAtlasSkill(owner, ratio, rank, maxRank, prof, trackW) end
+  owner.fill:SetWidth(math.max(1, trackW * ratio))
+  owner.fill:SetShown(ratio > 0)
+end
+
 function Picker.AddSkillMethods(btn, trackW)
   function btn:SetSkill(text, rank, maxRank, prof)
     self.label:SetText(text)

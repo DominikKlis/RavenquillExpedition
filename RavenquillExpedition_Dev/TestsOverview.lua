@@ -20,6 +20,7 @@ local function OverviewAtlases(UI, gca)
   for _, p in ipairs(gca.PROFESSIONS) do
     names[#names + 1] = UI.OverviewCardAtlas(p.key)
     names[#names + 1] = UI.OverviewFillAtlas(p.key)
+    names[#names + 1] = UI.RANKBAR.flare .. p.key
   end
   return names
 end
@@ -35,10 +36,16 @@ local function ReportArt(t, UI, gca)
   end
 end
 
+local function BarLine(bar)
+  local clipW = bar.clip and bar.clip:GetWidth() or 0
+  local playing = bar.anim and bar.anim:IsPlaying() and "playing" or "still"
+  return ("bar %s, fill %.0f of %.0f px, %s"):format(tostring(bar.barKind), clipW, bar.track:GetWidth() or 0, playing)
+end
+
 local function ReportCards(t, UI)
   for _, card in ipairs(UI.overviewPage.cards) do
-    t:note(("%s: '%s', %d shown, %s, art %s"):format(card.prof, tostring(card.bar.text:GetText()), #(card.shown or {}),
-      card.moreCount > 0 and ("+" .. card.moreCount) or "no more", card.bg.GetAtlas and card.bg:GetAtlas() or "fallback"))
+    t:note(("%s: '%s', %d shown, %s, art %s, %s"):format(card.prof, tostring(card.bar.text:GetText()), #(card.shown or {}),
+      card.moreCount > 0 and ("+" .. card.moreCount) or "no more", card.bg.GetAtlas and card.bg:GetAtlas() or "fallback", BarLine(card.bar)))
   end
 end
 

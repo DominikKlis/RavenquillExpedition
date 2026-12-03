@@ -2,15 +2,15 @@ local ADDON, ns = ...
 local GCA, L = ns.GCA, ns.L
 local UI = GCA.UI
 local P = UI.P
-local Label, ProfName, Hex, ClassColor = P.Label, P.ProfName, P.Hex, P.ClassColor
+local Label, ProfName, Hex, ClassColor, NativeFont = P.Label, P.ProfName, P.Hex, P.ClassColor, P.NativeFont
 local SetAtlasSafe = P.SetAtlasSafe
 local PANEL_TOP, PANEL_BOTTOM = P.PANEL_TOP, P.PANEL_BOTTOM
 
 local O = {
   GAP = 3, COLS = 2, ROWS_SHOWN = 4, MAX_RANK = 300,
-  SLOT = 34, ICON = 28, BAR_H = 20, TABLE_TOP = -54, ROW_H = 14, STATUS = 9,
+  SLOT = 34, ICON = 28, BAR_H = 29, FILL_H = 18, FILL_LEFT = 2, FILL_TOP = -3, FILL_RIGHT = 7, TABLE_TOP = -54, ROW_H = 14, STATUS = 9,
   NAME_X = 31, NAME_W = 150, SPEC_W = 92, RANK_W = 24, COL_GAP = 8,
-  FILL_FRAME_W = 428, FILL_FRAME_H = 34, OFFLINE_ALPHA = 0.62, HOVER_ALPHA = 0.28,
+  OFFLINE_ALPHA = 0.62, HOVER_ALPHA = 0.28,
   STATUS_ICON = { [true] = "Interface\\FriendsFrame\\StatusIcon-Online", [false] = "Interface\\FriendsFrame\\StatusIcon-Offline" },
   SECONDARY = { Cooking = true, FirstAid = true },
   GENERIC_ART_TC = { 0.04, 0.96, 0.42, 0.95 }, GENERIC_ART_ASPECT = 1.42,
@@ -96,44 +96,39 @@ function Card.Bar(card, prof)
   bar.bg = bar:CreateTexture(nil, "BACKGROUND")
   bar.bg:SetAllPoints(bar)
   if not SetAtlasSafe(bar.bg, "Profession-ProgressBar-BG") then bar.bg:SetColorTexture(0, 0, 0, 0.5) end
-  bar.fill = bar:CreateTexture(nil, "ARTWORK")
-  bar.fill:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, -3)
-  bar.fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 2, 4)
-  bar.fillTC = Card.FillCoords(bar.fill, prof)
-  bar.frame = bar:CreateTexture(nil, "OVERLAY")
+  bar.track = CreateFrame("Frame", nil, bar)
+  bar.track:SetPoint("TOPLEFT", bar, "TOPLEFT", O.FILL_LEFT, O.FILL_TOP)
+  bar.track:SetSize(1, O.FILL_H)
+  UI.BuildRankFill(bar, bar.track, 1, prof)
+  local top = CreateFrame("Frame", nil, bar)
+  top:SetAllPoints(bar)
+  if top.SetFrameLevel and bar.GetFrameLevel then top:SetFrameLevel((bar:GetFrameLevel() or 0) + 3) end
+  bar.frame = top:CreateTexture(nil, "ARTWORK")
   bar.frame:SetAllPoints(bar)
   if not SetAtlasSafe(bar.frame, "Profession-ProgressBar-frame") then bar.frame:Hide() end
-  bar.text = Label(bar, "GameFontHighlightSmall")
-  bar.text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+  bar.text = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  NativeFont(bar.text, "Number12FontOutline")
+  bar.text:SetPoint("CENTER", bar.track, "CENTER", 0, 0)
   card.bar = bar
 end
 
-local function Coord(info, key, default)
-  local v = info[key]
-  return type(v) == "number" and v or default
-end
-
-function Card.FillCoords(tex, prof)
-  local atlas = FillAtlas(prof)
-  if not SetAtlasSafe(tex, atlas) then
-    UI.Skin(tex, "skillBar")
-    return { 0, 1, 0, 1 }
-  end
-  local info = C_Texture.GetAtlasInfo(atlas)
-  local l, r = Coord(info, "leftTexCoord", 0), Coord(info, "rightTexCoord", 1)
-  local t, b = Coord(info, "topTexCoord", 0), Coord(info, "bottomTexCoord", 1)
-  local fw = (r - l) * math.min(1, O.FILL_FRAME_W / (tonumber(info.width) or O.FILL_FRAME_W))
-  local fh = (b - t) * math.min(1, O.FILL_FRAME_H / (tonumber(info.height) or O.FILL_FRAME_H))
-  return { l, l + fw, t, t + fh }
+local function TrackWidth(card)
+  return math.max(1, (card.barW or 0) - O.FILL_LEFT - O.FILL_RIGHT)
 end
 
 function Card.PaintBar(card)
-  local bar, ratio = card.bar, card.ratio or 0
-  local trackW = math.max(1, (card.barW or 0) - 9)
-  local tc = bar.fillTC
-  bar.fill:SetShown(ratio > 0)
-  bar.fill:SetWidth(math.max(1, trackW * ratio))
-  bar.fill:SetTexCoord(tc[1], tc[1] + (tc[2] - tc[1]) * math.max(ratio, 0.001), tc[3], tc[4])
+  if not card.barW then return end
+  local bar, trackW = card.bar, TrackWidth(card)
+  bar.track:SetWidth(trackW)
+  if bar.clip then
+    bar.fill:SetWidth(trackW)
+    bar.fill:GetParent():SetWidth(trackW)
+  end
+  UI.PaintRankFill(bar, card.ratio or 0, card.best or 0, O.MAX_RANK, card.prof, trackW)
+end
+
+function Card.Replay(card)
+  card.bar.animKey = nil
 end
 
 function Card.Row(card, i)
@@ -210,6 +205,9 @@ function UI.CreateOverview(parent)
   page.cards = {}
   for i, p in ipairs(GCA.PROFESSIONS) do page.cards[i] = NewCard(page, p.key) end
   page:Hide()
+  page:SetScript("OnShow", function(self)
+    for _, card in ipairs(self.cards) do Card.Replay(card) end
+  end)
   return page
 end
 
@@ -251,6 +249,7 @@ local function PaintCard(card, roster)
   local shown, more = UI.OverviewRows(people)
   card.people, card.shown, card.moreCount = people, shown, more
   local best = people[1] and people[1].rank or 0
+  card.best = best
   card.ratio = math.max(0, math.min(1, best / O.MAX_RANK))
   card.bar.text:SetText(string.format(L.PROF_SKILL, ProfName(card.prof), best, O.MAX_RANK))
   Card.PaintBar(card)

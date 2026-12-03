@@ -37,6 +37,7 @@ for _, m in ipairs({ "SetTexCoord", "SetVertexColor", "SetDesaturated", "SetJust
   "SetOrientation", "SetMinMaxValues", "SetValueStep", "SetObeyStepOnDrag", "SetThumbTexture",
   "SetWordWrap", "SetMaxLines", "SetNonSpaceWrap", "SetClipsChildren", "SetAutoFocus", "SetMaxLetters", "ClearFocus",
   "SetCursorPosition",
+  "SetFlipBookRows", "SetFlipBookColumns", "SetFlipBookFrames", "SetDuration", "SetLooping",
   "SetBlendMode", "EnableMouseWheel", "SetDrawLayer", "SetCheckedTexture", "SetDisabledCheckedTexture" }) do
   Frame[m] = function(self, ...) self["_" .. m] = { ... } end
 end
@@ -93,6 +94,14 @@ function Frame:HookScript(ev, fn)
   self._scripts[ev] = function(...) if old then old(...) end fn(...) end
 end
 function Frame:CreateTexture() local t = Tex(); t._parent = self; return t end
+function Frame:CreateAnimationGroup()
+  local ag = New("AnimationGroup", self)
+  ag._plays = 0
+  ag.CreateAnimation = function(g, kind) local a = New("Animation", g); a._kind = kind; g._anim = a; return a end
+  ag.Play = function(g) g._plays = g._plays + 1 end
+  ag.Stop = function(g) g._stops = (g._stops or 0) + 1 end
+  return ag
+end
 function Frame:CreateFontString() local t = New("FontString"); t._parent = self; return t end
 function Frame:SetFrameStrata(s) self._strata = s end
 function Frame:GetFrameStrata() return self._strata end
