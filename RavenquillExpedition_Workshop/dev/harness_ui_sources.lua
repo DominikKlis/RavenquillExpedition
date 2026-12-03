@@ -410,7 +410,10 @@ do
   local origInfo = env.C_Texture.GetAtlasInfo
   env.C_Texture.GetAtlasInfo = function(name)
     local i = origInfo(name)
-    if i and name:find("^Skillbar_") then i.leftTexCoord, i.rightTexCoord, i.topTexCoord, i.bottomTexCoord = 0.1, 0.9, 0, 1 end
+    if i and name:find("^Skillbar_") then
+      i.leftTexCoord, i.rightTexCoord, i.topTexCoord, i.bottomTexCoord = 0.1, 0.9, 0, 1
+      i.width, i.height = 1712, 1020
+    end
     if name == "Skillbar_Fill_Flipbook_Tailoring" then return { width = 1, height = 1, file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end
     return i
   end
