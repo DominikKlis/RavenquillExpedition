@@ -145,14 +145,21 @@ Login("Anna Stone", copy(GEAR[1]), { seed = 7 })
 sched:advance(5)
 Login("Bert Hill", copy(GEAR[2]), { seed = 11 })
 sched:advance(900)
-local seen = {}
+local seen, board = {}, {}
 for _, e in ipairs(bus.log) do
   local f = { Kit.strsplit(";", e.msg) }
   if f[1] == "G" then f[5] = "<ts>" elseif f[1] == "S" then f[3] = "<ts>" end
-  if e.prefix ~= "RQEIntake1" then seen[#seen + 1] = ("%s|%s"):format(e.sender, table.concat(f, ";")) end
+  if f[1] == "WB" then
+    board[#board + 1] = ("%s|%s"):format(e.sender, e.msg)
+  elseif e.prefix ~= "RQEIntake1" then
+    seen[#seen + 1] = ("%s|%s"):format(e.sender, table.concat(f, ";"))
+  end
 end
 check(#seen > 0, ("scenario sent %d messages in %d s"):format(#seen, sched.t - t0))
 gold:compare("ca.scenario", seen, check, Golden.WireBySender)
+table.sort(board)
+check(table.concat(board, ",") == "Anna Stone|WB;1;ask;0,Bert Hill|WB;1;ask;0",
+  "the order board adds one catch-up ask per client and nothing else: " .. table.concat(board, ","))
 
 section("SavedVariables layer: old shapes load into the same tables as before")
 local function splitLines(s) local out = {} for l in (s .. "\n"):gmatch("(.-)\n") do out[#out + 1] = l end return out end
@@ -194,7 +201,7 @@ local guild = withOrders.getDB().guilds["Die Gilde@Forever"]
 check(withOrders.getDB().v == 4 and guild.orders == nil and guild.keep[1] == 1,
   "a 0.10 SavedVariables file loads without its orders table and keeps the rest of the guild's data")
 local Bert = Login("Bert Hill", copy(GEAR[2]))
-sched:advance(30)
+sched:advance(300)
 local receivedBefore = tonumber(Bert.RQ:CommStatus():match("received (%d+)"))
 for _, msg in ipairs({ "CO;1;o;Anna Stone;abc;Bert Hill;4l;2wi;requested;18", "CO;1;k;Anna Stone;abc;requested" }) do
   Bert.fire("CHAT_MSG_ADDON", "RQE1", msg, "GUILD", "Anna Stone-Realm")
