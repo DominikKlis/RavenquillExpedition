@@ -99,3 +99,51 @@ Dev:Register("craft.overview", function(t)
   if not wasShown then rawget(_G, "RavenquillExpeditionCraftFrame"):Hide() end
   t:done()
 end, 20)
+
+local PROBE_STEP, PROBE_END = 0.1, 3
+
+local function FrameOf(bar)
+  local tc = bar.stillTC
+  local ulx, uly, _, _, _, _, lrx, lry = bar.fill:GetTexCoord()
+  if not (tc and ulx) then return "?" end
+  local fw, fh = tc[2] - tc[1], tc[4] - tc[3]
+  return ("%.3f,%.3f-%.3f,%.3f ~ %.1fx%.1f frames"):format(ulx, uly, lrx, lry, (lrx - ulx) / fw, (lry - uly) / fh)
+end
+
+local function ProbeLine(at, card)
+  local bar = card.bar
+  local playing = bar.anim and bar.anim:IsPlaying() and "playing" or "still"
+  return ("%.1fs %s: %s, shown %s, alpha %.2f, fill %.0fx%.0f, clip %.0f, %s"):format(at, card.prof, playing,
+    tostring(bar.fill:IsVisible()), bar.fill:GetAlpha(), bar.fill:GetWidth() or 0, bar.fill:GetHeight() or 0,
+    bar.clip and bar.clip:GetWidth() or 0, FrameOf(bar))
+end
+
+local function ProbeCards(UI)
+  local out = {}
+  for _, card in ipairs(UI.overviewPage.cards) do
+    if card.prof == "Leatherworking" or card.prof == "Blacksmithing" then out[#out + 1] = card end
+  end
+  return out
+end
+
+Dev:Register("craft.rankbar", function(t)
+  local gca = RQ:GetModule("Craft")
+  if not (gca and gca.db and gca.UI) then t:note("Workshop not loaded") t:done() return end
+  if InCombatLockdown() then t:note("in combat: skipped") t:done() return end
+  local UI = gca.UI
+  gca:Open()
+  UI:SetView("commission")
+  local tab = EnabledProfTab(UI)
+  if tab then tab:Click() end
+  UI.profTabs.tabs[1]:Click()
+  local cards = ProbeCards(UI)
+  local start = GetTime()
+  local function Sample()
+    local at = GetTime() - start
+    for _, card in ipairs(cards) do t:note(ProbeLine(at, card)) end
+    if at < PROBE_END then return t:after(PROBE_STEP, Sample) end
+    t:ok(#cards > 0, ("sampled %d bars for %.1f s"):format(#cards, at))
+    t:done()
+  end
+  Sample()
+end, 15)
