@@ -2,15 +2,49 @@ local ADDON, ns = ...
 local GS = ns.GS
 local C = GS.CommConst
 
-local heard, onlineSince = {}, {}
+local heard, onlineSince, intakeHeardAt, askedAbout = {}, {}, {}, {}
 local helloAt
 local answer = "idle"
+local intakeSaid, intakeAnswerDue, intakeCheckDue = false, false, false
 
 local channel = ns.ModuleProto.NewChannel({ name = "core" }, { tag = "V" })
 channel:Define("v", { fields = { { "ver", "text", 24 } } })
 channel:Define("p", { fields = {} })
 channel:Define("q", { fields = {} })
 channel:Define("r", { fields = { { "ver", "text", 24 } } })
+
+local intake = ns.ModuleProto.NewRawChannel({ name = "core" }, { prefix = "RQEIntake1", lane = "state" })
+
+local function AnswerIntake()
+  if intakeAnswerDue then return end
+  intakeAnswerDue = true
+  intake:Send(tostring(C.INTAKE_PER_MIN), { onResult = function() intakeAnswerDue = false end })
+end
+
+intake:OnMessage(function(sender, text)
+  local perMinute, ask = text:match("^(%d+)(%??)$")
+  if not perMinute then return end
+  intakeHeardAt[sender] = GetTime()
+  GS:NotePeerIntake(sender, math.max(tonumber(perMinute), C.LEGACY_INTAKE_PER_MIN))
+  if ask == "?" then AnswerIntake() end
+end)
+
+local function SayIntake(ask)
+  intake:Send(C.INTAKE_PER_MIN .. (ask and "?" or ""), { onResult = function(status)
+    if status == "dropped" then C_Timer.After(C.VERSION_RETRY, function() GS:Call(SayIntake, ask) end) end
+  end })
+end
+
+local function UnaskedIntakes()
+  local fresh = false
+  GS:IntakeCap(function(key) if not askedAbout[key] then askedAbout[key], fresh = true, true end end)
+  return fresh
+end
+
+local function AskUnknownIntakes()
+  intakeCheckDue = false
+  if UnaskedIntakes() then SayIntake(true) end
+end
 
 local SendReply
 local function ReplyAfter(delay)
@@ -28,6 +62,7 @@ end
 
 channel:On("v", function(sender, msg)
   GS:NotePeerVersion(sender, msg.ver)
+  if GetTime() - (intakeHeardAt[sender] or -math.huge) > C.REPLY_WINDOW then GS:NotePeerIntake(sender, nil) end
   if answer == "idle" then ReplyAfter(math.random() * C.REPLY_JITTER) end
   GS:Call(ns.GoalHello)
 end)
@@ -76,13 +111,20 @@ function GS:OnLoginPresence()
   end)
 end
 
-function ns.NoteHeard(key) heard[key] = true end
+function ns.NoteHeard(key)
+  if heard[key] then return end
+  heard[key] = true
+  if not intakeSaid or intakeCheckDue then return end
+  intakeCheckDue = true
+  C_Timer.After(C.INTAKE_ASK_DELAY, function() GS:Call(AskUnknownIntakes) end)
+end
 
 function ns.ForgetPresence() heard, onlineSince, helloAt = {}, {}, nil end
 
 function ns.NoteOnline(roster)
   local now = GetTime()
   for key, e in pairs(roster) do onlineSince[key] = e.online and (onlineSince[key] or now) or nil end
+  if GS.loggedIn and not intakeSaid then intakeSaid = true; SayIntake(UnaskedIntakes()) end
 end
 
 local INSTANCE_MAPS = { 30, 33, 34, 36, 43, 47, 48, 70, 90, 109, 129, 189, 209, 229, 230, 249, 289, 309, 329, 349,

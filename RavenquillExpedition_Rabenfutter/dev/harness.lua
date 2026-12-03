@@ -121,7 +121,11 @@ check(relays <= Count(ka:Store()) + 2, ("one guildmate answered (%d relays for %
 local st = kc:GuildStore("sync")
 check(bus:count(function(e) return e.msg:find("^RF;1;done;Cora Vale;40;") end) >= 1, "the first answer stopped after a page of 40")
 check(st.ready == true and type(st.upto) == "number" and st.upto > 0, "Cora is caught up and may answer others now")
-check(bus:maxPer(60, "Anna Stone") <= 15 and bus:maxPer(60, "Bert Hill") <= 15, "within the suite's send budget")
+local function WithinGameLimits(who)
+  local over, busiest = bus:overGameLimits(who)
+  return over == 0 and busiest <= Kit.GAME.CHANNEL_PER_SECOND
+end
+check(WithinGameLimits("Anna Stone") and WithinGameLimits("Bert Hill"), "within the game's send limits (per prefix and per second)")
 
 section("Logging in again asks only for what is new")
 local asks = bus:count(function(e) return e.sender == "Cora Vale" and e.msg:find("^RF;1;ask;") end)

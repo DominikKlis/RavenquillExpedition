@@ -346,8 +346,10 @@ advance(120)
 check(sent(t0, "Dora Field", "R;") == 1 and #setTimes(t0, "Bert Hill") == 0, "a fresh asker: Bert (no profession) stays quiet")
 
 section("Pacing: nobody sent more than the core's budget allows (4 per 60 s, 22 per 600 s)")
-local w60, w600 = 0, 0
-for _, g in ipairs(GUILD) do w60, w600 = math.max(w60, bus:maxPer(60, g.name)), math.max(w600, bus:maxPer(600, g.name)) end
+local w60, w600, WITHOUT_INTAKE = 0, 0, { GCAdv1 = true, RQE1 = true }
+for _, g in ipairs(GUILD) do
+  w60, w600 = math.max(w60, bus:maxPer(60, g.name, WITHOUT_INTAKE)), math.max(w600, bus:maxPer(600, g.name, WITHOUT_INTAKE))
+end
 check(w60 <= 4 and w600 <= 22, ("max messages by one client: %d in any 60 s, %d in any 600 s"):format(w60, w600))
 
 section("Only a gathering profession: a clean login with no profession preselected")

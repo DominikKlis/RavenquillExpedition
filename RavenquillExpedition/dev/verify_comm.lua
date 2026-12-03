@@ -14,6 +14,7 @@ local ACTIONS = {
   { id = "I", say = "the player enters or leaves an instance (PLAYER_ENTERING_WORLD)" },
   { id = "K", say = "the player enters or leaves combat (PLAYER_REGEN_ENABLED on leaving)" },
   { id = "T", say = "the server starts or stops throttling SendAddonMessage (returns 3)" },
+  { id = "X", say = "a boss encounter starts or ends: every send returns 11 until ENCOUNTER_END" },
   { id = "L", say = "guild chat starts or stops losing our messages (no echo comes back)" },
   { id = "F", say = "another addon sends a guild addon message" },
   { id = "H", say = "a guildmate announces its version (the core answers once, jittered)" },
@@ -113,6 +114,7 @@ local DO = {
   I = function(w) Toggle(w, "instance", "PLAYER_ENTERING_WORLD") end,
   K = function(w) Toggle(w, "combat", w.c.combat and "PLAYER_REGEN_ENABLED" or nil) end,
   T = function(w) Toggle(w, "throttle") end,
+  X = function(w) Toggle(w, "lockdown", w.c.lockdown and "ENCOUNTER_END" or nil) end,
   L = function(w) w.lossy = not w.lossy end,
   F = function(w) w.c.env.C_ChatInfo.SendAddonMessage("OtherAddon", "x", "GUILD") end,
   H = function(w) w.c.fire("CHAT_MSG_ADDON", "RQE1", "V;1;v;0.10.0-beta", "GUILD", "Bert Hill-Realm") end,
@@ -124,7 +126,7 @@ local function Step(w, id)
 end
 
 local function Settle(w)
-  w.c.instance, w.c.combat, w.c.throttle, w.lossy = false, false, false, false
+  w.c.instance, w.c.combat, w.c.throttle, w.c.lockdown, w.lossy = false, false, false, false, false
   w.sched:advance(SETTLE_SECONDS)
 end
 
@@ -142,10 +144,11 @@ local function CheckErrors(w, phase)
 end
 
 local function CheckRate(w, phase)
-  local C = w.c.RQ.CommConst
-  local cap = C.BURST + 60 * C.RATE
-  local most = w.bus:maxPer(60, ME, PREFIXES)
-  if most > cap then return ("%d of our messages within 60 s, cap is %d %s"):format(most, cap, phase) end
+  local over, busiest = w.bus:overGameLimits(ME, PREFIXES)
+  if over > 0 then return ("%d of our messages over the game's %d per prefix (+1/s) %s"):format(over, Kit.GAME.PREFIX_BURST, phase) end
+  if busiest > Kit.GAME.CHANNEL_PER_SECOND then
+    return ("%d of our messages within one second, the game drops more than %d %s"):format(busiest, Kit.GAME.CHANNEL_PER_SECOND, phase)
+  end
 end
 
 local function CheckSafety(w, phase)
@@ -199,7 +202,7 @@ local function Report(seq, reenter, why)
   io.write("callbacks: ", reenter and "resend from inside onResult/onDrop (once)" or "record only", "\n")
   io.write("steps (", table.concat(seq, " "), "):\n")
   for i, id in ipairs(seq) do io.write(("  %2d. %s\n"):format(i, BY_ID[id].say)) end
-  io.write("  then: instance, combat, throttle and loss clear; ", SETTLE_SECONDS, " s pass\n")
+  io.write("  then: instance, combat, throttle, lockdown and loss clear; ", SETTLE_SECONDS, " s pass\n")
 end
 
 local function Fail(seq, reenter)

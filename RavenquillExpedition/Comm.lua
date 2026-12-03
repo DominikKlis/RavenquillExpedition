@@ -8,36 +8,31 @@ GS.COMM_PREFIX = PREFIX
 
 local C = {
   MAX_MSG = W.MAX_MSG,
-  BURST = 3, RATE = 1 / 5,
+  PREFIX_BURST = 10, PREFIX_RATE = 1,
+  GUILD_BURST = 10, GUILD_RATE = 8,
   SLOW_RATE = 1 / 300,
-  BUSY_HEARD = 20,
-  HEARD_PER_SENDER = 4,
-  INTAKE_PER_MIN = 15,
-  INTAKE_STATE_PER_MIN = 15,
-  ECHO_TIMEOUT = 120,
-  SLOW_AFTER_LOSSES = 2,
-  QUEUE_MAX = 40,
-  QUEUE_MAX_WAIT = 1800,
-  RECORD_MAX_WAIT = 300,
-  RECORD_MAX_AGE = 600,
-  HOLD_THROTTLED = 30,
-  STATE_QUIET = 4,
-  STATE_MAX_60 = 10,
-  STARVE = 30,
+  TICK = 0.1, IDLE_TICK = 5, RETRY = 1, LOCK_PROBE = 2,
+  BUSY_HEARD = 20, HEARD_PER_SENDER = 4,
+  INTAKE_STATE_PER_MIN = 15, LEGACY_INTAKE_PER_MIN = 15, INTAKE_WINDOW = 60, DELIVERY_SPREAD = 2, INTAKE_ASK_DELAY = 5,
+  ECHO_TIMEOUT = 120, SLOW_AFTER_LOSSES = 2, HOLD_THROTTLED = 5,
+  QUEUE_MAX = 40, QUEUE_MAX_WAIT = 1800, RECORD_MAX_WAIT = 300, RECORD_MAX_AGE = 600,
+  STATE_QUIET = 4, STATE_MAX_60 = 10,
   VERSION_DELAY = 30, VERSION_JITTER = 60, VERSION_RETRY = 60,
   REPLY_JITTER = 60, REPLY_WINDOW = 150, VERSION_ASK_EVERY = 300,
 }
+C.INTAKE_PER_MIN = C.GUILD_BURST + 60 * C.GUILD_RATE
 GS.CommConst = C
+local LOCKDOWN = "waiting for the boss fight to end"
 
 local S = {
-  q = {},
-  records = {},
-  tokens = C.BURST, tokenAt = nil,
+  q = {}, records = {},
+  guild = { tokens = C.GUILD_BURST },
+  buckets = {},
   hold = 0,
   heard = {},
   intake = {},
   inflight = {},
-  sends = {},
+  sends = {}, mine = {},
   prefixes = {},
   tags = {},
   sent = 0, received = 0, echoed = 0, lost = 0, foreign = 0, dropped = 0,
@@ -46,32 +41,47 @@ GS.Comm = S
 
 local function Result(cb, status) if cb then GS:Call(cb, status) end end
 
-local function Rate() return S.slow and C.SLOW_RATE or C.RATE end
-local function Refill(now)
-  S.tokens = math.min(C.BURST, S.tokens + (now - (S.tokenAt or now)) * Rate())
-  S.tokenAt = now
+local function Fill(bucket, now, burst, rate)
+  bucket.tokens = math.min(burst, bucket.tokens + (now - (bucket.at or now)) * rate)
+  bucket.at = now
+  return bucket
+end
+
+local function Take(bucket, floor) bucket.tokens = math.min(bucket.tokens, math.max(floor, bucket.tokens - 1)) end
+
+local function GuildRate() return S.slow and C.SLOW_RATE or C.GUILD_RATE end
+local function Refill(now) return Fill(S.guild, now, C.GUILD_BURST, GuildRate()) end
+
+local function PrefixBucket(prefix, now)
+  S.buckets[prefix] = S.buckets[prefix] or { tokens = C.PREFIX_BURST }
+  return Fill(S.buckets[prefix], now, C.PREFIX_BURST, C.PREFIX_RATE)
+end
+
+local function Spend(prefix, now)
+  Take(PrefixBucket(prefix, now), -1)
+  Take(Refill(now), -1)
 end
 
 local function CanSend()
   if not GS.loggedIn then return false, "not logged in" end
-  if GS:InInstance() then return false, "instance" end
-  if InCombatLockdown and Plain(SafeCall(InCombatLockdown)) then return false, "combat" end
   if not Plain(SafeCall(IsInGuild)) then return false, "not in a guild" end
   return true
 end
-function GS:CanSend() return CanSend() end
 
-local Note
-local sending = false
-local function SendRaw(prefix, msg)
-  if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return "error" end
-  sending = true
-  local ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix, msg, "GUILD")
-  sending = false
-  Note(S.sends, GetTime())
+local function CanSendOptional()
+  if GS:InInstance() then return false, "instance" end
+  if InCombatLockdown and Plain(SafeCall(InCombatLockdown)) then return false, "combat" end
+  return CanSend()
+end
+function GS:CanSend() return CanSendOptional() end
+
+local function WireLabel(prefix, text) return prefix == PREFIX and text or (prefix .. " " .. text) end
+
+local function SendResult(ok, res)
   if not ok then return "error" end
   if res == nil or res == true or res == 0 then return "ok" end
   if res == 3 or res == 8 then return "throttled" end
+  if res == 11 then return "lockdown" end
   return "error"
 end
 
@@ -85,9 +95,24 @@ local function Prune(list, window, now)
 end
 GS.PruneTimes = Prune
 
-Note = function(list, now)
-  Prune(list, 60, now)
+local function Note(list, now, window)
+  Prune(list, window or 60, now)
   list[#list + 1] = now
+end
+
+local sending = false
+local function SendRaw(prefix, msg)
+  if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return "error" end
+  sending = true
+  local ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix, msg, "GUILD")
+  sending = false
+  local now = GetTime()
+  Note(S.sends, now)
+  local r = SendResult(ok, res)
+  if r == "lockdown" then S.locked, S.hold = true, math.max(S.hold, now + C.LOCK_PROBE) end
+  if r == "ok" then S.locked = false; Note(S.mine, now, C.INTAKE_WINDOW + C.DELIVERY_SPREAD) end
+  GS:Trace("comm.tx", r == "ok" and r or (r .. " " .. tostring(res)), WireLabel(prefix, msg))
+  return r
 end
 
 local function Inflight(prefix, msg, onResult, now)
@@ -136,34 +161,38 @@ local function CancelRecords(prefix, key)
   end
 end
 
-local function SpendToken() S.tokens = math.max(-1, S.tokens - 1) end
-local function HoldAfterThrottle(now) S.tokens, S.hold = 0, now + C.HOLD_THROTTLED end
+local function HoldAfterThrottle(prefix, now)
+  PrefixBucket(prefix, now).tokens = 0
+  Refill(now).tokens = 0
+  S.hold = now + C.HOLD_THROTTLED
+end
 local function CountSent(channel) if channel then channel.stats.sent = channel.stats.sent + 1 end end
-local function WireLabel(prefix, text) return prefix == PREFIX and text or (prefix .. " " .. text) end
 
-local function StateLaneRefusal(now)
+local function LaneBusy(now)
+  if now < S.hold then return S.locked and LOCKDOWN or "throttled (hold)" end
+  if S.q[1] or S.records[1] then return "Ravenquill Expedition modules are waiting to send" end
+  if GS:IntakeWait(S.mine, now) then return "a guildmate's intake limit is reached" end
+end
+
+local function StateLaneRefusal(prefix, now)
+  Prune(S.sends, 60, now)
   local last = S.sends[#S.sends]
   if last and now - last < C.STATE_QUIET then return ("another addon sent < %d s ago"):format(C.STATE_QUIET) end
   if #S.sends >= C.STATE_MAX_60 then return ("%d+ guild addon messages in 60 s"):format(C.STATE_MAX_60) end
-  if S.tokens < 1 then return "no send token" end
+  if Refill(now).tokens < 1 or PrefixBucket(prefix, now).tokens < 1 then return "no send token" end
 end
 
 local function TrySend(prefix, msg, opts, channel)
   local now = GetTime()
   if Unsendable(msg) then return false, "too long" end
-  local ok, why = CanSend()
+  local ok, why = CanSendOptional()
   if not ok then return false, why end
-  if now < S.hold then return false, "throttled (hold)" end
-  if S.q[1] or S.records[1] then return false, "Ravenquill Expedition modules are waiting to send" end
-  Prune(S.sends, 60, now)
-  Refill(now)
-  local refusal = not (opts and opts.starving) and StateLaneRefusal(now)
+  local refusal = LaneBusy(now) or not (opts and opts.starving) and StateLaneRefusal(prefix, now)
   if refusal then return false, refusal end
   local r = SendRaw(prefix, msg)
-  GS:Trace("comm.tx", r, prefix .. " " .. msg)
-  if r == "throttled" then HoldAfterThrottle(now); return false, "throttled" end
-  if r ~= "ok" then S.hold = now + C.HOLD_THROTTLED; return false, "send error" end
-  SpendToken()
+  if r == "throttled" then HoldAfterThrottle(prefix, now); return false, "throttled" end
+  if r ~= "ok" then return false, "send error" end
+  Spend(prefix, now)
   Inflight(prefix, msg, nil, now)
   CountSent(channel)
   Pump()
@@ -171,23 +200,11 @@ local function TrySend(prefix, msg, opts, channel)
 end
 
 local function SendNow(prefix, msg, channel)
-  if GS:InInstance() or Unsendable(msg) then return false end
+  if Unsendable(msg) then return false end
   local r = SendRaw(prefix, msg)
-  GS:Trace("comm.tx", r, prefix .. " " .. msg)
-  Refill(GetTime())
-  SpendToken()
+  Spend(prefix, GetTime())
   if r == "ok" then CountSent(channel) end
   return r == "ok"
-end
-
-local function DropAll()
-  local q, recs = {}, {}
-  for i, it in ipairs(S.q) do q[i] = it end
-  for i, r in ipairs(S.records) do recs[i] = r end
-  for i = #S.q, 1, -1 do S.q[i] = nil end
-  for i = #S.records, 1, -1 do S.records[i] = nil end
-  for _, it in ipairs(q) do Result(it.onResult, "deferred") end
-  for _, r in ipairs(recs) do if r.onDrop then GS:Call(r.onDrop, "instance") end end
 end
 
 local PumpOnce
@@ -210,8 +227,8 @@ do
     local since = S.lastEcho or S.firstSent
     if not since or now - since <= C.ECHO_TIMEOUT then return end
     S.slow = true
-    Refill(now)
-    S.tokens = math.min(S.tokens, 0)
+    local guild = Refill(now)
+    guild.tokens = math.min(guild.tokens, 0)
     GS:Trace("comm.slow", "no echo for " .. C.ECHO_TIMEOUT .. " s")
     if S.slowSaid then return end
     S.slowSaid = true
@@ -240,55 +257,72 @@ do
     end
   end
 
-  local function RemoveRecord(rec)
-    for i, x in ipairs(S.records) do if x == rec then table.remove(S.records, i) break end end
+  local function Remove(list, x)
+    for i, y in ipairs(list) do if y == x then table.remove(list, i) break end end
   end
 
-  local function NextRecord()
-    for _, r in ipairs(S.records) do if r.started then return r end end
-    return S.records[1]
+  local function ChannelWait(now)
+    if not CanSend() or #S.heard >= C.BUSY_HEARD then return C.IDLE_TICK end
+    if now < S.hold then return S.hold - now end
+    local tokens = Refill(now).tokens
+    if tokens < 1 then return (1 - tokens) / GuildRate() end
+    return GS:IntakeWait(S.mine, now)
   end
 
-  local function MustWait(now, queuedAt)
-    if not CanSend() or now < S.hold or #S.heard >= C.BUSY_HEARD then return true end
-    if S.tokens >= 1 then return false end
-    local waited = now - queuedAt
-    if S.slow or waited < C.STARVE or (S.lastSent and now - S.lastSent < 1 / C.RATE) then return true end
-    GS:Trace("comm.starve", ("sending after %d s without a token"):format(math.floor(waited)))
+  local function Ready(prefix, retryAt, now, scan)
+    if scan.blocked[prefix] then return false end
+    local wait = math.max((1 - PrefixBucket(prefix, now).tokens) / C.PREFIX_RATE, (retryAt or now) - now)
+    if wait <= 0 then return true end
+    scan.blocked[prefix], scan.wait = true, math.min(scan.wait, wait)
     return false
   end
 
-  local function SettleQueuedEvent(item, r, now)
-    table.remove(S.q, 1)
-    if r == "error" then return Result(item.onResult, "deferred") end
+  local function NextRecord(now, scan)
+    for _, r in ipairs(S.records) do if r.started and Ready(r.prefix, r.retryAt, now, scan) then return r end end
+    for _, r in ipairs(S.records) do if not r.started and Ready(r.prefix, r.retryAt, now, scan) then return r end end
+  end
+
+  local function NextToSend(now, scan)
+    for _, it in ipairs(S.q) do if Ready(it.prefix, it.retryAt, now, scan) then return it end end
+    return nil, NextRecord(now, scan)
+  end
+
+  local function SettleQueuedEvent(item, now)
+    Remove(S.q, item)
     Inflight(item.prefix, item.msg, item.onResult, now)
     CountSent(item.channel)
   end
 
-  local function SettleRecordChunk(rec, msg, r, now)
-    if r == "error" then
-      RemoveRecord(rec)
-      if rec.onDrop then GS:Call(rec.onDrop, "error") end
-      return
-    end
+  local function SettleRecordChunk(rec, msg, now)
     Inflight(rec.prefix, msg, nil, now)
     CountSent(rec.channel)
     rec.started = true
     rec.i = rec.i + 1
     if rec.i <= #rec.chunks then return end
-    RemoveRecord(rec)
+    Remove(S.records, rec)
     if rec.onDone then GS:Call(rec.onDone) end
   end
 
-  local function SendNext(now, item, rec)
-    local prefix, msg
-    if item then prefix, msg = item.prefix, item.msg else prefix, msg = rec.prefix, rec.chunks[rec.i] end
-    local r = SendRaw(prefix, msg)
-    GS:Trace("comm.tx", r, WireLabel(prefix, msg))
-    if r == "throttled" then return HoldAfterThrottle(now) end
-    SpendToken()
-    if item then return SettleQueuedEvent(item, r, now) end
-    SettleRecordChunk(rec, msg, r, now)
+  local function Attempt(now, item, rec)
+    local target = item or rec
+    local msg = item and item.msg or rec.chunks[rec.i]
+    local r = SendRaw(target.prefix, msg)
+    if r == "lockdown" then return end
+    if r == "throttled" then return HoldAfterThrottle(target.prefix, now) end
+    Spend(target.prefix, now)
+    if r == "error" then target.retryAt = now + C.RETRY return end
+    if item then return SettleQueuedEvent(item, now) end
+    SettleRecordChunk(rec, msg, now)
+  end
+
+  local function SendWhatFits(now, scan)
+    while true do
+      local hold = ChannelWait(now)
+      if hold then scan.wait = math.min(scan.wait, hold) return end
+      local item, rec = NextToSend(now, scan)
+      if not (item or rec) then return end
+      Attempt(now, item, rec)
+    end
   end
 
   PumpOnce = function()
@@ -297,27 +331,27 @@ do
     Prune(S.sends, 60, now)
     ExpireInflight(now)
     SlowDownWithoutEcho(now)
-    if (S.q[1] or S.records[1]) and GS:InInstance() then DropAll() end
     ExpireQueue(now)
     ExpireRecords(now)
-    Refill(now)
-    local item = S.q[1]
-    local rec = not item and NextRecord() or nil
-    if not item and not rec then return next(S.inflight) ~= nil end
-    if MustWait(now, (item or rec).t) then return true end
-    SendNext(now, item, rec)
-    return true
+    if not (S.q[1] or S.records[1]) then return next(S.inflight) and C.IDLE_TICK or nil end
+    local scan = { blocked = {}, wait = C.IDLE_TICK }
+    SendWhatFits(now, scan)
+    return math.max(C.TICK, scan.wait)
   end
 end
 
-Pump = function()
-  if S.armed then return end
-  S.armed = true
-  C_Timer.After(1, function()
-    S.armed = false
-    local done, more = GS:Call(function() return true, PumpOnce() end)
-    if not done then more = true end
-    if more then C_Timer.After(4, Pump) end
+Pump = function(delay)
+  delay = delay or C.TICK
+  local now = GetTime()
+  local at = now + delay
+  if S.pumpAt and S.pumpAt >= now and S.pumpAt <= at then return end
+  S.pumpAt = at
+  C_Timer.After(delay, function()
+    if S.pumpAt ~= at then return end
+    S.pumpAt = nil
+    local done, wait = GS:Call(function() return true, PumpOnce() end)
+    if not done then wait = C.IDLE_TICK end
+    if wait then Pump(wait) end
   end)
 end
 
@@ -482,9 +516,10 @@ function GS:CommState()
   for _, list in pairs(S.inflight) do inflight = inflight + #list end
   local chunks = 0
   for _, r in ipairs(S.records) do chunks = chunks + #r.chunks - r.i + 1 end
-  return { tokens = S.tokens, slow = S.slow and true or false, hold = math.max(0, S.hold - GetTime()), queued = #S.q,
+  return { tokens = Refill(GetTime()).tokens, slow = S.slow and true or false, hold = math.max(0, S.hold - GetTime()), queued = #S.q,
     records = #S.records, chunks = chunks, inflight = inflight, sent = S.sent, delivered = S.echoed, lost = S.lost,
-    received = S.received, foreign = S.foreign, hooked = S.hooked and true or false, lastSent = S.lastSent }
+    received = S.received, foreign = S.foreign, hooked = S.hooked and true or false, lastSent = S.lastSent,
+    locked = S.locked and true or false }
 end
 
 function GS:CommResume()
@@ -496,8 +531,8 @@ function GS:CommStatus()
   local st = self:CommState()
   return ("queue %d, records %d, sent %d, delivered %d, lost %d, waiting for echo %d, received %d, tokens %.1f, foreign %s%s%s"):format(
     st.queued, st.records, st.sent, st.delivered, st.lost, st.inflight, st.received, st.tokens,
-    S.hooked and tostring(S.foreign) or "(no hook)",
-    self:InInstance() and ", |cffff8800paused (instance)|r" or "", S.slow and ", |cffff8800slow (no echo)|r" or "")
+    S.hooked and tostring(S.foreign) or "(no hook)", S.slow and ", |cffff8800slow (no echo)|r" or "",
+    S.locked and ", |cffff8800" .. LOCKDOWN .. "|r" or "")
 end
 
 function GS:OnLoginComm()
@@ -510,8 +545,7 @@ if hooksecurefunc and C_ChatInfo and C_ChatInfo.SendAddonMessage then
     if sending or Plain(chan, "string") ~= "GUILD" then return end
     local now = GetTime()
     Note(S.sends, now)
-    Refill(now)
-    S.tokens = math.min(S.tokens, math.max(0, S.tokens - 1))
+    Take(Refill(now), 0)
     S.foreign = S.foreign + 1
     GS:Trace("comm.foreign", Plain(prefix, "string") or "?")
   end)
@@ -522,13 +556,13 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+frame:RegisterEvent("ENCOUNTER_END")
 frame:SetScript("OnEvent", function(_, event, prefix, ...)
   if event == "CHAT_MSG_ADDON" then
     prefix = Plain(prefix, "string")
     if prefix and (prefix == PREFIX or S.prefixes[prefix]) then GS:Call(OnAddonMessage, prefix, ...) end
-  elseif event == "PLAYER_ENTERING_WORLD" then
-    if GS:InInstance() then GS:Call(DropAll) elseif S.q[1] or S.records[1] then Pump() end
-  elseif S.q[1] or S.records[1] then
-    Pump()
+    return
   end
+  if S.locked then S.locked, S.hold = false, 0 end
+  if S.q[1] or S.records[1] then Pump() end
 end)

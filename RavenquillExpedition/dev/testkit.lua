@@ -122,8 +122,22 @@ function Kit.Bus(sched)
     end
     return best
   end
+  function b:overGameLimits(sender, prefixes)
+    local G, tokens, at, over = Kit.GAME, {}, {}, 0
+    for _, e in ipairs(self.log) do
+      local p = e.prefix
+      if e.chat == "GUILD" and e.sender == sender and (not prefixes or prefixes[p]) then
+        tokens[p] = math.min(G.PREFIX_BURST, (tokens[p] or G.PREFIX_BURST) + (e.t - (at[p] or e.t)) * G.PREFIX_RATE)
+        at[p] = e.t
+        if tokens[p] < 1 - 1e-9 then over = over + 1 else tokens[p] = tokens[p] - 1 end
+      end
+    end
+    return over, self:maxPer(1, sender, prefixes)
+  end
   return b
 end
+
+Kit.GAME = { PREFIX_BURST = 10, PREFIX_RATE = 1, CHANNEL_PER_SECOND = 20, SAFE_RATE = 8 }
 
 function Kit.Setup()
   local sched = Kit.Scheduler()
@@ -286,6 +300,7 @@ local function InstallPlayer(env, c, sched, bus, name, opts)
     RegisterAddonMessagePrefix = function(p) c.prefixes[p] = true; return 0 end,
     SendAddonMessage = function(prefix, msg, chat)
       assert(type(msg) == "string" and #msg <= 255, "message over 255 bytes")
+      if c.lockdown then return 11 end
       if c.throttle then return 3 end
       c.sent[#c.sent + 1] = { t = sched.t, prefix = prefix, msg = msg, chat = chat }
       if bus then bus:send(c, prefix, msg, chat) end
@@ -310,7 +325,7 @@ function Kit.Client(sched, bus, name, opts)
   opts = opts or {}
   local c = { name = name, online = true, guild = opts.guild == nil and "Testgilde" or opts.guild or nil,
     realm = opts.realm or "Realm", prefixes = {}, printed = {}, errors = {}, sent = {}, frames = {}, frameMethods = {},
-    instance = false, combat = false, dead = false, throttle = false, sched = sched, bus = bus }
+    instance = false, combat = false, dead = false, throttle = false, lockdown = false, sched = sched, bus = bus }
   if bus then bus:member(name, opts.class or "SHAMAN", opts.level or 33) end
   local env = opts.env or setmetatable({}, { __index = _G })
   env._G = env

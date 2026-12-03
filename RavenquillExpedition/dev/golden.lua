@@ -11,7 +11,7 @@ function Golden.open(path, record)
   local g = { path = path, record = record, data = record and {} or load(path), missing = false }
   if not g.data then g.data, g.missing = {}, true end
 
-  function g:compare(name, list, check)
+  function g:compare(name, list, check, normalize)
     if self.record then
       self.data[name] = list
       check(true, "recorded golden " .. name .. " (" .. #list .. " lines)")
@@ -22,6 +22,7 @@ function Golden.open(path, record)
       check(false, "golden " .. name .. " missing in " .. self.path .. " (run the harness with --record)")
       return
     end
+    if normalize then want, list = normalize(want), normalize(list) end
     local diffs = {}
     for i = 1, math.max(#want, #list) do
       if want[i] ~= list[i] then
@@ -30,7 +31,8 @@ function Golden.open(path, record)
       end
     end
     if diffs[1] then print(table.concat(diffs, "\n")) end
-    check(not diffs[1], ("golden %s: %d lines byte-identical"):format(name, #want))
+    check(not diffs[1], ("golden %s: %d lines byte-identical%s"):format(name, #want,
+      normalize and " (each sender's messages in order; send times and how senders interleave not compared)" or ""))
   end
 
   function g:finish()
@@ -51,6 +53,22 @@ function Golden.open(path, record)
     print("recorded " .. self.path)
   end
   return g
+end
+
+function Golden.WireBySender(lines)
+  local senders, bySender = {}, {}
+  for _, line in ipairs(lines) do
+    local wire = (line:gsub("^%d+%.%d+ ", ""))
+    local sender = wire:match("^([^|]*)|") or ""
+    if not bySender[sender] then bySender[sender] = {}; senders[#senders + 1] = sender end
+    table.insert(bySender[sender], wire)
+  end
+  table.sort(senders)
+  local out = {}
+  for _, sender in ipairs(senders) do
+    for _, wire in ipairs(bySender[sender]) do out[#out + 1] = wire end
+  end
+  return out
 end
 
 function Golden.Serialize(v, indent)
