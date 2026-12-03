@@ -132,6 +132,9 @@ end
 function UI:ApplyView()
   local pane = self:Pane().id
   for key, frame in pairs(self.viewFrames) do frame:SetShown(key == pane) end
+  local crafting = self.view == "make"
+  if self.profButton then self.profButton:SetShown(crafting) end
+  if self.profPopup and not crafting then self.profPopup:Hide() end
   self:PaintTabs()
 end
 
