@@ -148,9 +148,9 @@ do
   local before = UIx.errorCount
   check(UIx.view == "make" and UIx.memberView._shown and not UIx.needsView._shown and UIx.memberFilter._override == "By member",
     "opens on 'Craft' by member: the dropdown beside the member search says 'By member', 'For everyone' hidden")
-  check(UIx.tabsTemplated and #UIx.tabs == 2 and UIx.tabs[1]._text == "Craft" and UIx.tabs[2]._text == "Get crafted"
-    and selected[UIx.tabs[1]] == true and selected[UIx.tabs[2]] == false,
-    "two PanelTabButtonTemplate tabs 'Craft | Get crafted', the first selected")
+  check(UIx.tabsTemplated and #UIx.tabs == 3 and UIx.tabs[1]._text == "Craft" and UIx.tabs[2]._text == "Get crafted"
+    and UIx.tabs[3]._text == "Orders" and selected[UIx.tabs[1]] == true and selected[UIx.tabs[2]] == false and selected[UIx.tabs[3]] == false,
+    "three PanelTabButtonTemplate tabs 'Craft | Get crafted | Orders', the first selected")
   local sm = menuOf(UIx.memberFilter)
   check(sm[1].kind == "radio" and plain(sm[1].text) == "By member" and sm[1]:on() and sm[2].kind == "radio" and plain(sm[2].text) == "For everyone"
     and not sm[2]:on() and sm[3].kind == "divider", "the dropdown starts with the two scopes, 'By member' picked, then a divider")
@@ -650,8 +650,8 @@ do
   GCA.UI:Toggle(); advance(1)
   UIx = GCA.UI
   local errs = UIx.errorCount
-  check(not UIx.tabsTemplated and #UIx.tabs == 2 and UIx.tabs[1]._parent == UIx.frame.content and UIx.tabs[1]._text == "Craft",
-    "no tab template: two plain buttons beside the grip, each as wide as its label")
+  check(not UIx.tabsTemplated and #UIx.tabs == 3 and UIx.tabs[1]._parent == UIx.frame.content and UIx.tabs[1]._text == "Craft",
+    "no tab template: three plain buttons beside the grip, each as wide as its label")
   local cramped = {}
   for i, def in ipairs(UIx.VIEWS) do
     for _, loc in ipairs({ "enUS", "deDE" }) do

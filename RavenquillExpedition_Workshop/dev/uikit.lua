@@ -310,7 +310,7 @@ local function windowChecks(label)
         and sf.ScrollBar == nil, "list panel holds a plain scroll frame + MinimalScrollBar (ScrollUtil), wheel scrolls")
     end
   end
-  check(insets == 3, "three list panels on Professions-background-summarylist: guild needs, member list, crafters (the suggestions sit in the member's detail panel) (" .. insets .. ")")
+  check(insets == 4, "four list panels on Professions-background-summarylist: guild needs, member list, crafters, orders (the suggestions sit in the member's detail panel) (" .. insets .. ")")
   local nd, md = GCA.UI.needDetail, GCA.UI.memberDetail
   check(nd and md and nd.NineSlice and md.NineSlice and nd.NineSlice.role == "detailBorder" and md.NineSlice.role == "detailBorder"
     and nd.NineSlice.how == "atlas1" and nd.NineSlice.frameTex._atlas == "common-insideframe" and nd.cardBg and md.cardBg
@@ -476,8 +476,9 @@ local function layoutChecks(UIx, f, label)
     crafters = { { "crafter panel", UIx.crafterInset }, { "crafter name", UIx.crafterName }, { "crafter sub-line", UIx.crafterSub },
       { "recipe search", UIx.recipeSearch }, { "upgrades toggle", UIx.upgradesOnly }, { "grouping switch", UIx.groupSwitch },
       { "recipe list", UIx.recipeArea } },
+    orders = { { "orders panel", UIx.ordersInset }, { "order cards", UIx.orderCards } },
   }
-  for _, vname in ipairs({ "member", "needs", "crafters" }) do
+  for _, vname in ipairs({ "member", "needs", "crafters", "orders" }) do
     local named = {}
     for _, x in ipairs(common) do named[#named + 1] = x end
     for _, x in ipairs(views[vname]) do named[#named + 1] = x end
@@ -536,6 +537,10 @@ local function layoutChecks(UIx, f, label)
     and UIx.recipeList.content._w == UIx.recipeList.viewW and UIx.crafterList.content._w == UIx.crafterList.viewW,
     label .. ": crafters view: list panel 10..270 with its search above the list, detail panel 278..W-12, recipes below its header "
     .. rstr(ci) .. " " .. rstr(cd) .. " " .. rstr(ra))
+  local oi, od, oc = R(UIx.ordersInset), R(UIx.ordersDetail), R(UIx.orderCards)
+  check(oi.l == 10 and oi.r == 270 and oi.t == 62 and oi.b == winH - 40 and od.l == 278 and od.r == winW - 12 and od.t == 62
+    and od.b == winH - 40 and oc.l == od.l + 11 and oc.r <= od.r - 6 and oc.b <= od.b - 6,
+    label .. ": orders view: list panel 10..270, cards panel 278..W-12, the cards inside it " .. rstr(oi) .. " " .. rstr(od) .. " " .. rstr(oc))
   local ms = R(UIx.memberSearch)
   check(ms.l >= mi.l and ms.r <= mi.r and ms.t >= mi.t and ms.b <= ml.t, label .. ": member search inside the member panel, above the list " .. rstr(ms))
   local art = f.gcaArt

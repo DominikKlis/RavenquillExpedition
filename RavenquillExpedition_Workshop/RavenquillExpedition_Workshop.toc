@@ -62,6 +62,8 @@ UI\Sheet.lua
 UI\InspectWindow.lua
 UI\Dropdowns.lua
 UI\Dialogs.lua
+UI\Orders.lua
+UI\OrderRequest.lua
 UI\Geometry.lua
 UI\Controls.lua
 UI\Views.lua

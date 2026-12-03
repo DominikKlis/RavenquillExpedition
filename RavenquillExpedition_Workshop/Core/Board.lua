@@ -217,3 +217,16 @@ function GCA:OrderLists()
   for _, list in pairs(lists) do table.sort(list, Newest) end
   return lists
 end
+
+function GCA:OrdersWaiting()
+  local lists = self:OrderLists()
+  local n = { craftable = #lists.craftable, open = #lists.open, jobs = 0, confirm = 0 }
+  for _, o in ipairs(lists.jobs) do
+    if o.state == "claimed" then n.jobs = n.jobs + 1 end
+  end
+  for _, o in ipairs(lists.mine) do
+    if o.state == "crafted" then n.confirm = n.confirm + 1 end
+  end
+  n.total = n.craftable + n.jobs + n.confirm
+  return n
+end
