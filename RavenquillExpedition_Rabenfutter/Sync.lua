@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-local K, L = ns.K, ns.L
+local K = ns.K
 local GS = RavenquillExpedition
 
 local C = { ASK_DELAY = 15, ASK_JITTER = 20, ASK_WAIT = 180, NEXT_PAGE = 5, ANSWER_MIN = 3, ANSWER_JITTER = 20,
