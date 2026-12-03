@@ -20,6 +20,10 @@ CurseForge install or this clone, chosen with `scripts/switch-addons.ps1 dev|cur
 - `RavenquillExpedition_Workshop` ships. Its recipe data in `Data/` is maintained by hand: no generator, and no
   addon other than Auctionator may be needed at runtime or to build or test it (SimGear only for the optional score
   tests). `dev/harness_data.lua` checks the data.
+- `RavenquillExpedition_CraftAdvisor/` is the Workshop's old folder, kept as a .toc with no files: it loads
+  `RavenquillExpeditionCraftDB`, and the Workshop's `svFrom` takes that table over once (core `SetupDB`). Keep
+  shipping it: a player whose first login after the rename comes later still needs it.
+  `RavenquillExpedition_Workshop/dev/harness_handover.lua` checks the handover.
 - Tests: `bash scripts/run-tests.sh [lua-binary]` (Lua 5.4): harnesses, luacheck (if installed), architecture
   scorecard. `RQ_SKIP` skips addon folders, `RQ_VERBOSE=1` prints full harness output. A metric that gets worse than
   `scripts/arch-baseline.lua` fails the run; after an improvement run it with `RQ_UPDATE=1`.
