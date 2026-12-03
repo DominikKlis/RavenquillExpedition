@@ -262,7 +262,10 @@ local function OnPlayerLogin()
 end
 
 local function TellGuildChanged(new, old)
-  EachModule(function(m) if m.OnGuildChanged then GS:Call(m.OnGuildChanged, m, new, old) end end)
+  EachModule(function(m)
+    for _, store in ipairs(m.syncedStores or {}) do GS:Call(store.Restart, store) end
+    if m.OnGuildChanged then GS:Call(m.OnGuildChanged, m, new, old) end
+  end)
 end
 
 local function OnGuildUpdate()
