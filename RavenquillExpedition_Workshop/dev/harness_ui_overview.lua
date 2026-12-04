@@ -195,7 +195,7 @@ local warm = {}
 for _, t in ipairs(GCA.UI.rankWarm and GCA.UI.rankWarm.textures or {}) do warm[t._atlas] = true end
 local missing = {}
 for _, c in ipairs(UIx.overviewPage.cards) do
-  for _, tex in ipairs({ c.bg, c.art, c.bar.fill, c.bar.bg, c.bar.frame }) do
+  for _, tex in ipairs({ c.bg, c.artPieces and c.artPieces[2] or false, c.bar.fill, c.bar.bg, c.bar.frame }) do
     if tex and tex._atlas and not warm[tex._atlas] then missing[#missing + 1] = tex._atlas end
   end
 end
