@@ -210,7 +210,7 @@ function Picker.AtlasBar(btn, track, trackW)
   btn.fill:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
   btn.fill:SetHeight(Picker.BAR_H)
   if btn.clip then btn.fill:SetWidth(trackW) end
-  btn.flare = track:CreateTexture(nil, "ARTWORK", nil, 2)
+  btn.flare = holder:CreateTexture(nil, "ARTWORK", nil, 2)
   btn.flare:SetSize(53, 16)
   btn.flare:SetPoint("RIGHT", btn.clip or btn.fill, "RIGHT", 0, 0)
   if btn.clip and btn.fill.CreateAnimationGroup then Picker.FlipBook(btn) end

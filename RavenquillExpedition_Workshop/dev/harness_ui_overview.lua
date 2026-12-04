@@ -144,6 +144,14 @@ tabOf("all")._scripts.OnClick(tabOf("all"))
 tabOf("overview")._scripts.OnClick(tabOf("overview"))
 check(plays(lw) == 2 and lw.bar.clip._w == trackW(lw), "showing the overview again replays it, still full")
 
+section("The flare at the end of the progress is drawn above the fill, like Blizzard's")
+local partial
+for _, c in ipairs(UIx.overviewPage.cards) do
+  if (c.ratio or 0) > 0 and c.ratio < 1 then partial = partial or c end
+end
+check(partial and partial.bar.flare._parent == partial.bar.fill._parent and partial.bar.flare._shown and partial.bar.flare._SetBlendMode[1] == "ADD",
+  "a partly filled bar shows its flare in the fill's own layer, not behind it: " .. tostring(partial and partial.prof))
+
 section("Cooking and First Aid put their small picture on the big card, unstretched, fading in at both sides")
 local cook = cardOf("Cooking")
 local A = UIx.OVERVIEW.GENERIC_ART
