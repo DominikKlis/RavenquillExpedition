@@ -42,6 +42,13 @@ do
   menuOf(pb.drop)[1]:click(); GCA.UI:Refresh()
   check(GCA:SelectedProfession() == "Leatherworking" and f.PortraitContainer.portrait._tex == "Interface\\Icons\\Trade_BlackSmithing",
     "back to Leatherworking, the anvil kept (the rank bar names the profession)")
+  GCA.UI:SetView("commission")
+  local hiddenOnCommission = not pb:IsShown()
+  GCA.UI:SetView("make", "all")
+  local shownOnAll = pb:IsShown()
+  GCA.UI:SetView("make", "member")
+  check(hiddenOnCommission and shownOnAll and pb:IsShown(),
+    "the profession picker only shows on Craft (both scopes): Get crafted lists what guildmates make, whatever you pick")
   env.GetProfessions = function() return 2 end
   GCA.UI:Refresh()
   local firstLabel, firstHeader = pb.label._text or "", GCA.UI.sugHeader._text or ""
