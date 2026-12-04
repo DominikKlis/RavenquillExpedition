@@ -8,7 +8,7 @@ local Hex, QualityColor, ClassColor, GainFont, FirstName = P.Hex, P.QualityColor
 local AddQualityIcon, SetIconQuality, SafeCall, LevelTag, SlotName = P.AddQualityIcon, P.SetIconQuality, P.SafeCall, P.LevelTag, P.SlotName
 local EMPTY = {}
 local TEXT_X = P.MEMBER_TEXT_X
-local COL = { ICON = 22, ASK = 56, GAIN = 46, COST = 92, SKILL = 30, GAP = 6 }
+local COL = { ICON = 22, ASK = 56, REQUEST = 70, GAIN = 46, COST = 92, SKILL = 30, GAP = 6 }
 
 UI.CRAFTER_ROW_H = 28
 UI.CRAFTER_SUB_ROW_H = 36
@@ -238,9 +238,10 @@ local function CreateRecipeRow(parent)
   b.sub = Label(b, "GameFontHighlightSmall")
   b.sub:SetPoint("TOPLEFT", b.qual, "RIGHT", 8, -2)
   b.ask = CreateAskButton(b)
+  b.request = UI.CreateRequestButton(b, COL.REQUEST, -(COL.GAP * 2 + COL.ASK))
   b.gain = RightLabel(b, "GameFontHighlight", COL.GAIN)
   GainFont(b.gain)
-  b.gain:SetPoint("RIGHT", b, "RIGHT", -(COL.GAP * 2 + COL.ASK), 0)
+  b.gain:SetPoint("RIGHT", b, "RIGHT", -(COL.GAP * 3 + COL.ASK + COL.REQUEST), 0)
   b.cost = RightLabel(b, "GameFontHighlightSmall")
   b.cost:SetPoint("RIGHT", b.gain, "LEFT", -COL.GAP, 0)
   b.skill = RightLabel(b, "GameFontHighlightSmall", COL.SKILL)
@@ -283,7 +284,7 @@ local function UpdateRecipeRow(b, row, listW)
   b.ask:SetShown(UI.CrafterAskTarget(row) ~= nil)
   local costW = GCA.Auction.Available() and COL.COST or 0
   b.cost:SetWidth(costW)
-  local used = COL.GAP + COL.ICON + 4 + 8 + COL.SKILL + costW + COL.GAIN + COL.ASK + COL.GAP * 5
+  local used = COL.GAP + COL.ICON + 4 + 8 + COL.SKILL + costW + COL.GAIN + COL.ASK + COL.REQUEST + COL.GAP * 6
   b.name:SetWidth(math.max(40, listW - used))
   b.sub:SetWidth(math.max(40, listW - used))
 end

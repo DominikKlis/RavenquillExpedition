@@ -109,10 +109,12 @@ function Kit.Bus(sched)
     for _, e in ipairs(self.log) do if e.sender == who and (not pred or pred(e)) then out[#out + 1] = e end end
     return out
   end
-  function b:maxPer(seconds, sender, prefixes)
+  function b:maxPer(seconds, sender, prefixes, skip)
     local times = {}
     for _, e in ipairs(self.log) do
-      if e.chat == "GUILD" and e.sender == sender and (not prefixes or prefixes[e.prefix]) then times[#times + 1] = e.t end
+      if e.chat == "GUILD" and e.sender == sender and (not prefixes or prefixes[e.prefix]) and not (skip and skip(e)) then
+        times[#times + 1] = e.t
+      end
     end
     local best = 0
     for i = 1, #times do

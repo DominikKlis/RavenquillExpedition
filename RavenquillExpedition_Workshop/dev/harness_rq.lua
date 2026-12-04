@@ -124,8 +124,9 @@ do
   check(table.concat(shown, " | ") == "# Teilen | Meine Ausrüstung mit der Gilde teilen"
     .. " | # Ausrüstung einlesen | Gruppe und Ziel automatisch einlesen | Ziel jetzt betrachten | Gruppe jetzt einlesen"
     .. " | # Levelbonus | Ausdauer und Willenskraft beim Leveln"
+    .. " | # Aufträge | Chatzeile bei neuen Aufträgen, die ich herstellen kann"
     .. " | # Flüstertext | Flüstertext bearbeiten…",
-    "/rq craft holds every Craft setting in four groups, the slider named for what it changes, no sentence under it: "
+    "/rq craft holds every Craft setting in five groups, the slider named for what it changes, no sentence under it: "
     .. table.concat(shown, " | "))
   local bonus = opts[8]
   check(bonus.type == "range" and bonus.tooltip:find("^Wie viel Ausdauer und Willenskraft beim Leveln zählen%.\n\nWie viel Zusatzgewicht"),
@@ -160,6 +161,15 @@ local function toggleFor(key, label)
   return ok and (s[key] and true or false) == before
 end
 check(toggleFor("sync", ns.L.OPT_SHARE_GEAR), "the sharing toggle writes db.settings.sync")
+do
+  local chat = byLabel[ns.L.OPT_ORDER_CHAT]
+  local onFirst, saved = chat.get(), s.orderChatOff
+  chat.set(false)
+  local offSaved, offOn = s.orderChatOff, GCA:OrderChatOn()
+  chat.set(true)
+  check(saved == nil and onFirst and offSaved == true and not offOn and s.orderChatOff == nil and GCA:OrderChatOn(),
+    "the order chat line is on without a saved value; off saves orderChatOff, on removes it again")
+end
 GCA.db.members["Probe Person"] = { items = {} }
 GCA.db.members[GCA.playerKey] = nil
 GCA:ForgetStoredGear()
