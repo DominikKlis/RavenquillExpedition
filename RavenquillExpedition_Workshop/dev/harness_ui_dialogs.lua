@@ -53,7 +53,7 @@ local function sweep(locale)
   frames[#frames + 1] = ed
   for _, c in ipairs(descendants(ed)) do frames[#frames + 1] = c end
   local nEnter, bad, nSecEnter, gripEnter = 0, {}, 0, false
-  local foldEnter, needEnter, groupEnter, dotEnter, infoEnter, searchEnter = false, 0, 0, false, false, false
+  local foldEnter, needEnter, groupEnter, infoEnter, searchEnter = false, 0, 0, false, false
   local craftEnter = 0
   local sheetSlotEnter, sheetCardEnter, sheetAltEnter, toggleEnter = 0, 0, 0, 0
   for _, fr in ipairs(frames) do
@@ -67,7 +67,6 @@ local function sweep(locale)
       if fr.data and fr.data.rowKind == "need" and fr._shown then needEnter = needEnter + 1 end
       if ok and fr.data and fr.data.group and fr.data.rows and fr._shown then craftEnter = craftEnter + 1 end
       if fr.data and fr.data.rowKind == "group" and fr._shown then groupEnter = groupEnter + 1 end
-      if fr == UIx.syncDot then dotEnter = ok end
       if fr == UIx.infoIcon then infoEnter = ok end
       if fr == UIx.searchBox then searchEnter = ok end
       if ok and fr.slot and fr.badge then sheetSlotEnter = sheetSlotEnter + 1 end
@@ -79,8 +78,8 @@ local function sweep(locale)
   end
   check(gripEnter, locale .. ": the sweep reached the resize grip's tooltip (J2)")
   check(nSecEnter == 2, locale .. ": the sweep reached both worn rows (K5: no separate worn-item buttons any more) (" .. nSecEnter .. ")")
-  check(foldEnter and needEnter >= 2 and craftEnter == 2 and groupEnter >= 2 and dotEnter and infoEnter and searchEnter,
-    locale .. ": the sweep reached the folded line, 2 craft rows + their member rows, group headers, sync dot, (i) icon and search box ("
+  check(foldEnter and needEnter >= 2 and craftEnter == 2 and groupEnter >= 2 and infoEnter and searchEnter,
+    locale .. ": the sweep reached the folded line, 2 craft rows + their member rows, group headers, (i) icon and search box ("
     .. needEnter .. "/" .. craftEnter .. "/" .. groupEnter .. ")")
   check(sheetSlotEnter == 17 and sheetCardEnter == 2 and sheetAltEnter == 2 and toggleEnter == 1,
     locale .. ": the sweep reached the 17 sheet slots, both cards, 2 alternatives and the K6 view dropdown ("

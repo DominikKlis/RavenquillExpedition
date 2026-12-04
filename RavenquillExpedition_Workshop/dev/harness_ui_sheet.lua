@@ -463,7 +463,8 @@ do
     ["Skillbar_Fill_Flipbook_Leatherworking"] = 1, ["Skillbar_Flare_Leatherworking"] = 1,
     ["Professions_Recipe_Hover"] = 1, ["Professions_Recipe_Active"] = 1, ["common-button-list-collapseExpand"] = 1,
     ["auctionhouse-ui-filter-redx"] = 1,
-    ["common-insideframe"] = 1 }
+    ["common-insideframe"] = 1, ["Profession-overview-Card"] = 1, ["Profession-ProgressBar-BG"] = 1,
+    ["Profession-ProgressBar-frame"] = 1 }
   for _, pair in ipairs(GCA.UI.SKIN.collapseIcon.pairs) do PROBE[pair[1]] = 1; PROBE[pair[2]] = 1 end
   local OLD = { ["common-dropdown-bg"] = 1, ["glueannouncementpopup-icon-info"] = 1, ["classicon-"] = 1 }
   local unknown, n = {}, 0

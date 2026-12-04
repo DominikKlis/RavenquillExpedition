@@ -4,7 +4,7 @@
 ## Notes: Shows your guildmates' gear (from inspects and guild sync) and which of your crafts (Leatherworking, Blacksmithing, Tailoring, Engineering, Enchanting) and enchants would be upgrades for them.
 ## Notes-deDE: Zeigt die Ausrüstung deiner Gildenmitglieder (aus Betrachten und Gilden-Sync) und welche deiner Herstellungen und Verzauberungen für sie eine Verbesserung wären.
 ## Author: domin
-## Version: 0.15.0-beta
+## Version: 0.16.0-beta
 ## Dependencies: RavenquillExpedition
 ## OptionalDeps: Auctionator, RavenquillExpedition_CraftAdvisor
 ## SavedVariables: RavenquillExpeditionWorkshopDB
@@ -19,6 +19,8 @@ Data\Tailoring.lua
 Data\Engineering.lua
 Data\Enchanting.lua
 Data\Alchemy.lua
+Data\Cooking.lua
+Data\FirstAid.lua
 Data\Enchants.lua
 Data\Weights.lua
 Data\Sources.lua
@@ -59,6 +61,8 @@ UI\Sections.lua
 UI\Needs.lua
 UI\CrafterRows.lua
 UI\CrafterView.lua
+UI\ProfTabs.lua
+UI\Overview.lua
 UI\Sheet.lua
 UI\InspectWindow.lua
 UI\Dropdowns.lua

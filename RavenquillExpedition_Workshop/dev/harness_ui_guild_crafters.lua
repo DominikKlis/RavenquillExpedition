@@ -37,6 +37,8 @@ local function openCrafters()
   UIx:Toggle(); advance(1)
   UIx = GCA.UI
   UIx.tabs[2]._scripts.OnClick(UIx.tabs[2])
+  local all = UIx.profTabs.tabs[2]
+  all._scripts.OnClick(all)
 end
 local function listKinds(list)
   local out = {}
@@ -307,6 +309,34 @@ check(catTitles() == "Leatherworking,Engineering,Enchanting,Alchemy", "on All cr
 H.ns.locale = "deDE"
 UIx:RefreshCrafters()
 check(catTitles() == "Lederverarbeitung,Ingenieurskunst,Verzauberkunst,Alchemie", "German group title Alchemie: " .. catTitles())
+H.ns.locale = "enUS"
+menuOf(UIx.groupSwitch)[1]:click()
+UIx.frame:Hide()
+
+section("Cooking and First Aid: a guildmate's food and bandages are on the list")
+EQUIP_LOC[2679], EQUIP_LOC[20452], EQUIP_LOC[6450], EQUIP_LOC[14530] = "", "", "", ""
+roster[#roster + 1] = { "Dirk Moss", "PRIEST", true }
+GCA.RQ:ReadRoster()
+GCA:StoreCrafter("Dirk Moss", 300, {
+  Cooking = { rank = 300, ids = { 2538, 24801 } },
+  FirstAid = { rank = 300, ids = { 7928, 18630 } },
+})
+advance(1)
+openCrafters()
+crafterRow("Dirk Moss")._scripts.OnClick(crafterRow("Dirk Moss"))
+check(listKinds(UIx.recipeList) == "#Other:4,18630,24801,7928,2538" and plain(recipeRow(24801).sub._text) == "Cooking"
+  and plain(recipeRow(18630).sub._text) == "First Aid" and recipeRow(2538).data.name == "Charred Wolf Meat",
+  "Dirk's food and bandages under Other, highest skill first, each row names its profession: " .. listKinds(UIx.recipeList))
+menuOf(UIx.groupSwitch)[2]:click()
+check(catTitles() == "Cooking,First Aid" and listKinds(UIx.recipeList) == "#Cooking:2,24801,2538,#First Aid:2,18630,7928",
+  "grouped by profession: a Cooking and a First Aid group: " .. listKinds(UIx.recipeList))
+UIx.crafterList.pools.all[1]._scripts.OnClick(UIx.crafterList.pools.all[1])
+check(catTitles() == "Leatherworking,Engineering,Enchanting,Alchemy,Cooking,First Aid",
+  "on All crafters, Cooking and First Aid come last: " .. catTitles())
+H.ns.locale = "deDE"
+UIx:RefreshCrafters()
+check(catTitles() == "Lederverarbeitung,Ingenieurskunst,Verzauberkunst,Alchemie,Kochkunst,Erste Hilfe",
+  "German group titles Kochkunst and Erste Hilfe: " .. catTitles())
 H.ns.locale = "enUS"
 menuOf(UIx.groupSwitch)[1]:click()
 UIx.frame:Hide()

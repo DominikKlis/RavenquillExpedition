@@ -319,6 +319,22 @@ do
   check(#alchemySet == 1 and alchemySet[1].prof == "Alchemy" and alchemySet[1].line == 171 and alchemySet[1].rank == 300,
     "the Alchemy rank is still shared with the guild")
   GCA.db.profSel[GCA.charKey] = nil
+  env.GetProfessions = function() return nil, nil, nil, nil, 5, 6 end
+  env.GetProfessionInfo = function(i)
+    if i == 5 then return "Cooking", nil, 225, 300, nil, nil, 185 end
+    return "First Aid", nil, 150, 225, nil, nil, 129
+  end
+  GCA:RefreshKnown()
+  GCA:SelectProfession("Cooking")
+  UIx.frame:Hide()
+  GCA:Open()
+  local secondarySet = GCA:OwnRecipeSet()
+  check(not GCA:HasCraftingProfession() and GCA:SelectedProfession() == nil and UIx.view == "commission"
+    and #secondarySet == 2 and secondarySet[1].prof == "Cooking" and secondarySet[1].line == 185 and secondarySet[1].rank == 225
+    and secondarySet[2].prof == "FirstAid" and secondarySet[2].line == 129 and secondarySet[2].rank == 150,
+    "only Cooking and First Aid (the secondary slots): nothing to craft gear with, the window opens on Get crafted,"
+    .. " both ranks are shared with the guild")
+  GCA.db.profSel[GCA.charKey] = nil
   env.GetProfessions, env.GetProfessionInfo = ownProfessions, ownProfessionInfo
   GCA:RefreshKnown()
   UIx.frame:Hide()

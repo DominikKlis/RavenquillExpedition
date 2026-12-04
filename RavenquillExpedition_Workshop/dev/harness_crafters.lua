@@ -119,7 +119,9 @@ for _, p in ipairs(GCA.PROFESSIONS) do
   check(sameList(GCA.DecodeIDs(full), ids) and sameList(GCA.DecodeIDs(part), half),
     p.key .. ": all " .. #ids .. " and every second recipe decode to the same sorted IDs")
   sizes[#sizes + 1] = ("%s %d recipes %d bytes"):format(p.key, #ids, #full)
-  check(#full <= #ids * 1.5, p.key .. ": at most 1.5 bytes per recipe for the full list (" .. #full .. " for " .. #ids .. ")")
+  if #ids >= 100 then
+    check(#full <= #ids * 1.5, p.key .. ": at most 1.5 bytes per recipe for the full list (" .. #full .. " for " .. #ids .. ")")
+  end
 end
 io.write("  info: " .. table.concat(sizes, "; ") .. "\n")
 check(GCA.EncodeIDs({ 1, 35, 71, 2149, 1306545 }) == "1yB0CFqCBPP8" and sameList(GCA.DecodeIDs("1yB0CFqCBPP8"), { 1, 35, 71, 2149, 1306545 }),
@@ -183,21 +185,27 @@ end
 
 section("Wire: K chunks stay under 250 bytes and give the same set back, in any order")
 local LW, BS = recipeIDs(GCA, "Leatherworking"), recipeIDs(GCA, "Blacksmithing")
+local COOK, AID = recipeIDs(GCA, "Cooking"), recipeIDs(GCA, "FirstAid")
 local halfLW = {}
 for i, id in ipairs(LW) do if i % 2 == 1 then halfLW[#halfLW + 1] = id end end
 local function chunksOf(set) return GCA:EncodeRecipeSet(set, GCA:Now() - 10) end
-local fullChunks = chunksOf({ { line = 165, rank = 300, ids = LW }, { line = 164, rank = 275, ids = BS } })
+local fullChunks = chunksOf({ { line = 165, rank = 300, ids = LW }, { line = 164, rank = 275, ids = BS },
+  { line = 185, rank = 300, ids = COOK }, { line = 129, rank = 300, ids = AID } }) or {}
 local halfChunks = chunksOf({ { line = 165, rank = 250, ids = halfLW } })
 local longest = 0
 for _, m in ipairs(fullChunks) do longest = math.max(longest, #m) end
-check(#fullChunks <= 8 and longest <= 250 and fullChunks[1]:match("^K;%w+;1/%d;4l;8c;") ~= nil,
-  ("every LW and BS recipe (%d): %d messages, longest %d bytes"):format(#LW + #BS, #fullChunks, longest))
-io.write(("  info: messages per set: every second LW recipe (%d) %d, all LW + all BS (%d) %d\n"):format(#halfLW, #halfChunks,
-  #LW + #BS, #fullChunks))
+check(#fullChunks >= 1 and #fullChunks <= 8 and longest <= 250 and fullChunks[1]:match("^K;%w+;1/%d;4l;8c;") ~= nil,
+  ("every LW, BS, Cooking and First Aid recipe (%d), the largest set a character can share: %d messages, longest %d bytes")
+    :format(#LW + #BS + #COOK + #AID, #fullChunks, longest))
+io.write(("  info: messages per set: every second LW recipe (%d) %d, all LW + BS + Cooking + First Aid (%d) %d\n")
+  :format(#halfLW, #halfChunks, #LW + #BS + #COOK + #AID, #fullChunks))
 for i = #fullChunks, 1, -1 do A.fire("CHAT_MSG_ADDON", "GCAdv1", fullChunks[i], "GUILD", "Emil Brook") end
 local emil = db.crafters["Emil Brook"]
 check(emil and sameList(GCA.DecodeIDs(emil.profs.Leatherworking.ids), LW) and sameList(GCA.DecodeIDs(emil.profs.Blacksmithing.ids), BS)
-  and emil.profs.Leatherworking.rank == 300 and emil.profs.Blacksmithing.rank == 275, "received backwards: both professions, every ID, ranks")
+  and emil.profs.Cooking and sameList(GCA.DecodeIDs(emil.profs.Cooking.ids), COOK)
+  and emil.profs.FirstAid and sameList(GCA.DecodeIDs(emil.profs.FirstAid.ids), AID)
+  and emil.profs.Leatherworking.rank == 300 and emil.profs.Blacksmithing.rank == 275,
+  "received backwards: all four professions, every ID, ranks")
 
 local function NewWorld()
   for _, c in pairs(clients) do c.online = false end

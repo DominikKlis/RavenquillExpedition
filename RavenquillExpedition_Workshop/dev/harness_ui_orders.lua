@@ -140,6 +140,7 @@ check(ordersView.count() == 2 and tip == "Orders you claimed: 2 / Open in the gu
 
 section("Request from the Get crafted tab")
 open("commission")
+UIx:SelectCommissionTab(UIx.ALL_TAB)
 UIx:SelectCrafter("Alice Wren")
 local row
 for _, r in ipairs(UIx.recipeList.pools.default or {}) do

@@ -12,7 +12,7 @@ return {
     global_writes = 0,
     goal_module_lines = 37,
     health_clean_pct = 97.9,
-    health_debt = 138.0,
+    health_debt = 137.6,
     luacheck_warnings = 0,
     main_slots = 61,
     max_file_lines = 609,

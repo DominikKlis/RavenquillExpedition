@@ -65,6 +65,10 @@ local function RosterOrder(a, b)
   return a.key < b.key
 end
 
+function GCA:CrafterSpecialization(key, prof)
+  return nil
+end
+
 function GCA:CrafterRoster()
   local out, entries = {}, self:CrafterEntries()
   for key, own in pairs(Catalog(self)) do

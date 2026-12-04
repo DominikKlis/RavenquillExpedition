@@ -477,22 +477,9 @@ do
   UIx:OpenMember("Bud Stone")
   check(ms._text == "" and UIx.selected == "Bud Stone", "opening a member hidden by the search clears the search")
   UIx.collapsed.offline = true
-  check(UIx.syncDot.text._text == "Guild sync · 3 recorded", "sync label: 'Guild sync · 3 recorded' (members with gear, not you): " .. tostring(UIx.syncDot.text._text))
 
-  section("header strip, (i) icon, sync label")
-  check(UIx.syncText == nil and UIx.syncDot and UIx.syncDot.dot == nil and UIx.survival._parent == f.content, "sync text gone from the header strip; K6: no dot; slider in the bottom bar")
-  local sync = GCA.SyncState
-  for _, st in ipairs({ "ok", "idle", "paused", "off" }) do
-    GCA.SyncState = function() return st end
-    UIx.syncDot:Update()
-    local c = UIx.SYNC_COLORS[st]
-    check(UIx.syncDot.state == st and UIx.syncDot.text._SetTextColor[1] == c[1] and UIx.syncDot.text._SetTextColor[2] == c[2], "sync label coloured for '" .. st .. "'")
-  end
-  GCA.SyncState = sync
-  GCA.SyncStatusLine = function() return "Guild sync: 2 guildie(s) with the addon seen" end
-  captureTip(); UIx.syncDot._scripts.OnEnter(UIx.syncDot)
-  check(tipText():find("Guild sync", 1, true) and tipText():find("2 guildie", 1, true) and tipText():find("Green:", 1, true), "sync dot tooltip = status line + legend")
-  GCA.SyncStatusLine = nil
+  section("header strip, (i) icon")
+  check(UIx.syncText == nil and UIx.syncDot == nil and UIx.survival._parent == f.content, "no sync text or sync label in the header; slider in the bottom bar")
   check(UIx.infoIcon.kind == "text" and UIx.infoIcon.text._text == "(i)", "(i) icon: text fallback (no info atlas / file check in this mock)")
   UIx:Refresh()
   captureTip(); UIx.infoIcon._scripts.OnEnter(UIx.infoIcon)
@@ -603,9 +590,9 @@ do
   UIx:SetView("make", "member")
   local gml = UIx.memberList
   check(gml.pools.group[1].text._text == "Online" and plain(gml.pools.default[2].name._text) == "Bud Stone  39"
-    and UIx.modeToggle._override == "Ansicht: Charakterbogen" and UIx.syncDot.text._text == "Gilden-Sync · 3 erfasst" and UIx.memberSearch.placeholder._text == "Mitglied suchen"
+    and UIx.modeToggle._override == "Ansicht: Charakterbogen" and UIx.memberSearch.placeholder._text == "Mitglied suchen"
     and menuTexts(menuOf(UIx.modeToggle)) == "Charakterbogen|Liste",
-    "German: 'Online' header, member row, 'Ansicht: Charakterbogen' (radios Charakterbogen|Liste), 'Gilden-Sync · 3 erfasst', 'Mitglied suchen'")
+    "German: 'Online' header, member row, 'Ansicht: Charakterbogen' (radios Charakterbogen|Liste), 'Mitglied suchen'")
   check(UIx.MemberRows(list)[1].group == "online" and ns.L.OPT_SHARE_GEAR == "Meine Ausrüstung mit der Gilde teilen", "German: groups and the sharing label")
   for _, sz in ipairs({ { 840, 560 }, { 980, 640 } }) do
     UIx.frame:SetSize(sz[1], sz[2]); UIx:Layout()
@@ -627,7 +614,6 @@ do
   fit("detail title", string.format(ns.Locales.deDE.DETAIL_FOR_N, 12), UIx.needDetail.w - 36, 5.6)
   fit("filter reset tip", ns.Locales.deDE.FILTER_RESET, 200, 6.5)
   fit("spec label", "Göttliche Pein (Schaden)", UIx.SPEC_BTN_W - 28 - 30, 5.6)
-  fit("sync label", "Gilden-Sync · 123 erfasst", 200, 5.6)
   fit("member-view sub-line", "tragbar ab Stufe 42 (in 3 Stufen)  ·  nicht erlernt", UIx.subText._w, 5.6)
   fit("fold tip title", ns.Locales.deDE.FOLD_TIP_TITLE, 300, 6.5)
   local strip = 12 + 3 * (#UIx.tabs - 1)

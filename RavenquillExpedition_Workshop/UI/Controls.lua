@@ -3,47 +3,14 @@ local GCA, L = ns.GCA, ns.L
 local UI = GCA.UI
 local P = UI.P
 local SetAtlasSafe, FileOK, TexOK, SingleLine = P.SetAtlasSafe, P.FileOK, P.TexOK, P.SingleLine
-local Guard, SetTip, TextWidth, NewEditBox = P.Guard, P.SetTip, P.TextWidth, P.NewEditBox
+local Guard, SetTip, NewEditBox = P.Guard, P.SetTip, P.NewEditBox
 local HasAtlas, AddBorder, NativeFont, ProfLabel = P.HasAtlas, P.AddBorder, P.NativeFont, P.ProfLabel
 local KeepNativeHover, NativeMenu, NewMenuPopup, OpenPopupOnClick = P.KeepNativeHover, P.NativeMenu, P.NewMenuPopup, P.OpenPopupOnClick
 local NewDropdown, RefreshDropdown = UI.NewDropdown, UI.RefreshDropdown
 
-UI.SYNC_COLORS = { ok = { 0.25, 0.9, 0.25 }, idle = { 1, 0.82, 0 }, paused = { 1, 0.3, 0.3 }, off = { 0.5, 0.5, 0.5 }, noguild = { 0.5, 0.5, 0.5 } }
 function UI.SyncState()
   if GCA.SyncState then return GCA:SyncState() end
   return "off"
-end
-function UI.SyncLine()
-  if GCA.SyncStatusLine then return GCA:SyncStatusLine() or "" end
-  return L.CMD_SYNC_NOT_LOADED
-end
-local function CreateSyncDot(parent)
-  local b = CreateFrame("Button", nil, parent)
-  b:SetSize(16, 16)
-  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.text:SetPoint("RIGHT", b, "RIGHT", 0, 0)
-  b.text:SetJustifyH("RIGHT")
-  SingleLine(b.text)
-  function b:Update(recorded)
-    self.state = UI.SyncState()
-    local c = UI.SYNC_COLORS[self.state] or UI.SYNC_COLORS.off
-    self.text:SetTextColor(c[1], c[2], c[3])
-    self.color = c
-    if type(recorded) == "number" then self.recorded = recorded end
-    self.text:SetText(string.format(L.SYNC_LABEL, self.recorded or 0))
-    local tw = math.min(TextWidth(self.text), 200)
-    self.text:SetWidth(tw)
-    self:SetWidth(tw)
-  end
-  SetTip(b, "sync status", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-    GameTooltip:SetText(L.SYNC_DOT_TITLE, 1, 1, 1)
-    GameTooltip:AddLine(UI.SyncLine(), 1, 1, 1, true)
-    GameTooltip:AddLine(L.SYNC_DOT_TIP, 0.7, 0.7, 0.7, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", GameTooltip_Hide)
-  return b
 end
 
 UI.INFO_ATLAS = "glueannouncementpopup-icon-info"
@@ -155,7 +122,7 @@ local function CreateSearchBox(parent, width, placeholder, tipText, onChange)
 end
 
 UI.PROF_BAR_W, UI.PROF_DROP, UI.PROF_BAR_H = 340, 19, 29
-UI.RANKBAR = { fill = "Skillbar_Fill_Flipbook_", flare = "Skillbar_Flare_", rows = 30, cols = 2, frames = 60, duration = 2,
+UI.RANKBAR = { fill = "Skillbar_Fill_Flipbook_", flare = "Skillbar_Flare_", rows = 30, cols = 2, frames = 60, frameH = 34, duration = 2,
   defaultFill = { atlas = "Skillbar_Fill_Flipbook_Leatherworking" }, defaultFlare = { atlas = "Skillbar_Flare_Leatherworking" } }
 function UI.RankBarAtlases(prof)
   local R = UI.RANKBAR
@@ -169,6 +136,12 @@ function UI.RankBarAtlases(prof)
   end
   return fill, HasAtlas(flare) and flare or nil, info
 end
+function UI.RankBarRows(info)
+  local R = UI.RANKBAR
+  local rows = type(info) == "table" and type(info.height) == "number" and math.floor(info.height / R.frameH + 0.5) or 0
+  return rows >= 1 and rows or R.rows
+end
+
 local function SplitProfessions()
   local own, trusted = GCA:OwnProfessions()
   local mine, others = {}, {}
@@ -231,33 +204,16 @@ function Picker.ClipHolder(btn, track, trackW)
   return holder
 end
 
-function Picker.FlipBook(btn)
-  local R = UI.RANKBAR
-  local ag = btn.fill:CreateAnimationGroup()
-  local a = ag:CreateAnimation("FlipBook")
-  a:SetFlipBookRows(R.rows); a:SetFlipBookColumns(R.cols); a:SetFlipBookFrames(R.frames); a:SetDuration(R.duration)
-  if ag.SetLooping then ag:SetLooping("NONE") end
-  if ag.SetScript then
-    pcall(ag.SetScript, ag, "OnFinished", function()
-      local tc = btn.stillTC
-      if tc then btn.fill:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
-    end)
-  end
-  btn.anim = ag
-end
-
 function Picker.AtlasBar(btn, track, trackW)
   local holder = Picker.ClipHolder(btn, track, trackW)
   btn.fill = holder:CreateTexture(nil, "ARTWORK")
   btn.fill:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
   btn.fill:SetHeight(Picker.BAR_H)
   if btn.clip then btn.fill:SetWidth(trackW) end
-  btn.flare = track:CreateTexture(nil, "ARTWORK", nil, 2)
+  btn.flare = holder:CreateTexture(nil, "ARTWORK", nil, 2)
   btn.flare:SetSize(53, 16)
   btn.flare:SetPoint("RIGHT", btn.clip or btn.fill, "RIGHT", 0, 0)
-  if btn.clip and btn.fill.CreateAnimationGroup then
-    if not pcall(Picker.FlipBook, btn) then btn.anim = nil end
-  end
+  if btn.clip and btn.fill.CreateAnimationGroup then Picker.FlipBook(btn) end
   if btn.flare.SetBlendMode then pcall(btn.flare.SetBlendMode, btn.flare, "ADD") end
   btn.barKind = "atlas"
 end
@@ -348,21 +304,33 @@ function Picker.SkillRatio(rank, maxRank)
   return 0
 end
 
-function Picker.PlayFill(self, fill, key, ratio)
+function Picker.FlipBook(btn)
+  local R = UI.RANKBAR
+  local ag = btn.fill:CreateAnimationGroup()
+  local a = ag:CreateAnimation("FlipBook")
+  a:SetFlipBookRows(R.rows); a:SetFlipBookColumns(R.cols); a:SetFlipBookFrames(R.frames); a:SetDuration(R.duration)
+  if a.SetFlipBookFrameWidth then a:SetFlipBookFrameWidth(0); a:SetFlipBookFrameHeight(0) end
+  if a.SetSmoothing then a:SetSmoothing("NONE") end
+  ag:SetLooping("NONE")
+  if ag.SetToFinalAlpha then ag:SetToFinalAlpha(true) end
+  btn.anim, btn.flip = ag, a
+end
+
+function Picker.PlayFill(self, fill, key, ratio, rows)
   if not (self.anim and self.animKey ~= key and ratio > 0) then return end
   self.animKey = key
-  if self.anim.Stop then pcall(self.anim.Stop, self.anim) end
-  SetAtlasSafe(self.fill, fill)
-  self.animPlayed = pcall(self.anim.Play, self.anim)
+  self.flip:SetFlipBookRows(rows)
+  self.flip:SetFlipBookFrames(rows * UI.RANKBAR.cols)
+  self.anim:Stop()
+  self.anim:Play()
 end
 
 function Picker.AtlasFillCoords(self, info, ratio, trackW)
   local l, r, t = info.leftTexCoord, info.rightTexCoord, info.topTexCoord
-  local fh = math.min(info.bottomTexCoord - t, 1 / UI.RANKBAR.rows)
-  local fw = (r - l) / UI.RANKBAR.cols
+  local rows, cols = UI.RankBarRows(info), UI.RANKBAR.cols
+  local fh = (info.bottomTexCoord - t) / rows
+  local fw = (r - l) / cols
   if self.clip then
-    self.stillTC = { l, l + fw, t, t + fh }
-    self.fill:SetTexCoord(l, l + fw, t, t + fh)
     self.clip:SetWidth(math.max(1, trackW * ratio))
   else
     self.fill:SetTexCoord(l, l + fw * math.max(ratio, 0.001), t, t + fh)
@@ -373,14 +341,63 @@ end
 function Picker.SetAtlasSkill(self, ratio, rank, maxRank, prof, trackW)
   local fill, flare, info = UI.RankBarAtlases(prof or GCA:SelectedProfession())
   if fill then
-    SetAtlasSafe(self.fill, fill)
+    if self.fillAtlas ~= fill then SetAtlasSafe(self.fill, fill) end
     Picker.AtlasFillCoords(self, info, ratio, trackW)
     self.fillAtlas, self.flareAtlas = fill, flare
     if flare then SetAtlasSafe(self.flare, flare) end
-    Picker.PlayFill(self, fill, tostring(prof) .. ":" .. tostring(rank) .. "/" .. tostring(maxRank), ratio)
+    Picker.PlayFill(self, fill, tostring(prof) .. ":" .. tostring(rank) .. "/" .. tostring(maxRank), ratio, UI.RankBarRows(info))
   end
   self.fill:SetShown(ratio > 0 and fill ~= nil)
   self.flare:SetShown(ratio > 0 and ratio < 1 and self.flareAtlas ~= nil and fill ~= nil)
+end
+
+UI.OVERVIEW_FRAME_ATLASES = { "Profession-overview-Card", "Profession-ProgressBar-BG", "Profession-ProgressBar-frame", "Professions-Slot-Frame" }
+
+function UI.OverviewAtlases()
+  local list, seen = {}, {}
+  local function Add(atlas)
+    if atlas and not seen[atlas] then
+      seen[atlas] = true
+      list[#list + 1] = atlas
+    end
+  end
+  for _, p in ipairs(GCA.PROFESSIONS) do
+    local fill, flare = UI.RankBarAtlases(p.key)
+    Add(fill)
+    Add(flare)
+    if UI.OverviewCardAtlas then Add(UI.OverviewCardAtlas(p.key)) end
+  end
+  for _, atlas in ipairs(UI.OVERVIEW_FRAME_ATLASES) do Add(atlas) end
+  return list
+end
+
+function UI.PrewarmRankBars()
+  if UI.rankWarm then return UI.rankWarm end
+  local holder = CreateFrame("Frame", nil, UIParent)
+  holder:SetSize(1, 1)
+  holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
+  holder:SetFrameStrata("BACKGROUND")
+  holder:SetAlpha(0.01)
+  holder:EnableMouse(false)
+  holder.textures = {}
+  for _, atlas in ipairs(UI.OverviewAtlases()) do
+    local tex = holder:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints(holder)
+    if SetAtlasSafe(tex, atlas) then holder.textures[#holder.textures + 1] = tex else tex:Hide() end
+  end
+  UI.rankWarm = holder
+  return holder
+end
+
+function UI.BuildRankFill(owner, track, trackW, prof)
+  if UI.RankBarAtlases(prof) then return Picker.AtlasBar(owner, track, trackW) end
+  Picker.PlainFill(owner, track, false, nil)
+end
+
+function UI.PaintRankFill(owner, ratio, rank, maxRank, prof, trackW)
+  if owner.barKind == "atlas" then return Picker.SetAtlasSkill(owner, ratio, rank, maxRank, prof, trackW) end
+  owner.fill:SetWidth(math.max(1, trackW * ratio))
+  owner.fill:SetShown(ratio > 0)
 end
 
 function Picker.AddSkillMethods(btn, trackW)
@@ -441,7 +458,6 @@ end
 
 UI.CreateProfessionPicker = CreateProfessionPicker
 
-P.CreateSyncDot = CreateSyncDot
 P.CreateInfoIcon = CreateInfoIcon
 P.CreateSearchBox = CreateSearchBox
 P.CreateProfessionPicker = CreateProfessionPicker
