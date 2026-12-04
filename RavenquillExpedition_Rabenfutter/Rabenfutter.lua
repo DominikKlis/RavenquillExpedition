@@ -114,9 +114,15 @@ end
 function K:Mark(key, note, info)
   key = GS:NormName(key)
   if not key or GS:IsMe(key) then return end
+  local fresh = not self:IsListed(key)
   local e = self:Write(key, true, note, info)
-  self:Print(L.ADDED:format(key))
+  if fresh and self.settings.share and GS:GuildKey() then self:GuildAdded(GS:PlayerKey(), key, e.note) else self:Print(L.ADDED:format(key)) end
   return e
+end
+
+function K:GuildAdded(by, key, note)
+  if note ~= "" then return self:PrintGuild(L.GUILD_ADDED:format(by, key, note)) end
+  self:PrintGuild(L.GUILD_ADDED_PLAIN:format(by, key))
 end
 
 function K:Unmark(key)
