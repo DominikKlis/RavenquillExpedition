@@ -351,6 +351,26 @@ function Picker.SetAtlasSkill(self, ratio, rank, maxRank, prof, trackW)
   self.flare:SetShown(ratio > 0 and ratio < 1 and self.flareAtlas ~= nil and fill ~= nil)
 end
 
+UI.OVERVIEW_FRAME_ATLASES = { "Profession-overview-Card", "Profession-ProgressBar-BG", "Profession-ProgressBar-frame", "Professions-Slot-Frame" }
+
+function UI.OverviewAtlases()
+  local list, seen = {}, {}
+  local function Add(atlas)
+    if atlas and not seen[atlas] then
+      seen[atlas] = true
+      list[#list + 1] = atlas
+    end
+  end
+  for _, p in ipairs(GCA.PROFESSIONS) do
+    local fill, flare = UI.RankBarAtlases(p.key)
+    Add(fill)
+    Add(flare)
+    if UI.OverviewCardAtlas then Add(UI.OverviewCardAtlas(p.key)) end
+  end
+  for _, atlas in ipairs(UI.OVERVIEW_FRAME_ATLASES) do Add(atlas) end
+  return list
+end
+
 function UI.PrewarmRankBars()
   if UI.rankWarm then return UI.rankWarm end
   local holder = CreateFrame("Frame", nil, UIParent)
@@ -360,14 +380,10 @@ function UI.PrewarmRankBars()
   holder:SetAlpha(0.01)
   holder:EnableMouse(false)
   holder.textures = {}
-  for _, p in ipairs(GCA.PROFESSIONS) do
-    local fill = UI.RankBarAtlases(p.key)
-    if fill then
-      local tex = holder:CreateTexture(nil, "ARTWORK")
-      tex:SetAllPoints(holder)
-      SetAtlasSafe(tex, fill)
-      holder.textures[#holder.textures + 1] = tex
-    end
+  for _, atlas in ipairs(UI.OverviewAtlases()) do
+    local tex = holder:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints(holder)
+    if SetAtlasSafe(tex, atlas) then holder.textures[#holder.textures + 1] = tex else tex:Hide() end
   end
   UI.rankWarm = holder
   return holder

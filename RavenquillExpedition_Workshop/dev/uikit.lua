@@ -39,7 +39,7 @@ for _, m in ipairs({ "SetTexCoord", "SetVertexColor", "SetDesaturated", "SetJust
   "SetCursorPosition",
   "SetFlipBookRows", "SetFlipBookColumns", "SetFlipBookFrames", "SetDuration", "SetFlipBookFrameWidth", "SetFlipBookFrameHeight",
   "SetSmoothing", "SetLooping", "SetToFinalAlpha",
-  "SetBlendMode", "EnableMouseWheel", "SetDrawLayer", "SetCheckedTexture", "SetDisabledCheckedTexture" }) do
+  "SetBlendMode", "SetGradient", "EnableMouseWheel", "SetDrawLayer", "SetCheckedTexture", "SetDisabledCheckedTexture" }) do
   Frame[m] = function(self, ...) self["_" .. m] = { ... } end
 end
 function Frame:SetTexture(t) self._tex = t end

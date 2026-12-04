@@ -13,7 +13,7 @@ local O = {
   OFFLINE_ALPHA = 0.62, HOVER_ALPHA = 0.15,
   STATUS_ICON = { [true] = "Interface\\FriendsFrame\\StatusIcon-Online", [false] = "Interface\\FriendsFrame\\StatusIcon-Offline" },
   SECONDARY = { Cooking = true, FirstAid = true },
-  GENERIC_ART_TC = { 0.04, 0.96, 0.42, 0.95 }, GENERIC_ART_ASPECT = 1.42,
+  GENERIC_ART = { w = 225, h = 275, left = 0.06, fadeTo = 0.36, right = 0.965, top = 0.30, bottom = 0.955, inset = 5 },
 }
 UI.OVERVIEW = O
 
@@ -65,14 +65,43 @@ function Card.Background(card, prof)
     UI.Skin(card.bg, "listBg")
   end
   if not O.SECONDARY[prof] then return end
-  card.art = card:CreateTexture(nil, "BACKGROUND", nil, 1)
-  card.art:SetPoint("RIGHT", card, "RIGHT", -5, 0)
-  if SetAtlasSafe(card.art, CardAtlas(prof)) then
-    local tc = O.GENERIC_ART_TC
-    card.art:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
-  else
-    card.art:Hide()
+  Card.GenericArt(card, prof)
+end
+
+local function FadeIn(tex)
+  if tex.SetGradient and CreateColor then
+    tex:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 1))
+  elseif tex.SetGradientAlpha then
+    tex:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 1)
   end
+end
+
+function Card.GenericArt(card, prof)
+  local A = O.GENERIC_ART
+  local solid = card:CreateTexture(nil, "BACKGROUND", nil, 1)
+  local fade = card:CreateTexture(nil, "BACKGROUND", nil, 1)
+  if not (SetAtlasSafe(solid, CardAtlas(prof)) and SetAtlasSafe(fade, CardAtlas(prof))) then
+    solid:Hide()
+    fade:Hide()
+    return
+  end
+  solid:SetTexCoord(A.fadeTo, A.right, A.top, A.bottom)
+  fade:SetTexCoord(A.left, A.fadeTo, A.top, A.bottom)
+  FadeIn(fade)
+  solid:SetPoint("TOPRIGHT", card, "TOPRIGHT", -A.inset, -A.inset)
+  solid:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -A.inset, A.inset)
+  fade:SetPoint("TOPRIGHT", solid, "TOPLEFT")
+  fade:SetPoint("BOTTOMRIGHT", solid, "BOTTOMLEFT")
+  card.art, card.artFade = solid, fade
+end
+
+function Card.SizeArt(card, cardH)
+  if not card.art then return end
+  local A = O.GENERIC_ART
+  local h = cardH - 2 * A.inset
+  local perU = h * A.w / (A.h * (A.bottom - A.top))
+  card.art:SetWidth(perU * (A.right - A.fadeTo))
+  card.artFade:SetWidth(perU * (A.fadeTo - A.left))
 end
 
 function Card.Slot(card, prof)
@@ -209,7 +238,7 @@ function UI:LayoutOverview(w, h)
     card:SetPoint("TOPLEFT", page, "TOPLEFT", col * (cardW + O.GAP), -row * (cardH + O.GAP))
     card:SetSize(cardW, cardH)
     card.barW = cardW - 14 - 16 - O.SLOT - 7
-    if card.art then card.art:SetSize((cardH - 10) * O.GENERIC_ART_ASPECT, cardH - 10) end
+    Card.SizeArt(card, cardH)
     Card.PaintBar(card)
   end
 end

@@ -21,6 +21,7 @@ GCA:StoreCrafter("Eve Lark", 100, { Leatherworking = { rank = 150, ids = { 3762 
 GCA:StoreCrafter("Finn Moss", 100, { Leatherworking = { rank = 200, ids = { 3762 } }, Engineering = { rank = 50, ids = { 9999998 } } })
 advance(1)
 
+env.CreateColor = env.CreateColor or function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 local atlasInfo = env.C_Texture.GetAtlasInfo
 env.C_Texture.GetAtlasInfo = function(name)
   if name == "Skillbar_Fill_Flipbook_Enchanting" then
@@ -143,6 +144,19 @@ tabOf("all")._scripts.OnClick(tabOf("all"))
 tabOf("overview")._scripts.OnClick(tabOf("overview"))
 check(plays(lw) == 2 and lw.bar.clip._w == trackW(lw), "showing the overview again replays it, still full")
 
+section("Cooking and First Aid put their small picture on the big card, unstretched, fading in from the left")
+local cook = cardOf("Cooking")
+local A = UIx.OVERVIEW.GENERIC_ART
+local artH = cook._h - 2 * A.inset
+local shownW = cook.art._w + cook.artFade._w
+local nativeAspect = (A.right - A.left) * A.w / ((A.bottom - A.top) * A.h)
+check(cook.bg._atlas == "Profession-overview-Card" and cook.art._atlas == "Profession-overview-card-generic-cooking"
+  and cook.artFade._atlas == cook.art._atlas, "the big card frame behind, the cooking picture on it")
+check(math.abs(shownW / artH - nativeAspect) < 0.01, ("the picture keeps its own proportions: %.3f vs %.3f"):format(shownW / artH, nativeAspect))
+local g = cook.artFade._SetGradient
+check(g and g[1] == "HORIZONTAL" and g[2].a == 0 and g[3].a == 1 and cook.art._SetGradient == nil,
+  "only the left strip fades in, the picture itself stays solid")
+
 section("Hovering a card brightens its own art without a tooltip; clicking it opens that profession")
 check(lw._scripts.OnEnter == nil, "no tooltip: the card already shows its crafters")
 check(lw.highlight._atlas == "Profession-overview-card-leatherworking" and lw.highlight._SetBlendMode[1] == "ADD"
@@ -170,13 +184,19 @@ UIx.frame:Show(); advance(1)
 UIx:SetView("commission")
 check(UIx.commissionTab == "overview" and UIx.overviewPage._shown, "reopening the window starts on the overview again")
 
-section("Entering the world loads every profession's fill texture before the window opens")
+section("Entering the world draws every texture the overview uses before the window opens")
 GCA.UI.rankWarm = nil
 GCA.eventHandlers.PLAYER_ENTERING_WORLD(GCA)
 local warm = {}
-for i, t in ipairs(GCA.UI.rankWarm and GCA.UI.rankWarm.textures or {}) do warm[i] = t._atlas end
-check(#warm == 8 and warm[1] == "Skillbar_Fill_Flipbook_Leatherworking" and warm[8] == "Skillbar_Fill_Flipbook_FirstAid",
-  "all eight flipbook atlases are set at login: " .. table.concat(warm, ","))
+for _, t in ipairs(GCA.UI.rankWarm and GCA.UI.rankWarm.textures or {}) do warm[t._atlas] = true end
+local missing = {}
+for _, c in ipairs(UIx.overviewPage.cards) do
+  for _, tex in ipairs({ c.bg, c.art, c.bar.fill, c.bar.bg, c.bar.frame }) do
+    if tex and tex._atlas and not warm[tex._atlas] then missing[#missing + 1] = tex._atlas end
+  end
+end
+check(#missing == 0 and warm.Skillbar_Fill_Flipbook_FirstAid and warm["Profession-overview-card-leatherworking"],
+  "every card, picture, bar fill and bar frame is warmed at login; missing: " .. table.concat(missing, ","))
 local holder = GCA.UI.rankWarm
 check(holder and holder._shown ~= false and (holder._alpha or 1) > 0 and (holder._alpha or 1) <= 0.01,
   "they are drawn once, nearly transparent, so the graphics card has them before the window opens: alpha " .. tostring(holder and holder._alpha))
