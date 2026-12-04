@@ -37,6 +37,8 @@ local function openCrafters()
   UIx:Toggle(); advance(1)
   UIx = GCA.UI
   UIx.tabs[2]._scripts.OnClick(UIx.tabs[2])
+  local all = UIx.profTabs.tabs[2]
+  all._scripts.OnClick(all)
 end
 local function listKinds(list)
   local out = {}

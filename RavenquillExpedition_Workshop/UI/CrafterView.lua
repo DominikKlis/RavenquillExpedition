@@ -118,6 +118,8 @@ function UI:BuildCrafterView(c, painted, listH, rw)
   self.crafterDetail = md
   Build.Header(self, md)
   Build.RecipePanel(self, md, listH, rw)
+  self.overviewPage = UI.CreateOverview(cv)
+  self.profTabs = UI.CreateProfTabs(cv)
   return cv
 end
 
@@ -133,6 +135,7 @@ function UI:LayoutCrafters(w, h)
   self.recipeArea:SetSize(iw, ih)
   self.recipeList:Resize(iw - 34, ih - 10, true)
   self.recipeEmpty:SetWidth(iw - 60)
+  self:LayoutOverview(w, h)
 end
 
 local function FindCrafter(roster, key)
@@ -182,7 +185,7 @@ local function CurrentCrafter(roster)
 end
 
 local function ShowRecipes(self, roster, sel)
-  local rows = GCA:CrafterRecipes(UI.crafterSel)
+  local rows = UI.TabRecipes(GCA:CrafterRecipes(UI.crafterSel), UI.commissionTab)
   local query = Trim(self.recipeSearch:GetText())
   local data, shown = UI.CrafterRecipeRows(rows, query, UI.crafterUpgradesOnly, UI.RecipeGrouping())
   self.recipeList:SetData(data)
@@ -190,7 +193,7 @@ local function ShowRecipes(self, roster, sel)
   local name, sub = HeaderTexts(roster, sel, #rows)
   self.crafterName:SetText(name)
   self.crafterSub:SetText(sub)
-  local key = UI.crafterSel or ALL
+  local key = (UI.crafterSel or ALL) .. "|" .. UI.commissionTab
   if self.recipeKey ~= key then
     self.recipeKey = key
     self.recipeList:ScrollTo(0)
@@ -199,7 +202,14 @@ end
 
 function UI:RefreshCrafters()
   if not (self.crafterList and self.frame) then return end
-  local roster = GCA:CrafterRoster()
+  local all = GCA:CrafterRoster()
+  self:PaintProfTabs(all)
+  local overview = UI.commissionTab == UI.OVERVIEW_TAB
+  self.crafterInset:SetShown(not overview)
+  self.crafterDetail:SetShown(not overview)
+  self.overviewPage:SetShown(overview)
+  if overview then return self:RefreshOverview(all) end
+  local roster = UI.TabRoster(all, UI.commissionTab)
   local sel = CurrentCrafter(roster)
   self.crafterList:SetData(UI.CrafterListRows(roster, self.crafterSearch:GetText() or ""))
   self.upgradesOnly:SetChecked(UI.crafterUpgradesOnly)

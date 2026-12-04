@@ -361,8 +361,6 @@ function UI:Create()
   end)
   self.profButton, self.profPopup = P.CreateProfessionPicker(c, f)
   self.profButton:SetPoint("TOP", f, "TOP", 0, -27)
-  self.syncDot = P.CreateSyncDot(c)
-  self.syncDot:SetPoint("TOPRIGHT", -20, -36)
   local listH = MIN_H + PANEL_TOP - PANEL_BOTTOM
   local painted = f.gcaArt and f.gcaArt.painted or false
   local rw = RightW(MIN_W)
@@ -415,12 +413,6 @@ local function SelectCurrentMember(self, members)
     self:Select(current and current.key, true)
   end
   return current
-end
-
-local function CountRecorded(members)
-  local recorded = 0
-  for _, e in ipairs(members) do if e.member and not e.isSelf then recorded = recorded + 1 end end
-  return recorded
 end
 
 local function ShowNoMember(self)
@@ -545,7 +537,6 @@ function UI:Refresh()
   self.current = current
   self.lastMembers = members
   self.memberList:SetData(UI.MemberRows(members, self.memberSearch and self.memberSearch:GetText() or ""))
-  self.syncDot:Update(CountRecorded(members))
   local refresh = self:Pane().refresh
   if refresh then self[refresh](self) end
   if not current then return ShowNoMember(self) end

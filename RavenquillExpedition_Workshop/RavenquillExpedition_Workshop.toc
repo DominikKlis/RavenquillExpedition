@@ -59,6 +59,8 @@ UI\Sections.lua
 UI\Needs.lua
 UI\CrafterRows.lua
 UI\CrafterView.lua
+UI\ProfTabs.lua
+UI\Overview.lua
 UI\Sheet.lua
 UI\InspectWindow.lua
 UI\Dropdowns.lua

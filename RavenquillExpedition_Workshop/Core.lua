@@ -251,6 +251,7 @@ function events:PLAYER_REGEN_ENABLED()
 end
 function events:PLAYER_ENTERING_WORLD()
   if self.OnSyncEnteringWorld then self:OnSyncEnteringWorld() end
+  if self.UI and self.UI.PrewarmRankBars then self.UI.PrewarmRankBars() end
 end
 
 for event, handler in pairs(events) do GCA:RegisterEvent(event, handler) end

@@ -98,6 +98,8 @@ check(last.id == "abc" and last.summary == "1/1 passed", "the inbox run is saved
 section("Shipped tests in the mock")
 Dev.tests, Dev.testOrder = {}, {}
 Kit.loadchunk(Kit.ADDONS .. "RavenquillExpedition_Dev/Tests.lua", env)("RavenquillExpedition_Dev", devNS)
+Kit.loadchunk(Kit.ADDONS .. "RavenquillExpedition_Dev/TestsOverview.lua", env)("RavenquillExpedition_Dev", devNS)
+check(Dev.tests["craft.overview"] ~= nil, "craft.overview is registered from its own file")
 Dev:Run({ "comm.echo", "env.info" }, "r2", function(run) finished = run end)
 sched:advance(200)
 st = {}

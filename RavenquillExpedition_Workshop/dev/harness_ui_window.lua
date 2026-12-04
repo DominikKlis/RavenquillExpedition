@@ -300,10 +300,11 @@ do
   UIx:Refresh()
   local paused = menuOf(fb)
   local retry = paused[#paused - 1]
-  check(retry.text == "Retry sync" and retry.tip ~= nil and paused[#paused - 2].kind == "divider" and UIx.syncDot.state == "paused",
+  check(retry.text == "Retry sync" and retry.tip ~= nil and paused[#paused - 2].kind == "divider",
     "while our messages do not come back the menu offers Retry sync above the way to /rq craft: " .. menuTexts(paused))
   if retry.text == "Retry sync" then retry:click() end
-  check(retried == 1 and UIx.syncDot.state == "ok", "Retry sync resumes sync and the window shows it right away (" .. tostring(UIx.syncDot.state) .. ")")
+  UIx:Refresh()
+  check(retried == 1 and not menuTexts(menuOf(fb)):find("Retry sync", 1, true), "Retry sync resumes sync and the menu drops the entry")
   GCA.SyncState, GCA.SyncRetry = nil, nil
   local before = GCA.db.settings.showUnlearned
   op[4]:click()
