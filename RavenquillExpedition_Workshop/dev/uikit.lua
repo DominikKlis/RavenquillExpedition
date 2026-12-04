@@ -472,7 +472,7 @@ local function layoutChecks(UIx, f, label)
   local winW, winH = f._w, f._h
   local R = function(fr) return rectOf(fr, f) end
   local common = {
-    { "drag bar", UIx.dragBar }, { "profession selector", UIx.profButton }, { "sync dot", UIx.syncDot },
+    { "drag bar", UIx.dragBar }, { "profession selector", UIx.profButton },
     { "leveling-bonus slider", UIx.survival },
     { "resize grip", UIx.resizeGrip },
   }
@@ -504,9 +504,9 @@ local function layoutChecks(UIx, f, label)
     check(#bad == 0, label .. " (" .. vname .. " view): no overlaps among " .. #named .. " controls " .. table.concat(bad, "; "))
     check(#outside == 0, label .. " (" .. vname .. " view): every control inside the window " .. table.concat(outside, "; "))
   end
-  local pb, dot = R(UIx.profButton), R(UIx.syncDot)
-  check(pb.l + pb.r == winW and pb.t == 27 and pb.b == 56 and pb.r + 10 <= dot.l and dot.r == winW - 20 and dot.b <= 62,
-    label .. ": rank bar centred under the title, sync label right of it, both above the panels (62) " .. rstr(pb) .. " " .. rstr(dot))
+  local pb = R(UIx.profButton)
+  check(pb.l + pb.r == winW and pb.t == 27 and pb.b == 56 and not UIx.syncDot,
+    label .. ": rank bar centred under the title, above the panels, with no sync label beside it " .. rstr(pb))
   if UIx.tabsTemplated then
     local t1, t2 = R(UIx.tabs[1]), R(UIx.tabs[2])
     check(t1.t == winH - 2 and t1.l == 12 and t2.l >= t1.r, label .. ": view tabs hang under the window's bottom edge, side by side")

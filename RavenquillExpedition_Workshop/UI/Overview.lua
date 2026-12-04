@@ -2,7 +2,7 @@ local ADDON, ns = ...
 local GCA, L = ns.GCA, ns.L
 local UI = GCA.UI
 local P = UI.P
-local Label, ProfName, Hex, ClassColor, NativeFont = P.Label, P.ProfName, P.Hex, P.ClassColor, P.NativeFont
+local Label, ProfName, ClassColor, NativeFont = P.Label, P.ProfName, P.ClassColor, P.NativeFont
 local SetAtlasSafe = P.SetAtlasSafe
 local PANEL_TOP, PANEL_BOTTOM = P.PANEL_TOP, P.PANEL_BOTTOM
 
@@ -10,7 +10,7 @@ local O = {
   GAP = 3, COLS = 2, ROWS_SHOWN = 4, MAX_RANK = 300,
   SLOT = 34, ICON = 28, BAR_H = 23, FILL_H = 18, FILL_LEFT = 2, FILL_TOP = -3, FILL_RIGHT = 7, TABLE_TOP = -54, ROW_H = 14, STATUS = 9,
   NAME_X = 31, NAME_W = 150, SPEC_W = 92, RANK_W = 24, COL_GAP = 8,
-  OFFLINE_ALPHA = 0.62, HOVER_ALPHA = 0.28,
+  OFFLINE_ALPHA = 0.62, HOVER_ALPHA = 0.15,
   STATUS_ICON = { [true] = "Interface\\FriendsFrame\\StatusIcon-Online", [false] = "Interface\\FriendsFrame\\StatusIcon-Offline" },
   SECONDARY = { Cooking = true, FirstAid = true },
   GENERIC_ART_TC = { 0.04, 0.96, 0.42, 0.95 }, GENERIC_ART_ASPECT = 1.42,
@@ -59,11 +59,12 @@ local Card = {}
 function Card.Background(card, prof)
   card.bg = card:CreateTexture(nil, "BACKGROUND")
   card.bg:SetAllPoints(card)
-  if not O.SECONDARY[prof] then
-    if not SetAtlasSafe(card.bg, CardAtlas(prof)) then UI.Skin(card.bg, "listBg") end
-    return
+  card.bgAtlas = O.SECONDARY[prof] and "Profession-overview-Card" or CardAtlas(prof)
+  if not SetAtlasSafe(card.bg, card.bgAtlas) then
+    card.bgAtlas = nil
+    UI.Skin(card.bg, "listBg")
   end
-  if not SetAtlasSafe(card.bg, "Profession-overview-Card") then UI.Skin(card.bg, "listBg") end
+  if not O.SECONDARY[prof] then return end
   card.art = card:CreateTexture(nil, "BACKGROUND", nil, 1)
   card.art:SetPoint("RIGHT", card, "RIGHT", -5, 0)
   if SetAtlasSafe(card.art, CardAtlas(prof)) then
@@ -157,26 +158,11 @@ end
 
 function Card.Highlight(card)
   local hl = card:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", card, "TOPLEFT", 5, -5)
-  hl:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -5, 5)
-  hl:SetTexture(UI.TEX.iconHL)
+  hl:SetAllPoints(card.bg)
+  if not (card.bgAtlas and SetAtlasSafe(hl, card.bgAtlas)) then hl:SetColorTexture(1, 1, 1, 0.5) end
   hl:SetBlendMode("ADD")
   hl:SetAlpha(O.HOVER_ALPHA)
   card.highlight = hl
-end
-
-local function StatusTag(online) return "|T" .. O.STATUS_ICON[online == true] .. ":0|t " end
-
-local function CardTip(card)
-  GameTooltip:SetOwner(card, "ANCHOR_RIGHT")
-  GameTooltip:SetText(ProfName(card.prof), 1, 1, 1)
-  local people = card.people or {}
-  if not people[1] then GameTooltip:AddLine(L.OVERVIEW_NOBODY, 0.6, 0.6, 0.6, true) end
-  for _, c in ipairs(people) do
-    GameTooltip:AddDoubleLine(StatusTag(c.online) .. Hex(ClassColor(c.class)) .. c.key .. "|r", tostring(c.rank), 1, 1, 1, 1, 1, 1)
-  end
-  if people[1] then GameTooltip:AddLine(L.OVERVIEW_CLICK, 0.1, 1, 0.1) end
-  GameTooltip:Show()
 end
 
 local function NewCard(page, prof)
@@ -194,8 +180,6 @@ local function NewCard(page, prof)
   card.empty:SetText(L.OVERVIEW_NOBODY)
   Card.Highlight(card)
   card:SetScript("OnClick", function(self) UI:SelectCommissionTab(self.prof) end)
-  P.SetTip(card, "overview card", CardTip)
-  card:SetScript("OnLeave", GameTooltip_Hide)
   return card
 end
 

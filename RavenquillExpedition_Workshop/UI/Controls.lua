@@ -3,47 +3,14 @@ local GCA, L = ns.GCA, ns.L
 local UI = GCA.UI
 local P = UI.P
 local SetAtlasSafe, FileOK, TexOK, SingleLine = P.SetAtlasSafe, P.FileOK, P.TexOK, P.SingleLine
-local Guard, SetTip, TextWidth, NewEditBox = P.Guard, P.SetTip, P.TextWidth, P.NewEditBox
+local Guard, SetTip, NewEditBox = P.Guard, P.SetTip, P.NewEditBox
 local HasAtlas, AddBorder, NativeFont, ProfLabel = P.HasAtlas, P.AddBorder, P.NativeFont, P.ProfLabel
 local KeepNativeHover, NativeMenu, NewMenuPopup, OpenPopupOnClick = P.KeepNativeHover, P.NativeMenu, P.NewMenuPopup, P.OpenPopupOnClick
 local NewDropdown, RefreshDropdown = UI.NewDropdown, UI.RefreshDropdown
 
-UI.SYNC_COLORS = { ok = { 0.25, 0.9, 0.25 }, idle = { 1, 0.82, 0 }, paused = { 1, 0.3, 0.3 }, off = { 0.5, 0.5, 0.5 }, noguild = { 0.5, 0.5, 0.5 } }
 function UI.SyncState()
   if GCA.SyncState then return GCA:SyncState() end
   return "off"
-end
-function UI.SyncLine()
-  if GCA.SyncStatusLine then return GCA:SyncStatusLine() or "" end
-  return L.CMD_SYNC_NOT_LOADED
-end
-local function CreateSyncDot(parent)
-  local b = CreateFrame("Button", nil, parent)
-  b:SetSize(16, 16)
-  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.text:SetPoint("RIGHT", b, "RIGHT", 0, 0)
-  b.text:SetJustifyH("RIGHT")
-  SingleLine(b.text)
-  function b:Update(recorded)
-    self.state = UI.SyncState()
-    local c = UI.SYNC_COLORS[self.state] or UI.SYNC_COLORS.off
-    self.text:SetTextColor(c[1], c[2], c[3])
-    self.color = c
-    if type(recorded) == "number" then self.recorded = recorded end
-    self.text:SetText(string.format(L.SYNC_LABEL, self.recorded or 0))
-    local tw = math.min(TextWidth(self.text), 200)
-    self.text:SetWidth(tw)
-    self:SetWidth(tw)
-  end
-  SetTip(b, "sync status", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-    GameTooltip:SetText(L.SYNC_DOT_TITLE, 1, 1, 1)
-    GameTooltip:AddLine(UI.SyncLine(), 1, 1, 1, true)
-    GameTooltip:AddLine(L.SYNC_DOT_TIP, 0.7, 0.7, 0.7, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", GameTooltip_Hide)
-  return b
 end
 
 UI.INFO_ATLAS = "glueannouncementpopup-icon-info"
@@ -475,7 +442,6 @@ end
 
 UI.CreateProfessionPicker = CreateProfessionPicker
 
-P.CreateSyncDot = CreateSyncDot
 P.CreateInfoIcon = CreateInfoIcon
 P.CreateSearchBox = CreateSearchBox
 P.CreateProfessionPicker = CreateProfessionPicker

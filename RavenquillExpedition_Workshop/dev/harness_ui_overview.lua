@@ -26,6 +26,7 @@ env.C_Texture.GetAtlasInfo = function(name)
   if name == "Skillbar_Fill_Flipbook_Enchanting" then
     return { width = 1712, height = 1258, file = 1, leftTexCoord = 0, rightTexCoord = 0.836, topTexCoord = 0, bottomTexCoord = 0.615 }
   end
+  if tostring(name):match("^Profession%-overview%-[Cc]ard") then return { width = 420, height = 140, file = 2 } end
   if tostring(name):match("^Skillbar_") then
     return { width = 1712, height = 1020, file = 1, leftTexCoord = 0, rightTexCoord = 0.836, topTexCoord = 0, bottomTexCoord = 0.499 }
   end
@@ -142,11 +143,11 @@ tabOf("all")._scripts.OnClick(tabOf("all"))
 tabOf("overview")._scripts.OnClick(tabOf("overview"))
 check(plays(lw) == 2 and lw.bar.clip._w == trackW(lw), "showing the overview again replays it, still full")
 
-section("Hovering a card lists every crafter; clicking it opens that profession")
-captureTip(); lw._scripts.OnEnter(lw)
-local tip = plain(tipText())
-check(H.tip[1] == "Leatherworking" and select(2, tip:gsub(" | ", "")) == 5 and tip:find("Eve Lark | 150", 1, true)
-  and H.tip[#H.tip] == "<Click to see the recipes>", "card tooltip: every crafter with rank, then the click hint: " .. tip:gsub("\n", " / "))
+section("Hovering a card brightens its own art without a tooltip; clicking it opens that profession")
+check(lw._scripts.OnEnter == nil, "no tooltip: the card already shows its crafters")
+check(lw.highlight._atlas == "Profession-overview-card-leatherworking" and lw.highlight._SetBlendMode[1] == "ADD"
+  and cardOf("Cooking").highlight._atlas == "Profession-overview-Card",
+  "the hover is the card's own art added on top: " .. tostring(lw.highlight._atlas))
 lw._scripts.OnClick(lw)
 check(UIx.commissionTab == "Leatherworking" and tabOf("Leatherworking").selected._shown and not tabOf("overview").selected._shown
   and not UIx.overviewPage._shown and UIx.crafterInset._shown, "the click selects the Leatherworking tab and shows the lists")
