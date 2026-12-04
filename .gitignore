@@ -3,6 +3,7 @@
 !/.gitattributes
 !/.github/
 !/README.md
+!/DESIGN.md
 !/scripts/
 !/templates/
 !/.luacheckrc

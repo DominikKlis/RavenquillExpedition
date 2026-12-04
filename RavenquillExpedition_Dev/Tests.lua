@@ -1132,3 +1132,130 @@ Dev:Register("shots", function(t)
   end
   t:after(1, Next)
 end, 90, { manual = true })
+
+local RECAP_PROBE_WAIT, RECAP_PROBE_SCAN = 300, 200
+
+local function Shown(v)
+  if RQ.IsSecret(v) then return "<secret>" end
+  if type(v) == "string" then return '"' .. v:gsub("|", "!") .. '"' end
+  return tostring(v)
+end
+
+local function RecapCall(name, ...)
+  local fn = type(C_DeathRecap) == "table" and C_DeathRecap[name]
+  if type(fn) ~= "function" then return "missing" end
+  local r = { pcall(fn, ...) }
+  if not r[1] then return "error " .. tostring(r[2]) end
+  local out = {}
+  for i = 2, math.max(2, #r) do out[#out + 1] = Shown(r[i]) end
+  return table.concat(out, ", "), r[2]
+end
+
+local function RecapApi(t)
+  local names = {}
+  for k, v in pairs(type(C_DeathRecap) == "table" and C_DeathRecap or {}) do names[#names + 1] = k .. ":" .. type(v) end
+  table.sort(names)
+  t:note("C_DeathRecap: " .. (names[1] and table.concat(names, " ") or type(C_DeathRecap)))
+end
+
+local function RecapIds()
+  local ids = {}
+  for id = 0, RECAP_PROBE_SCAN do
+    local _, has = RecapCall("HasRecapEvents", id)
+    if has == true then ids[#ids + 1] = id end
+  end
+  return ids
+end
+
+local function RecapEventFields(t, label, e)
+  local fields = {}
+  for k, v in pairs(e) do fields[#fields + 1] = k .. "=" .. Shown(v) end
+  table.sort(fields)
+  for i = 1, #fields, 4 do
+    t:note(("%s %s"):format(label, table.concat(fields, " ", i, math.min(i + 3, #fields))))
+  end
+end
+
+local function RecapEvents(t, label, ...)
+  local text, events = RecapCall("GetRecapEvents", ...)
+  if type(events) ~= "table" then return t:note(label .. " GetRecapEvents: " .. text) end
+  t:note(("%s GetRecapEvents: %d events"):format(label, #events))
+  for i = 1, math.min(#events, 3) do RecapEventFields(t, ("%s ev%d"):format(label, i), events[i]) end
+end
+
+local function RecapSnapshot(t, label)
+  t:note(("%s HasRecapEvents() = %s, (1) = %s"):format(label, RecapCall("HasRecapEvents"), RecapCall("HasRecapEvents", 1)))
+  local ids = RecapIds()
+  t:note(("%s ids 0..%d with events: %s"):format(label, RECAP_PROBE_SCAN, ids[1] and table.concat(ids, " ") or "none"))
+  RecapEvents(t, label .. " (no id)")
+  if ids[1] then RecapEvents(t, ("%s (id %d)"):format(label, ids[#ids]), ids[#ids]) end
+end
+
+local function WatchDeath(t)
+  local watch = CreateFrame("Frame")
+  for _, e in ipairs({ "PLAYER_DEAD", "CHAT_MSG_SYSTEM", "CHAT_MSG_COMBAT_MISC_INFO" }) do watch:RegisterEvent(e) end
+  local finished = false
+  local function Finish()
+    if finished then return end
+    finished = true
+    watch:UnregisterAllEvents()
+    t:ok(true, "probed (read the notes)")
+    t:done()
+  end
+  watch:SetScript("OnEvent", function(_, event, ...)
+    if event ~= "PLAYER_DEAD" then
+      local msg = select(1, ...)
+      if type(msg) == "string" and not RQ.IsSecret(msg) and msg:find("|H", 1, true) then t:note(event .. " link: " .. Shown(msg)) end
+      return
+    end
+    t:note("PLAYER_DEAD args: " .. select("#", ...))
+    for _, s in ipairs({ 0, 1, 3, 10 }) do
+      t:after(s, function() RecapSnapshot(t, ("+%ds"):format(s)) end)
+    end
+    t:after(12, Finish)
+  end)
+  t:after(RECAP_PROBE_WAIT, Finish)
+end
+
+Dev:Register("probe.deathrecap", function(t)
+  RecapApi(t)
+  RecapSnapshot(t, "now")
+  t:note(("waiting up to %d s for a death"):format(RECAP_PROBE_WAIT))
+  WatchDeath(t)
+end, RECAP_PROBE_WAIT + 20, { manual = true })
+
+local OFFER_WAIT, OFFER_KEEP, OFFER_KEY = 90, 15, "Probe Ganker"
+
+local function OfferCleanup(K, share)
+  K:Unmark(OFFER_KEY)
+  K:Store()[OFFER_KEY] = nil
+  K.Share = share
+end
+
+Dev:Register("rf.offer", function(t)
+  local K = RQ:GetModule("Rabenfutter")
+  if not (K and K.OfferKiller and K.watch and K.Store) then
+    t:ok(false, "Rabenfutter is loaded")
+    return t:done()
+  end
+  local share = K.Share
+  K.Share = function() end
+  local info = K.CleanInfo({ class = "ROGUE", race = 2, level = 60 })
+  K:OfferKiller(OFFER_KEY, info, "Dev probe")
+  local id = K.watch.offerCount
+  t:note(("offer %d posted to chat: click it within %d s; it lists %s for %d s without telling the guild"):format(id,
+    OFFER_WAIT, OFFER_KEY, OFFER_KEEP))
+  local function Finish(listed)
+    K.watch.offers[id] = nil
+    OfferCleanup(K, share)
+    t:ok(listed, "a click on the link put " .. OFFER_KEY .. " on the list")
+    t:ok(K:Store()[OFFER_KEY] == nil, "the probe entry is gone again, nothing was shared")
+    t:done()
+  end
+  local function Poll(left)
+    if K:IsListed(OFFER_KEY) then return t:after(OFFER_KEEP, function() Finish(true) end) end
+    if left <= 0 then return Finish(false) end
+    t:after(1, function() Poll(left - 1) end)
+  end
+  Poll(OFFER_WAIT)
+end, OFFER_WAIT + OFFER_KEEP + 15, { manual = true })
