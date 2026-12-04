@@ -2,7 +2,7 @@ local H = dofile((arg[0]:gsub("[^/\\]*$", "")) .. "uikit.lua")
 local env = H.env
 local section = H.section
 local GCA, advance, ns, SOURCES, check, fakeSug = H.GCA, H.advance, H.ns, H.SOURCES, H.check, H.fakeSug
-local plain, captureTip, tipText, ROOT, Files, Frame = H.plain, H.captureTip, H.tipText, H.ROOT, H.Files, H.Frame
+local plain, captureTip, tipText, ROOT, Files = H.plain, H.captureTip, H.tipText, H.ROOT, H.Files
 local fakeSections, plainTip = H.fakeSections, H.plainTip
 H.lateGlobals()
 H.templateMode = "fail"
