@@ -13,7 +13,8 @@ local O = {
   OFFLINE_ALPHA = 0.62, HOVER_ALPHA = 0.15,
   STATUS_ICON = { [true] = "Interface\\FriendsFrame\\StatusIcon-Online", [false] = "Interface\\FriendsFrame\\StatusIcon-Offline" },
   SECONDARY = { Cooking = true, FirstAid = true },
-  GENERIC_ART = { w = 225, h = 275, left = 0.06, fadeTo = 0.36, right = 0.965, top = 0.30, bottom = 0.955, inset = 5 },
+  GENERIC_ART = { w = 225, h = 275, left = 0.14, right = 0.94, top = 0.40, bottom = 0.94, fadeLeft = 0.28, fadeRight = 0.15,
+    inset = 5, rightGap = 0.24 },
 }
 UI.OVERVIEW = O
 
@@ -68,40 +69,61 @@ function Card.Background(card, prof)
   Card.GenericArt(card, prof)
 end
 
-local function FadeIn(tex)
+local function Fade(tex, from, to)
   if tex.SetGradient and CreateColor then
-    tex:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 1))
+    tex:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, from), CreateColor(1, 1, 1, to))
   elseif tex.SetGradientAlpha then
-    tex:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 1)
+    tex:SetGradientAlpha("HORIZONTAL", 1, 1, 1, from, 1, 1, 1, to)
   end
+end
+
+local function ArtCuts()
+  local A = O.GENERIC_ART
+  local span = A.right - A.left
+  local a, b = A.left + span * A.fadeLeft, A.right - span * A.fadeRight
+  return { { A.left, a, 0, 1 }, { a, b }, { b, A.right, 1, 0 } }
 end
 
 function Card.GenericArt(card, prof)
   local A = O.GENERIC_ART
-  local solid = card:CreateTexture(nil, "BACKGROUND", nil, 1)
-  local fade = card:CreateTexture(nil, "BACKGROUND", nil, 1)
-  if not (SetAtlasSafe(solid, CardAtlas(prof)) and SetAtlasSafe(fade, CardAtlas(prof))) then
-    solid:Hide()
-    fade:Hide()
-    return
+  local pieces = {}
+  for i, cut in ipairs(ArtCuts()) do
+    local tex = card:CreateTexture(nil, "BACKGROUND", nil, 1)
+    if not SetAtlasSafe(tex, CardAtlas(prof)) then
+      tex:Hide()
+      for _, t in ipairs(pieces) do t:Hide() end
+      return
+    end
+    tex:SetTexCoord(cut[1], cut[2], A.top, A.bottom)
+    if cut[3] then Fade(tex, cut[3], cut[4]) end
+    if i == 1 then
+      tex:SetPoint("TOP", card, "TOP", 0, -A.inset)
+      tex:SetPoint("BOTTOM", card, "BOTTOM", 0, A.inset)
+    else
+      tex:SetPoint("TOPLEFT", pieces[i - 1], "TOPRIGHT")
+      tex:SetPoint("BOTTOMLEFT", pieces[i - 1], "BOTTOMRIGHT")
+    end
+    pieces[i] = tex
   end
-  solid:SetTexCoord(A.fadeTo, A.right, A.top, A.bottom)
-  fade:SetTexCoord(A.left, A.fadeTo, A.top, A.bottom)
-  FadeIn(fade)
-  solid:SetPoint("TOPRIGHT", card, "TOPRIGHT", -A.inset, -A.inset)
-  solid:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -A.inset, A.inset)
-  fade:SetPoint("TOPRIGHT", solid, "TOPLEFT")
-  fade:SetPoint("BOTTOMRIGHT", solid, "BOTTOMLEFT")
-  card.art, card.artFade = solid, fade
+  card.artPieces = pieces
 end
 
-function Card.SizeArt(card, cardH)
-  if not card.art then return end
+function Card.SizeArt(card, cardW, cardH)
+  if not card.artPieces then return end
   local A = O.GENERIC_ART
   local h = cardH - 2 * A.inset
   local perU = h * A.w / (A.h * (A.bottom - A.top))
-  card.art:SetWidth(perU * (A.right - A.fadeTo))
-  card.artFade:SetWidth(perU * (A.fadeTo - A.left))
+  local total = 0
+  for i, cut in ipairs(ArtCuts()) do
+    local w = perU * (cut[2] - cut[1])
+    card.artPieces[i]:SetWidth(w)
+    total = total + w
+  end
+  local first = card.artPieces[1]
+  first:ClearAllPoints()
+  local x = cardW - A.inset - cardH * A.rightGap - total
+  first:SetPoint("TOPLEFT", card, "TOPLEFT", x, -A.inset)
+  first:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", x, A.inset)
 end
 
 function Card.Slot(card, prof)
@@ -238,7 +260,7 @@ function UI:LayoutOverview(w, h)
     card:SetPoint("TOPLEFT", page, "TOPLEFT", col * (cardW + O.GAP), -row * (cardH + O.GAP))
     card:SetSize(cardW, cardH)
     card.barW = cardW - 14 - 16 - O.SLOT - 7
-    Card.SizeArt(card, cardH)
+    Card.SizeArt(card, cardW, cardH)
     Card.PaintBar(card)
   end
 end

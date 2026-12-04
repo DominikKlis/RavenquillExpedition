@@ -144,18 +144,22 @@ tabOf("all")._scripts.OnClick(tabOf("all"))
 tabOf("overview")._scripts.OnClick(tabOf("overview"))
 check(plays(lw) == 2 and lw.bar.clip._w == trackW(lw), "showing the overview again replays it, still full")
 
-section("Cooking and First Aid put their small picture on the big card, unstretched, fading in from the left")
+section("Cooking and First Aid put their small picture on the big card, unstretched, fading in at both sides")
 local cook = cardOf("Cooking")
 local A = UIx.OVERVIEW.GENERIC_ART
+local pieces = cook.artPieces or {}
 local artH = cook._h - 2 * A.inset
-local shownW = cook.art._w + cook.artFade._w
+local shownW = 0
+for _, p in ipairs(pieces) do shownW = shownW + p._w end
 local nativeAspect = (A.right - A.left) * A.w / ((A.bottom - A.top) * A.h)
-check(cook.bg._atlas == "Profession-overview-Card" and cook.art._atlas == "Profession-overview-card-generic-cooking"
-  and cook.artFade._atlas == cook.art._atlas, "the big card frame behind, the cooking picture on it")
+check(#pieces == 3 and cook.bg._atlas == "Profession-overview-Card" and pieces[2]._atlas == "Profession-overview-card-generic-cooking",
+  "the big card frame behind, the cooking picture on it in three strips")
 check(math.abs(shownW / artH - nativeAspect) < 0.01, ("the picture keeps its own proportions: %.3f vs %.3f"):format(shownW / artH, nativeAspect))
-local g = cook.artFade._SetGradient
-check(g and g[1] == "HORIZONTAL" and g[2].a == 0 and g[3].a == 1 and cook.art._SetGradient == nil,
-  "only the left strip fades in, the picture itself stays solid")
+local gl, gr = pieces[1] and pieces[1]._SetGradient, pieces[3] and pieces[3]._SetGradient
+check(gl and gl[2].a == 0 and gl[3].a == 1 and gr and gr[2].a == 1 and gr[3].a == 0 and pieces[2]._SetGradient == nil,
+  "the outer strips fade in and out, the middle stays solid")
+local x = pieces[1] and pieces[1]._points[#pieces[1]._points][4] or 0
+check(math.abs(x + shownW - (cook._w - A.inset - cook._h * A.rightGap)) < 0.5, "it stands off the right edge like the other cards' art")
 
 section("Hovering a card brightens its own art without a tooltip; clicking it opens that profession")
 check(lw._scripts.OnEnter == nil, "no tooltip: the card already shows its crafters")
