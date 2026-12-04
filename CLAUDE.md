@@ -15,9 +15,13 @@ CurseForge install or this clone, chosen with `scripts/switch-addons.ps1 dev|cur
   `gh auth refresh -h github.com -s workflow`.
 - Releases: an annotated `v*` tag (see `.github/workflows/release.yml`). Only push one when the user asks: it
   publishes to CurseForge.
-- `RavenquillExpedition_CraftAdvisor` ships. Its recipe data in `Data/` is maintained by hand: no generator, and no
+- `RavenquillExpedition_Workshop` ships. Its recipe data in `Data/` is maintained by hand: no generator, and no
   addon other than Auctionator may be needed at runtime or to build or test it (SimGear only for the optional score
-  tests).
+  tests). `dev/harness_data.lua` checks the data.
+- `RavenquillExpedition_CraftAdvisor/` is the Workshop's old folder, kept as a .toc with no files: it loads
+  `RavenquillExpeditionCraftDB`, and the Workshop's `svFrom` takes that table over once (core `SetupDB`). Keep
+  shipping it: a player whose first login after the rename comes later still needs it.
+  `RavenquillExpedition_Workshop/dev/harness_handover.lua` checks the handover.
 - Tests: `memcap bash scripts/run-tests.sh`. After a metric improves, run it with `RQ_UPDATE=1` to record the new
   baseline. Never re-record a `harness_compat.lua` golden to make a test pass: it guards wire bytes and
   SavedVariables. Fix bugs with a test that fails without the fix. `lua scripts/health.lua` lists hotspots.

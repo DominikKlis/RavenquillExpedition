@@ -1,11 +1,11 @@
 local src, maxSets = arg[1], tonumber(arg[2] or "") or 8
 assert(src, "usage: lua scripts/extract-gear-fixture.lua <SavedVariables file> [max sets]")
 local root = (arg[0]:gsub("[^/\\]*$", "")) .. "../"
-local out = root .. "RavenquillExpedition_CraftAdvisor/dev/fixtures/gear_sets.lua"
+local out = root .. "RavenquillExpedition_Workshop/dev/fixtures/gear_sets.lua"
 
 local env = {}
 assert(loadfile(src, "t", env))()
-local db = assert(env.RavenquillExpeditionCraftDB, "not a CraftAdvisor SavedVariables file")
+local db = assert(env.RavenquillExpeditionWorkshopDB, "not a Workshop SavedVariables file")
 
 local sets = {}
 for _, m in pairs(db.members or {}) do

@@ -7,7 +7,8 @@ A WoW Forever (interface 16001) addon suite for the Ravenquill Expedition guild.
 | `RavenquillExpedition` | Core: the module API, one guild-sync scheduler for all modules, the `/rq` overview with every module's options | yes |
 | `RavenquillExpedition_Map` | Guildmates who run the addon on the world map and minimap | yes |
 | `RavenquillExpedition_Highlights` | Logs and shares the guild's cool moments | yes |
-| `RavenquillExpedition_CraftAdvisor` | Which of your crafts would be upgrades for guildmates, and which guildmates can craft yours | yes |
+| `RavenquillExpedition_Workshop` | Guild Workshop: which of your crafts would be upgrades for guildmates, and which guildmates can craft yours | yes |
+| `RavenquillExpedition_CraftAdvisor` | No code: loads the SavedVariables of the Workshop's old folder name so the Workshop can take them over | yes |
 | `RavenquillExpedition_Rabenfutter` | Raven Food, the guild's kill-on-sight list: mark players with a note, get warned when one shows up | yes |
 | `RavenquillExpedition_Dev` | Developer tools: a log in SavedVariables and in-game tests | never |
 

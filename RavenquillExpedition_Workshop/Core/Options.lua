@@ -13,7 +13,7 @@ function GCA:OnSlash(rest)
   else self:OpenWindow() end
 end
 
-function RavenquillExpedition_CraftAdvisor_OnCompartmentClick() RQ:Call(GCA.UI.Toggle, GCA.UI) end
+function RavenquillExpedition_Workshop_OnCompartmentClick() RQ:Call(GCA.UI.Toggle, GCA.UI) end
 
 local function PlainLine(s)
   return (s:gsub("|c[nN][^:|]*:", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))

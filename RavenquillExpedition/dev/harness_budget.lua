@@ -2,14 +2,14 @@ local DEV = (arg[0]:gsub("[^/\\]*$", ""))
 local Kit = dofile(DEV .. "testkit.lua")
 local check, section = Kit.check, Kit.section
 local ADDONS = Kit.ADDONS
-local MAP, CA, HL = ADDONS .. "RavenquillExpedition_Map/", ADDONS .. "RavenquillExpedition_CraftAdvisor/", "RavenquillExpedition_Highlights"
+local MAP, CA, HL = ADDONS .. "RavenquillExpedition_Map/", ADDONS .. "RavenquillExpedition_Workshop/", "RavenquillExpedition_Highlights"
 local GEAR = dofile(CA .. "dev/fixtures/gear_sets.lua")
 local function copy(t) local o = {} for k, v in pairs(t) do o[k] = v end return o end
 
 local FILES = {}
 for _, f in ipairs({ "Locale.lua", "Map.lua", "Pins.lua", "Sync.lua" }) do FILES[#FILES + 1] = { MAP .. f, "RavenquillExpedition_Map" } end
 for _, f in ipairs(dofile(DEV .. "toc.lua")(CA)) do
-  if not f:find("^UI/") then FILES[#FILES + 1] = { CA .. f, "RavenquillExpedition_CraftAdvisor" } end
+  if not f:find("^UI/") then FILES[#FILES + 1] = { CA .. f, "RavenquillExpedition_Workshop" } end
 end
 
 local function Setup(gear)
@@ -64,10 +64,10 @@ local loaded = true
 for _, c in ipairs(clients) do
   if not (c.module("Highlights") and c.module("Map") and c.module("Craft")) then loaded = false end
 end
-check(loaded, "every client runs Highlights, Map and CraftAdvisor on its core")
+check(loaded, "every client runs Highlights, Map and Workshop on its core")
 local mapOnCore = A.ns["RavenquillExpedition_Map"] and A.RQ.Comm.prefixes["RQEMap1"] ~= nil
 local caOnCore = A.RQ.Comm.prefixes["GCAdv1"] ~= nil
-check(mapOnCore and caOnCore, "Map (RQEMap1, state lane) and CraftAdvisor (GCAdv1, record lane) send through the core")
+check(mapOnCore and caOnCore, "Map (RQEMap1, state lane) and Workshop (GCAdv1, record lane) send through the core")
 
 local walkRand = Kit.Random(99)
 sched:at(sched.t + 2, function()
@@ -143,8 +143,8 @@ end
 local bertRecs = 0
 for k in pairs(recs) do if k:match("^Bert Hill||") then bertRecs = bertRecs + 1 end end
 check(total > 0 and partial == 0 and bertRecs >= 5, ("every gear record went out whole (%d records, %d of Bert's, %d partial)"):format(total, bertRecs, partial))
-local function sig(c, items) return c.ns["RavenquillExpedition_CraftAdvisor"].GCA:GearSignature(items) end
-local GA, GC = A.ns["RavenquillExpedition_CraftAdvisor"].GCA, Cc.ns["RavenquillExpedition_CraftAdvisor"].GCA
+local function sig(c, items) return c.ns["RavenquillExpedition_Workshop"].GCA:GearSignature(items) end
+local GA, GC = A.ns["RavenquillExpedition_Workshop"].GCA, Cc.ns["RavenquillExpedition_Workshop"].GCA
 local ra, rc = GA.db.members["Bert Hill"], GC.db.members["Bert Hill"]
 check(ra and rc and sig(A, ra.items) == sig(A, B.gear) and sig(Cc, rc.items) == sig(Cc, B.gear), "Anna and Cora hold Bert's latest gear")
 local errs = {}

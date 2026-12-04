@@ -55,19 +55,19 @@ end)
 
 Dev:Register("craft.window", function(t)
   local mod = RQ:GetModule("Craft")
-  if not mod then t:note("CraftAdvisor not loaded") t:done() return end
+  if not mod then t:note("Workshop not loaded") t:done() return end
   local function state()
     local f = rawget(_G, "RavenquillExpeditionCraftFrame")
     return f and (f:IsShown() and "shown" or "hidden") or "no frame"
   end
-  local db = rawget(_G, "RavenquillExpeditionCraftDB")
+  local db = rawget(_G, "RavenquillExpeditionWorkshopDB")
   local errBefore = db and db.diag and db.diag.lastError and db.diag.lastError.at
   t:note("before Open: " .. state() .. ", combat " .. tostring(InCombatLockdown and InCombatLockdown()))
   local ok, err = pcall(mod.Open, mod)
   t:ok(ok, "Open() runs" .. (ok and "" or (": " .. tostring(err))))
   t:note("right after Open: " .. state())
   local le = db and db.diag and db.diag.lastError
-  if le and le.at ~= errBefore then t:note("CraftAdvisor recorded an error: " .. tostring(le.msg)) end
+  if le and le.at ~= errBefore then t:note("Workshop recorded an error: " .. tostring(le.msg)) end
   t:after(1, function()
     t:note("1 s later: " .. state())
     local f = rawget(_G, "RavenquillExpeditionCraftFrame")
@@ -86,7 +86,7 @@ Dev:Register("sv.shapes", function(t)
     { "RavenquillExpeditionDB", nil },
     { "RavenquillExpeditionHighlightsDB", Version("Highlights") },
     { "RavenquillExpeditionMapDB", Version("Map") },
-    { "RavenquillExpeditionCraftDB", nil },
+    { "RavenquillExpeditionWorkshopDB", nil },
   }
   for _, c in ipairs(checks) do
     local db = rawget(_G, c[1])
@@ -567,7 +567,7 @@ end
 
 Dev:Register("craft.smoke", function(t)
   local gca = RQ:GetModule("Craft")
-  if not (gca and gca.db and gca.UI) then t:note("CraftAdvisor not loaded") t:done() return end
+  if not (gca and gca.db and gca.UI) then t:note("Workshop not loaded") t:done() return end
   if InCombatLockdown() then t:note("in combat: skipped") t:done() return end
   local UI = gca.UI
   local settings = gca.db.settings

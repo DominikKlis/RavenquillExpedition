@@ -122,9 +122,16 @@ local function Migrate(mod, db, cdb, list, field, upTo)
   end
 end
 
+local function AdoptOldDB(mod)
+  local old = mod.svFrom and _G[mod.svFrom]
+  if type(old) ~= "table" or type(_G[mod.sv]) == "table" then return end
+  _G[mod.sv], _G[mod.svFrom] = old, nil
+end
+
 local function SetupDB(mod)
   local db, cdb
   if mod.sv then
+    AdoptOldDB(mod)
     db = _G[mod.sv]
     if type(db) ~= "table" then db = {} end
     _G[mod.sv] = db

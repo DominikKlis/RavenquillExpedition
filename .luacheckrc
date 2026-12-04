@@ -5,9 +5,9 @@ exclude_files = { "**/libs/**", "**/Data/**", "**/dev/fixtures/**", ".cache/**" 
 ignore = { "212", "542", "211/ADDON", "211/ns" }
 
 globals = {
-  "RQDevInbox", "RavenquillExpedition", "RavenquillExpeditionCraftDB", "RavenquillExpeditionDB",
+  "RQDevInbox", "RavenquillExpedition", "RavenquillExpeditionWorkshopDB", "RavenquillExpeditionDB",
   "RavenquillExpeditionDevDB", "RavenquillExpeditionHighlightsCharDB", "RavenquillExpeditionHighlightsDB", "RavenquillExpeditionRabenfutterDB", "StaticPopupDialogs",
-  "RavenquillExpeditionMap", "RavenquillExpeditionMapDB", "RavenquillExpedition_CraftAdvisor_OnCompartmentClick",
+  "RavenquillExpeditionMap", "RavenquillExpeditionMapDB", "RavenquillExpedition_Workshop_OnCompartmentClick",
   "RavenquillExpedition_OnCompartmentClick", "SLASH_RAVENQUILL1", "SLASH_RAVENQUILL2", "SlashCmdList",
 }
 

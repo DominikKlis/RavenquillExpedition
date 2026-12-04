@@ -1,7 +1,7 @@
 local ROOT = (arg[0]:gsub("[^/\\]*$", "")) .. "../"
 local Kit = dofile(ROOT .. "../RavenquillExpedition/dev/testkit.lua")
 local check = Kit.check
-local CA = "RavenquillExpedition_CraftAdvisor"
+local CA = "RavenquillExpedition_Workshop"
 local Files = dofile(ROOT .. "dev/files.lua")
 local files = Files.kitFiles(Files.list({ except = { "Data/Sources.lua", "Data/ExtraSources.lua", "Sync", "RecipeSources.lua" } }))
 local units = {
@@ -14,7 +14,7 @@ local sched = Kit.Scheduler()
 local me = Kit.Client(sched, nil, "Me", { locale = "deDE", files = files, setup = function(env)
   env.C_ChatInfo = nil
   function env.UnitNameUnmodified(u) if u=="target" then return "Buddy","Stone" end return env.UnitName(u) end
-  env.RavenquillExpeditionCraftDB = { members = { ["Old-Timer"] = { time = 5, items = {} } } }
+  env.RavenquillExpeditionWorkshopDB = { members = { ["Old-Timer"] = { time = 5, items = {} } } }
   env.GameTooltip_Hide = function() end
   env.C_SpellBook = { IsSpellKnown = function(id) return id == 2149 or id == 2160 or id == 3762 end }
   env.RAID_CLASS_COLORS = { DRUID = {r=1,g=.49,b=.04}, ROGUE={r=1,g=.96,b=.41}, MAGE={r=.41,g=.8,b=.94} }
@@ -63,8 +63,8 @@ fire("PLAYER_LOGIN"); sched:flush(200)
 
 io.write("== module registration\n")
 local mod = RQ:GetModule("Craft")
-check(mod and mod == GCA and mod.addon == "RavenquillExpedition_CraftAdvisor" and mod.slash == "craft" and mod.api == 2
-  and mod.loaded and GCA.db == env.RavenquillExpeditionCraftDB, "GCA is the core's module \"Craft\" (api 2, addon, slash, SavedVariables loaded)")
+check(mod and mod == GCA and mod.addon == "RavenquillExpedition_Workshop" and mod.slash == "craft" and mod.api == 2
+  and mod.loaded and GCA.db == env.RavenquillExpeditionWorkshopDB, "GCA is the core's module \"Craft\" (api 2, addon, slash, SavedVariables loaded)")
 check(env.SLASH_GUILDCRAFTADVISOR1 == nil and env.SLASH_GUILDCRAFTADVISOR2 == nil, "/gca and /guildcraft not registered on the core")
 check(env.SlashCmdList.GUILDCRAFTADVISOR == nil and env.GuildCraftAdvisor == nil and env.GuildCraftAdvisor_OnCompartmentClick == nil,
   "no standalone path left: no GUILDCRAFTADVISOR slash handler, no GuildCraftAdvisor globals")

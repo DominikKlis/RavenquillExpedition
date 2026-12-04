@@ -51,7 +51,7 @@ local talent = { config = nil, nodes = {}, inspect = nil }
 local requests = {}
 local player = { first = "Me", surname = "Stone", class = "DRUID", level = 40, items = {} }
 local Files = dofile(ROOT .. "dev/files.lua")
-local CA = "RavenquillExpedition_CraftAdvisor"
+local CA = "RavenquillExpedition_Workshop"
 local files = Files.kitFiles(Files.list({ except = { "Data/Sources.lua", "Data/ExtraSources.lua", "Auction.lua", "Sync",
   "RecipeSources.lua", "UI" } }))
 local function idOf(item) return type(item) == "number" and item or tonumber(tostring(item):match("item:(%d+)")) end
@@ -97,7 +97,7 @@ local client = Kit.Client(sched, nil, "Me Stone", { class = "DRUID", level = 40,
         return { posX = n[1], ranksPurchased = n[2], activeRank = n[3] or n[2] }
       end,
     }
-    env.RavenquillExpeditionCraftDB = {}
+    env.RavenquillExpeditionWorkshopDB = {}
   end })
 local env, ns, RQ = client.env, client.ns[CA], client.RQ
 H.printed = client.printed
@@ -107,7 +107,7 @@ GCA.UI = { Refresh = function() H.refreshes = H.refreshes + 1; if GCA.UI.onRefre
 local fire = function(_, ev, ...) client.fire(ev, ...) end
 local function reloadDB() client.coreNs.SetupModuleDB(GCA); GCA:OnLoad() end
 fire(GCA, "ADDON_LOADED", "RavenquillExpedition")
-fire(GCA, "ADDON_LOADED", "RavenquillExpedition_CraftAdvisor")
+fire(GCA, "ADDON_LOADED", "RavenquillExpedition_Workshop")
 fire(GCA, "PLAYER_LOGIN")
 
 local INV = { Strength = "ITEM_MOD_STRENGTH_SHORT", Agility = "ITEM_MOD_AGILITY_SHORT", Stamina = "ITEM_MOD_STAMINA_SHORT",

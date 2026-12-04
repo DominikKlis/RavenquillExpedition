@@ -1,7 +1,7 @@
 local ROOT = (arg[0]:gsub("[^/\\]*$", "")) .. "../"
 local Kit = dofile(ROOT .. "../RavenquillExpedition/dev/testkit.lua")
 local check, section = Kit.check, Kit.section
-local CA = "RavenquillExpedition_CraftAdvisor"
+local CA = "RavenquillExpedition_Workshop"
 local Files = dofile(ROOT .. "dev/files.lua")
 local FILES = Files.kitFiles(Files.list({ except = { "Data/Sources.lua", "Data/ExtraSources.lua", "Auction.lua",
   "RecipeSources.lua", "UI" } }))
@@ -81,7 +81,7 @@ local function Login(name, opts)
   local c = Kit.Client(sched, bus, name, { class = g.class, level = g.level, epoch = 1800000000, random = Kit.Random(#name),
     noCore = opts.files ~= nil, files = opts.files and Files.kitFiles(opts.files) or FILES, setup = function(env, kc)
       StubPlayer(env, kc, name, opts)
-      env.RavenquillExpeditionCraftDB = opts.db or {}
+      env.RavenquillExpeditionWorkshopDB = opts.db or {}
       if opts.files then kc.newFrame = function() return setmetatable({ _scripts = {}, _events = {} }, LegacyFrame) end end
     end })
   c.GCA = c.ns[CA].GCA
@@ -235,7 +235,7 @@ check(canCraft(A, halfLW[3]) == "Bert Hill+" and canCraft(A, LW[2]) == "", "Anna
 check(sent(t0, "Anna Stone", "K;") == 0 and sent(t0, "Anna Stone", "R;") == 0, "Anna (no profession, window closed) sends no K and no R")
 
 section("Relog with the same recipes: nothing sent")
-local bdb = B.env.RavenquillExpeditionCraftDB
+local bdb = B.env.RavenquillExpeditionWorkshopDB
 t0 = sched.t
 B = Login("Bert Hill", { profs = { { 165, 250 } }, known = halfLW, db = bdb })
 advance(900)
@@ -330,7 +330,7 @@ B.fire("SKILL_LINES_CHANGED")
 advance(400)
 local clears = bus:sentBy("Bert Hill", function(e) return e.t >= t0 and e.msg:match("^K;%w+;1/1;0;0;$") end)
 check(#clears == 1 and #setTimes(t0, "Bert Hill") == 1 and canCraft(A, LW[8]) == "", "Bert sends one clear; Anna forgets him")
-local cdb = Cc.env.RavenquillExpeditionCraftDB
+local cdb = Cc.env.RavenquillExpeditionWorkshopDB
 Cc = Login("Cora Vale", { db = cdb })
 advance(120)
 check(canCraft(Cc, LW[8]) == "Bert Hill+", "Cora was offline: still has Bert's old set")

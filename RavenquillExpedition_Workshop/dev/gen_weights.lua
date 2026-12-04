@@ -44,7 +44,7 @@ end
 local craftable = {}
 for _, rf in ipairs(RECIPE_FILES) do
   local ns = {}
-  assert(loadfile(ROOT .. rf[1], "t", {}))("RavenquillExpedition_CraftAdvisor", ns)
+  assert(loadfile(ROOT .. rf[1], "t", {}))("RavenquillExpedition_Workshop", ns)
   for _, r in pairs(ns.Recipes[rf[2]]) do craftable[r.item] = true end
 end
 

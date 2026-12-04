@@ -1,7 +1,7 @@
 local ROOT = (arg[0]:gsub("[^/\\]*$", "")) .. "../"
 local Kit = dofile(ROOT .. "../RavenquillExpedition/dev/testkit.lua")
 local check = Kit.check
-local CA = "RavenquillExpedition_CraftAdvisor"
+local CA = "RavenquillExpedition_Workshop"
 local Files = dofile(ROOT .. "dev/files.lua")
 local files = Files.kitFiles({ "Locales/enUS.lua", "Locales/deDE.lua", "Data/Leatherworking.lua", "Data/Blacksmithing.lua",
   "Data/Tailoring.lua", "Data/Engineering.lua", "Data/Enchanting.lua", "Data/Enchants.lua" })
@@ -22,7 +22,7 @@ local sched = Kit.Scheduler()
 local client = Kit.Client(sched, nil, "Me", { files = files, setup = function(env)
   env.C_ChatInfo = nil
   function env.UnitNameUnmodified(u) if u=="target" then return "Buddy","Stone" end return env.UnitName(u) end
-  env.RavenquillExpeditionCraftDB = { members = { ["Old-Timer"] = { time = 5, items = {} } } }
+  env.RavenquillExpeditionWorkshopDB = { members = { ["Old-Timer"] = { time = 5, items = {} } } }
   env.GameTooltip_Hide = function() end
   env.C_SpellBook = { IsSpellKnown = function(id) return id == 2149 or id == 2160 or id == 3762 end }
   env.RAID_CLASS_COLORS = { DRUID = {r=1,g=.49,b=.04}, ROGUE={r=1,g=.96,b=.41}, MAGE={r=.41,g=.8,b=.94} }
@@ -66,7 +66,7 @@ local printedSince = client.printedSince
 local GCA = ns.GCA
 local h = function(_, ev, ...) fire(ev, ...) end
 h(GCA, "ADDON_LOADED", "RavenquillExpedition")
-h(GCA, "ADDON_LOADED", "RavenquillExpedition_CraftAdvisor")
+h(GCA, "ADDON_LOADED", "RavenquillExpedition_Workshop")
 h(GCA, "PLAYER_LOGIN"); sched:flush(200)
 h(GCA, "GUILD_ROSTER_UPDATE"); sched:flush(200)
 env.print("known", GCA:KnownCount(GCA:SelectedProfession()))
@@ -75,11 +75,11 @@ GCA:InspectTarget(); env.print("notified", notified)
 check(notified == "target", "Inspect target -> NotifyInspect(target)")
 h(GCA, "INSPECT_READY", "G-buddy"); sched:flush(200)
 GCA:ScanGroup(); sched:flush(200); h(GCA, "INSPECT_READY", "G-mage"); sched:flush(200)
-for k, m in pairs(env.RavenquillExpeditionCraftDB.members) do env.print("member", k, m.class, m.level, m.source) end
-local bud = env.RavenquillExpeditionCraftDB.members["Buddy Stone"]
+for k, m in pairs(env.RavenquillExpeditionWorkshopDB.members) do env.print("member", k, m.class, m.level, m.source) end
+local bud = env.RavenquillExpeditionWorkshopDB.members["Buddy Stone"]
 check(bud and bud.class == "DRUID" and bud.level == 28 and bud.source == "inspect" and bud.items[5], "Buddy Stone recorded from the inspect (DRUID 28, chest)")
-check(env.RavenquillExpeditionCraftDB.members["Old Timer"] and not env.RavenquillExpeditionCraftDB.members["Old-Timer"], "v0.1 key \"Old-Timer\" migrated to \"Old Timer\"")
-check(env.RavenquillExpeditionCraftDB.members["Me"] and env.RavenquillExpeditionCraftDB.members["Me"].source == "self", "own gear recorded")
+check(env.RavenquillExpeditionWorkshopDB.members["Old Timer"] and not env.RavenquillExpeditionWorkshopDB.members["Old-Timer"], "v0.1 key \"Old-Timer\" migrated to \"Old Timer\"")
+check(env.RavenquillExpeditionWorkshopDB.members["Me"] and env.RavenquillExpeditionWorkshopDB.members["Me"].source == "self", "own gear recorded")
 local byKey = {}
 for _, e in ipairs(GCA:GetMemberList()) do
   env.print("entry (no spec yet)", e.key, e.level, e.online, e.member and "inspected" or "-", e.suggestions and #e.suggestions, e.state)
@@ -274,7 +274,7 @@ do
     and RowTip(1) == "Craft / You have no crafting profession. \"Get crafted\" shows who in the guild crafts for you.",
     "only a gathering profession: the Craft row shows no count, its tooltip says why: " .. RowTexts() .. " | " .. RowTip(1))
   local landed = {}
-  for _, open in ipairs({ function() GCA:Open() end, function() GCA:OnSlash("") end, env.RavenquillExpedition_CraftAdvisor_OnCompartmentClick }) do
+  for _, open in ipairs({ function() GCA:Open() end, function() GCA:OnSlash("") end, env.RavenquillExpedition_Workshop_OnCompartmentClick }) do
     UIx.frame:Hide()
     open()
     landed[#landed + 1] = tostring(UIx.frame:IsShown() and UIx.view)
