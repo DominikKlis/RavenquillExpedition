@@ -9,6 +9,8 @@ GCA.PROFESSIONS = {
   { key = "Engineering", skillLine = 202, icon = "Interface\\Icons\\Trade_Engineering", crafter = "an engineer", spec = true },
   { key = "Enchanting", skillLine = 333, icon = "Interface\\Icons\\Trade_Engraving", crafter = "an enchanter" },
   { key = "Alchemy", skillLine = 171, icon = "Interface\\Icons\\Trade_Alchemy", crafter = "an alchemist", commissionOnly = true },
+  { key = "Cooking", skillLine = 185, icon = "Interface\\Icons\\INV_Misc_Food_15", crafter = "a cook", commissionOnly = true },
+  { key = "FirstAid", skillLine = 129, icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", crafter = "a first aider", commissionOnly = true },
 }
 GCA.PROF_BY_KEY, GCA.PROF_BY_LINE, GCA.MAKE_PROFESSIONS = {}, {}, {}
 for _, p in ipairs(GCA.PROFESSIONS) do

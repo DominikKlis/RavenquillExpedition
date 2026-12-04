@@ -565,6 +565,39 @@ local function CraftSyncRoundTrip(t, gca)
   t:ok(same == total, ("own items survive encode/decode: %d of %d"):format(same, total))
 end
 
+Dev:Register("craft.secondary", function(t)
+  local gca = RQ:GetModule("Craft")
+  if not (gca and gca.db) then t:note("Workshop not loaded") t:done() return end
+  local slots = { GetProfessions() }
+  for i = 1, 6 do
+    local idx = gca.Plain(slots[i])
+    if idx then
+      local name, _, rank, maxRank, _, _, line = GetProfessionInfo(idx)
+      t:note(("slot %d: %s %s/%s, skill line %s"):format(i, tostring(name), tostring(rank), tostring(maxRank), tostring(line)))
+    end
+  end
+  CraftStep(t, gca, "read known recipes", gca.RefreshKnown, gca)
+  local own = gca:ReadProfessions()
+  for _, key in ipairs({ "Cooking", "FirstAid" }) do
+    local mine = own[key]
+    t:ok(mine ~= nil, ("%s detected%s"):format(key, mine and (" at " .. tostring(mine.rank) .. ", " .. gca:KnownCount(key)
+      .. " known recipes in the workshop's data") or " (not learned on this character?)"))
+  end
+  local set = gca:OwnRecipeSet() or {}
+  local parts = {}
+  for _, p in ipairs(set) do parts[#parts + 1] = ("%s %d (%d ids)"):format(p.prof, p.rank, #p.ids) end
+  t:note("shared set: " .. (parts[1] and table.concat(parts, ", ") or "empty"))
+  local chunks = gca:EncodeRecipeSet(set, time())
+  t:ok(chunks ~= nil and #chunks <= gca.SyncConst.K_MAX_CHUNKS,
+    ("own set fits the wire: %s of %d messages"):format(chunks and #chunks or "too many", gca.SyncConst.K_MAX_CHUNKS))
+  local sharing = { Cooking = 0, FirstAid = 0 }
+  for _, c in pairs(gca:CrafterEntries()) do
+    for key in pairs(sharing) do if type(c) == "table" and c.profs and c.profs[key] then sharing[key] = sharing[key] + 1 end end
+  end
+  t:note(("guildmates sharing Cooking: %d, First Aid: %d"):format(sharing.Cooking, sharing.FirstAid))
+  t:done()
+end, 20)
+
 Dev:Register("craft.smoke", function(t)
   local gca = RQ:GetModule("Craft")
   if not (gca and gca.db and gca.UI) then t:note("Workshop not loaded") t:done() return end

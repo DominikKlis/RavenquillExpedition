@@ -8,7 +8,8 @@ local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n 
 local function isInt(v, lo, hi) return math.type(v) == "integer" and v >= lo and (not hi or v <= hi) end
 local function readAll(p) local h = assert(io.open(p, "rb")); local s = h:read("a"); h:close(); return s end
 
-local PROFS = { Leatherworking = 165, Blacksmithing = 164, Tailoring = 197, Engineering = 202, Enchanting = 333, Alchemy = 171 }
+local PROFS = { Leatherworking = 165, Blacksmithing = 164, Tailoring = 197, Engineering = 202, Enchanting = 333, Alchemy = 171,
+  Cooking = 185, FirstAid = 129 }
 
 section("every Data file of the .toc runs with no globals at all")
 local dataFiles = {}
@@ -24,7 +25,8 @@ check(#touched == 0, "no Data file reads or writes a global (another addon's tab
 
 section("recipe rows (Data/<Profession>.lua)")
 local R, META = ns.Recipes or {}, ns.RecipeMeta or {}
-local EXPECT = { Leatherworking = 501, Blacksmithing = 438, Tailoring = 398, Engineering = 251, Enchanting = 62, Alchemy = 184 }
+local EXPECT = { Leatherworking = 501, Blacksmithing = 438, Tailoring = 398, Engineering = 251, Enchanting = 62, Alchemy = 184,
+  Cooking = 130, FirstAid = 32 }
 for prof, line in pairs(PROFS) do
   local rows = R[prof] or {}
   check(count(rows) == EXPECT[prof] and META[prof] and META[prof].rows == EXPECT[prof] and META[prof].skillLine == line,
@@ -76,6 +78,15 @@ do
   check(A[17561].item == 7080 and A[17563].item == 7080 and A[17560].item == 7076 and A[17565].item == 7076,
     "two transmutes each make Essence of Water (7080) and Essence of Earth (7076): both kept")
 end
+do
+  local C, F = R.Cooking, R.FirstAid
+  check(C[2538].name == "Charred Wolf Meat" and C[2538].item == 2679 and C[2538].skill == 1 and C[2538].src == "trainer"
+    and C[24801].name == "Smoked Desert Dumplings" and C[24801].skill == 285 and C[24801].src == "other",
+    "Cooking: Charred Wolf Meat (trainer, 1), Smoked Desert Dumplings (quest reward, 285)")
+  check(F[3275].name == "Linen Bandage" and F[3275].item == 1251 and F[3275].skill == 1
+    and F[7929].name == "Heavy Silk Bandage" and F[7929].src == "pattern" and F[7929].skill == 180,
+    "First Aid: Linen Bandage (trainer, 1), Heavy Silk Bandage (pattern, 180)")
+end
 check(R.Engineering[12720] and R.Engineering[12720].name == 'Goblin "Boom" Box' and R.Engineering[12720].item == 10580,
   "Goblin \"Boom\" Box present, escaped quotes round-trip")
 do
@@ -93,6 +104,24 @@ check(R.Leatherworking[1263031].skill == 125, "Tanning Rack (1263031) needs Leat
 check(reagent(R.Tailoring[3758], 2997) == 5 and reagent(R.Tailoring[6688], 2997) == 5,
   ("Green / Red Woolen Bag take 5 Bolt of Woolen Cloth: %s / %s"):format(tostring(reagent(R.Tailoring[3758], 2997)),
     tostring(reagent(R.Tailoring[6688], 2997))))
+
+section("where to learn Cooking and First Aid (Data/Sources.lua)")
+do
+  local S = ns.Sources or {}
+  local missing = {}
+  for _, prof in ipairs({ "Cooking", "FirstAid" }) do
+    for id in pairs(R[prof] or {}) do if not (S.recipes and S.recipes[id]) then missing[#missing + 1] = prof .. ":" .. id end end
+  end
+  table.sort(missing)
+  check(#missing == 0, "every Cooking and First Aid recipe has a source row " .. table.concat(missing, ", "))
+  local unplaced = {}
+  for _, prof in ipairs({ "Cooking", "FirstAid" }) do
+    for _, t in ipairs(S.trainers and S.trainers[prof] or {}) do if not S.npcs[t[1]] then unplaced[#unplaced + 1] = t[1] end end
+  end
+  check(#(S.trainers.Cooking or {}) > 0 and #(S.trainers.FirstAid or {}) > 0 and #unplaced == 0,
+    ("Cooking (%d) and First Aid (%d) trainers, each a known NPC %s"):format(#(S.trainers.Cooking or {}),
+      #(S.trainers.FirstAid or {}), table.concat(unplaced, ", ")))
+end
 
 section("enchant rows (Data/Enchants.lua)")
 local E = ns.Enchants and ns.Enchants.rows or {}
