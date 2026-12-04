@@ -388,12 +388,16 @@ function UI.PrewarmRankBars()
   if UI.rankWarm then return UI.rankWarm end
   local holder = CreateFrame("Frame", nil, UIParent)
   holder:SetSize(1, 1)
-  holder:Hide()
+  holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
+  holder:SetFrameStrata("BACKGROUND")
+  holder:SetAlpha(0.01)
+  holder:EnableMouse(false)
   holder.textures = {}
   for _, p in ipairs(GCA.PROFESSIONS) do
     local fill = UI.RankBarAtlases(p.key)
     if fill then
       local tex = holder:CreateTexture(nil, "ARTWORK")
+      tex:SetAllPoints(holder)
       SetAtlasSafe(tex, fill)
       holder.textures[#holder.textures + 1] = tex
     end

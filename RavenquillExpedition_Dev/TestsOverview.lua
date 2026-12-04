@@ -133,14 +133,19 @@ Dev:Register("craft.rankbar", function(t)
   UI:SetView("commission")
   local tab = EnabledProfTab(UI)
   if tab then tab:Click() end
+  local clickAt = debugprofilestop()
   UI.profTabs.tabs[1]:Click()
+  t:note(("opening the overview ran %.1f ms of Lua"):format(debugprofilestop() - clickAt))
   local cards = ProbeCards(UI)
-  local start = GetTime()
+  local start, last, worst = GetTime(), GetTime(), 0
   local function Sample()
-    local at = GetTime() - start
+    local now = GetTime()
+    local at = now - start
+    worst = math.max(worst, now - last)
+    last = now
     for _, card in ipairs(cards) do t:note(ProbeLine(at, card)) end
     if at < PROBE_END then return t:after(PROBE_STEP, Sample) end
-    t:ok(#cards > 0, ("sampled %d bars for %.1f s"):format(#cards, at))
+    t:ok(#cards > 0, ("sampled %d bars for %.1f s, longest gap %.0f ms"):format(#cards, at, worst * 1000))
     t:done()
   end
   Sample()

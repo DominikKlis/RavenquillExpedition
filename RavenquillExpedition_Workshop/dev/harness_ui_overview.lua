@@ -176,6 +176,9 @@ local warm = {}
 for i, t in ipairs(GCA.UI.rankWarm and GCA.UI.rankWarm.textures or {}) do warm[i] = t._atlas end
 check(#warm == 8 and warm[1] == "Skillbar_Fill_Flipbook_Leatherworking" and warm[8] == "Skillbar_Fill_Flipbook_FirstAid",
   "all eight flipbook atlases are set at login: " .. table.concat(warm, ","))
+local holder = GCA.UI.rankWarm
+check(holder and holder._shown ~= false and (holder._alpha or 1) > 0 and (holder._alpha or 1) <= 0.01,
+  "they are drawn once, nearly transparent, so the graphics card has them before the window opens: alpha " .. tostring(holder and holder._alpha))
 
 check((UIx.errorCount or 0) == 0, "no error reported")
 H.finish()
