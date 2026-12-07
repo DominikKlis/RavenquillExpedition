@@ -51,6 +51,19 @@ local function World(env, c)
   env.EventRegistry = { RegisterCallback = function(_, event, fn) if event == "SetItemRef" then c.itemRef = fn end end }
   env.StaticPopupDialogs = {}
   env.StaticPopup_Show = function(which, arg1, _, data) c.popups[#c.popups + 1] = { which = which, arg1 = arg1, data = data } end
+  c.plates, c.raidMarks = {}, {}
+  env.C_NamePlate = { GetNamePlateForUnit = function(u) return c.plates[u] end }
+  env.GetRaidTargetIndex = function(u) return c.raidMarks[u] end
+  env.TargetFrame = c.newFrame("Frame")
+  env.TargetFrame.TargetFrameContainer = { Portrait = c.newFrame("Frame", nil, env.TargetFrame) }
+  env.TargetFrame.TargetFrameContent = { TargetFrameContentContextual = c.newFrame("Frame", nil, env.TargetFrame) }
+end
+
+local function NewPlate(cl)
+  local plate = cl.newFrame("Frame")
+  plate.UnitFrame = cl.newFrame("Frame", nil, plate)
+  plate.UnitFrame.RaidTargetFrame = cl.newFrame("Frame", nil, plate.UnitFrame)
+  return plate
 end
 
 local function Opts(locale, seed)
@@ -199,6 +212,55 @@ check(#a.printed == printedBefore + 1 and a.printed[#a.printed].text:find("your 
   "with banner and sound off a sighting warns in chat only")
 ka:Option("banner").set(true)
 ka:Option("sound").set(true)
+
+section("A skull over listed players")
+local skull = ka.skull
+local evilPlate, fredPlate = NewPlate(a), NewPlate(a)
+a.units.nameplate1, a.plates.nameplate1 = { name = "Evil Guy" }, evilPlate
+a.units.nameplate2, a.plates.nameplate2 = { name = "Friendly Fred" }, fredPlate
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+local evilMark, fredMark = skull.byPlate[evilPlate], skull.byPlate[fredPlate]
+check(evilMark and evilMark:IsShown() and evilMark:GetParent() == evilPlate.UnitFrame, "a listed player's nameplate shows the skull")
+check(fredMark and not fredMark:IsShown(), "an unlisted player's nameplate doesn't")
+a.units.target = { name = "Evil Guy" }
+a.fire("PLAYER_TARGET_CHANGED")
+local targetMark = skull.target
+check(targetMark and targetMark:IsShown() and targetMark:GetParent() == a.env.TargetFrame.TargetFrameContent.TargetFrameContentContextual,
+  "targeting them shows the skull on the target frame")
+a.raidMarks.target = 2
+a.fire("RAID_TARGET_UPDATE")
+check(not targetMark:IsShown(), "a real raid marker on the target takes its place")
+a.raidMarks.target = nil
+a.fire("RAID_TARGET_UPDATE")
+check(targetMark:IsShown(), "and the skull comes back when the marker goes")
+a.units.target = { name = "Friendly Fred" }
+a.fire("PLAYER_TARGET_CHANGED")
+check(not targetMark:IsShown(), "targeting someone unlisted hides it")
+kb:Mark("Friendly Fred", "not so friendly")
+sched:advance(20)
+check(ka:IsListed("Friendly Fred") and fredMark:IsShown() and targetMark:IsShown(), "a guildmate listing them puts the skull up right away")
+ka:Option("skull").set(false)
+check(not evilMark:IsShown() and not fredMark:IsShown() and not targetMark:IsShown(), "switched off: every skull goes")
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check(not evilMark:IsShown(), "and new nameplates stay plain")
+ka:Option("skull").set(true)
+check(evilMark:IsShown() and fredMark:IsShown() and targetMark:IsShown(), "switched on again: they're back")
+local frames = #a.frames
+a.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+check(not evilMark:IsShown() and skull.byUnit.nameplate1 == nil, "a nameplate leaving takes its skull along")
+a.units.nameplate1, a.plates.nameplate1 = nil, nil
+a.units.nameplate3, a.plates.nameplate3 = { name = "Some Npc" }, evilPlate
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
+check(not evilMark:IsShown() and #a.frames == frames, "a reused nameplate keeps its one skull frame and shows it only when needed")
+a.units.nameplate4 = { name = "Evil Guy" }
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
+check(skull.byUnit.nameplate4 == nil and #a.errors == 0, "a nameplate the game won't hand out is skipped quietly")
+kb:Unmark("Friendly Fred")
+sched:advance(20)
+check(not fredMark:IsShown() and not targetMark:IsShown(), "taken off the list: the skull goes")
+for _, u in ipairs({ "nameplate2", "nameplate3", "nameplate4" }) do a.units[u], a.plates[u] = nil, nil end
+a.units.target = nil
 
 section("Whoever kills you goes on the list")
 local function Die(cl, who, opts)
