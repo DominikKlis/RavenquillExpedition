@@ -7,10 +7,13 @@ local Text, Cell, Tip = P.Text, P.Cell, P.Tip
 local GOLD, GREEN, CHECK = P.GOLD, P.GREEN, P.CHECK
 
 local V = { listW = 632, pageH = 480, rowH = 20, gap = 6, foot = 24, colH = 20,
-  card = { h = 70, gap = 6, pad = 8, top = 8 }, next = { h = 58, short = 38, pad = 10, boxW = 118 },
-  track = { h = 16 },
+  card = { gap = 6, pad = 8, top = 6, bottom = 6 }, next = { h = 58, short = 38, pad = 10, boxW = 118 },
+  track = { h = 31 },
   col = { nameX = 8, nameW = 200, levelX = 216, levelW = 50, barX = 276, barW = 88, barH = 16 } }
-local TICK = { 0, 0, 0, 0.6 }
+local CARD_ART = { hyjal = "Interface\\EncounterJournal\\UI-EJ-DUNGEONBUTTON-CavernsofTime",
+  ony = "Interface\\EncounterJournal\\UI-EJ-DUNGEONBUTTON-Onyxia" }
+V.card.w = (V.listW - 2 * V.card.gap) / 3
+V.card.h = math.floor(V.card.w * P.CARD_RATIO + 0.5)
 local MAX_STEPS = 0
 for _, a in ipairs(H.ATTUNEMENTS) do MAX_STEPS = math.max(MAX_STEPS, #a.steps) end
 H.READINESS, H.RAID_ICON = "Readiness", "Interface\\Icons\\INV_Misc_Key_14"
@@ -27,26 +30,22 @@ local function CardLines(card)
 end
 
 local function CreateCard(view, i)
-  local w = (V.listW - 2 * V.card.gap) / 3
+  local w = V.card.w
   local c = CreateFrame("Button", nil, view.body)
   c:SetSize(w, V.card.h)
   c:SetPoint("TOPLEFT", (i - 1) * (w + V.card.gap), 0)
-  P.Card(c)
-  c.goal = P.RowArt(c, "BORDER", "active")
+  P.RaidCard(c, V.card.h)
   c.name = Text(c, "GameFontNormal")
   c.name:SetPoint("TOPLEFT", V.card.pad, -V.card.top)
-  c.tag = Text(c, "GameFontHighlightSmall")
-  c.tag:SetPoint("TOPRIGHT", -V.card.pad, -V.card.top)
-  c.tag:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-  c.size = Text(c, "GameFontDisableSmall")
-  c.size:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3)
-  c.ready = Text(c, "GameFontHighlightSmall")
-  c.ready:SetPoint("TOPLEFT", c.size, "BOTTOMLEFT", 0, -2)
   c.when = Text(c, "GameFontHighlightSmall")
-  c.when:SetPoint("TOPLEFT", c.ready, "BOTTOMLEFT", 0, -2)
-  c.when:SetPoint("RIGHT", -V.card.pad, 0)
+  c.when:SetPoint("BOTTOMLEFT", V.card.pad, V.card.bottom)
+  c.when:SetPoint("BOTTOMRIGHT", -V.card.pad, V.card.bottom)
   c.when:SetWordWrap(false)
-  P.RowArt(c, "HIGHLIGHT", "hover")
+  c.ready = Text(c, "GameFontHighlightSmall")
+  c.ready:SetPoint("BOTTOMLEFT", c.when, "TOPLEFT", 0, 2)
+  c.size = Text(c, "GameFontHighlightSmall")
+  c.size:SetPoint("BOTTOMLEFT", c.ready, "TOPLEFT", 0, 2)
+  c.size:SetTextColor(0.63, 0.63, 0.63)
   c:SetScript("OnClick", function(self) if IsOfficer() then GS:Call(H.PlanRaid, H, view, self.raid.raid) end end)
   Tip(c, CardLines)
   return c
@@ -82,18 +81,11 @@ local function SegmentLines(seg)
 end
 
 local function BuildTrack(view)
-  local t = P.Bar(view.body, V.listW, V.track.h)
-  t.text:Hide()
+  local t = P.StepBar(view.body, V.listW)
   t.segs = {}
   for i = 1, MAX_STEPS do
-    local s = CreateFrame("Frame", nil, t)
+    local s = CreateFrame("Frame", nil, t.bar)
     s:EnableMouse(true)
-    s.tick = P.Fill(s, "OVERLAY", 0, TICK)
-    s.tick:ClearAllPoints()
-    s.tick:SetPoint("TOPLEFT", 0, -2)
-    s.tick:SetPoint("BOTTOMLEFT", 0, 2)
-    s.tick:SetWidth(1)
-    s.cur = P.RowArt(s, "OVERLAY", "active")
     s.index = i
     Tip(s, SegmentLines)
     t.segs[i] = s
@@ -201,7 +193,7 @@ end
 
 local function CardWhen(goal)
   local away = GS.GoalDaysAway(goal)
-  return (GS.GoalWhen(goal) or OL.GOAL_NO_DATE) .. (away and " |cffa0a0a0· " .. away .. "|r" or "")
+  return (GS.GoalWhen(goal) or OL.GOAL_NO_DATE) .. (away and " · " .. away or "")
 end
 
 local function CardSize(raid)
@@ -213,12 +205,11 @@ end
 local function RenderCard(c, raid, model, goal)
   c.raid = raid
   local isGoal = goal ~= nil and goal.raid == raid.raid
-  c.goal:SetShown(isGoal)
+  P.ShowRaidCard(c, CARD_ART[raid.raid], isGoal, V.card.w, V.card.h)
   c.name:SetText(L["RAID_" .. raid.raid])
-  c.tag:SetText(isGoal and L.RAID_CARD_NEXT or "")
   c.size:SetText(CardSize(raid))
   c.ready:SetText(L.RAID_CARD_READY:format(ReadyCount(model, raid)))
-  c.when:SetText(isGoal and CardWhen(goal) or "|cff808080" .. OL.GOAL_NO_DATE .. "|r")
+  c.when:SetText(isGoal and "|cffffd100" .. CardWhen(goal) .. "|r" or "|cffa0a0a0" .. OL.GOAL_NO_DATE .. "|r")
 end
 
 local function UntilText(st, goal)
@@ -277,18 +268,16 @@ end
 
 local function RenderTrack(view, a, st)
   local t, m = view.track, #a.steps
-  local w = V.listW / m
+  local w = t.barW / m
   local n = st and st.n or 0
-  P.ShowBar(t, n, m)
+  P.ShowStepBar(t, n, m)
   for i, s in ipairs(t.segs) do
     s:SetShown(i <= m)
     s.step = a.steps[i]
     if i <= m then
       s.state = SegState(i, n, not st or st.state == "done")
-      s:SetSize(w, V.track.h)
+      s:SetSize(w, t.barH)
       s:SetPoint("TOPLEFT", (i - 1) * w, 0)
-      s.tick:SetShown(i > 1)
-      s.cur:SetShown(s.state == "cur")
     end
   end
 end
@@ -301,7 +290,7 @@ end
 
 local function Layout(view)
   local y = V.card.h + V.gap
-  y = Place(view.mineHead, y) + 4
+  y = Place(view.mineHead, y) + 6
   y = Place(view.next, y) + V.gap
   y = Place(view.track, y) + V.gap
   y = Place(view.guildHead, y) + 2

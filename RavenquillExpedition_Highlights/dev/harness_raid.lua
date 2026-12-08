@@ -375,8 +375,7 @@ end
 local function Cards(view)
   local out = {}
   for i, c in ipairs(view.cards) do
-    local tag = Plain(c.tag._text)
-    out[i] = Plain(c.name._text) .. (tag ~= "" and " [" .. tag .. "]" or "") .. " | " .. Plain(c.size._text) .. " | "
+    out[i] = Plain(c.name._text) .. (c.isGoal and " [gold]" or "") .. " | " .. Plain(c.size._text) .. " | "
       .. Plain(c.ready._text) .. (Plain(c.when._text) ~= "" and " | " .. Plain(c.when._text) or "")
   end
   return out
@@ -589,8 +588,10 @@ do
   check(goal and goal.raid == "ony" and goal.at == want and not Under(picker, view) and Under(view.list, view),
     "Festlegen sets Onyxia a week from now at 20:00 and goes back to the page")
   local cards = Cards(view)
-  check(cards[3] == "Onyxias Hort [Nächster Raid] | 40 Spieler · Amulett | bereit: 1 von 5 | " .. DateDE(want) .. " · in 7 Tagen"
-    and cards[1] == CARDS_DE[1], "the Onyxia card carries 'Nächster Raid' and the date: " .. cards[3])
+  check(cards[3] == "Onyxias Hort [gold] | 40 Spieler · Amulett | bereit: 1 von 5 | " .. DateDE(want) .. " · in 7 Tagen"
+    and cards[1] == CARDS_DE[1], "the Onyxia card gets the gold frame and the date: " .. cards[3])
+  check(view.cards[3].edge._color and view.cards[3].edge._color[1] == 1 and view.cards[1].edge._color[1] < 1,
+    "only the next raid's frame is gold")
   check(NextBox(view):find("Als Nächstes · Quest 13 von 16  Noch 4 Quests bis zum Raid am " .. DateDE(want), 1, true),
     "my next quest counts down to the raid: " .. NextBox(view))
   Click(view.cards[3])
