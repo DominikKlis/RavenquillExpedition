@@ -4,7 +4,7 @@ local GS = RavenquillExpedition
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
 local Skull = { TEXTURE = "Interface\\TargetingFrame\\UI-RaidTargetingIcons", COORDS = { 0.75, 1, 0.25, 0.5 },
-  PLATE_SIZE = 22, TARGET_SIZE = 26, PLATE_LIFT = 4, LEVEL_ABOVE = 10, byPlate = {}, byUnit = {}, watched = {} }
+  PLATE_SIZE = 22, TARGET_SIZE = 26, PLATE_LIFT = 4, LEVEL_ABOVE = 10, byPlate = {}, byUnit = {} }
 K.skull = Skull
 
 local function NewMark(parent, size)
@@ -60,19 +60,6 @@ function Skull.Place(plate, mark)
   end
 end
 
-function Skull.WatchLook(plate)
-  local inner = plate.UnitFrame
-  local bar = inner and (inner.HealthBarsContainer or inner.healthBar)
-  if not bar or Skull.watched[bar] then return end
-  Skull.watched[bar] = true
-  local function Note(state)
-    local mark = Skull.byPlate[plate]
-    if mark and mark:IsShown() then Why(("health bar %s while the skull shows: skull at %s"):format(state, Skull.Rect(mark))) end
-  end
-  bar:HookScript("OnHide", function() Note("hidden") end)
-  bar:HookScript("OnShow", function() Note("shown") end)
-end
-
 function Skull.PlateAdded(unit)
   local plate = C_NamePlate and SafeCall(C_NamePlate.GetNamePlateForUnit, unit)
   if type(plate) ~= "table" then return Why(unit .. ": the game hands out no nameplate frame") end
@@ -80,13 +67,11 @@ function Skull.PlateAdded(unit)
   Skull.byUnit[unit] = mark
   mark:SetShown(Skull.Wanted(unit))
   Skull.Place(plate, mark)
-  Skull.WatchLook(plate)
   K:After(0, function() Skull.Place(plate, mark) end)
 end
 
 function Skull.PlateRemoved(unit)
   local mark = Skull.byUnit[unit]
-  Why(("%s: nameplate removed (%s), skull was %s"):format(unit, tostring(GS:UnitKey(unit)), mark and mark:IsShown() and "shown" or "off"))
   if mark then mark:Hide() end
   Skull.byUnit[unit] = nil
 end
