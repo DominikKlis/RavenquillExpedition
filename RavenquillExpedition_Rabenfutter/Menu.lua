@@ -71,8 +71,10 @@ end
 
 function K.MenuTarget(context)
   if type(context) ~= "table" then return end
-  local key, info = UnitTarget(Plain(context.unit, "string"))
+  local unit = Plain(context.unit, "string")
+  local key, info = UnitTarget(unit)
   if not key then
+    if unit and SafeCall(UnitExists, unit) then return end
     local name, server = Plain(context.name, "string"), Plain(context.server, "string")
     if name and server and server ~= "" then name = name .. "-" .. server end
     key = GS:NormName(name)

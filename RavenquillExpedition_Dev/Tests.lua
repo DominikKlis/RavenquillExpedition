@@ -132,7 +132,7 @@ Dev.GAME_GLOBALS = {
   "LOCALIZED_CLASS_NAMES_MALE", "LOOT_ITEM", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE",
   "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED_SELF_MULTIPLE", "IsMounted", "GetUnitSpeed",
   "GetBattlefieldWinner",
-  "ChatTypeInfo", "CHAT_MSG_GUILD", "EventRegistry", "C_DeathRecap", "C_CreatureInfo", "GetPlayerInfoByGUID", "UnitRace", "GetZoneText", "Menu", "RaidNotice_AddMessage", "RaidWarningFrame",
+  "ChatTypeInfo", "CHAT_MSG_GUILD", "EventRegistry", "C_DeathRecap", "C_CreatureInfo", "C_NamePlate", "TargetFrame", "GetRaidTargetIndex", "UnitExists", "GetPlayerInfoByGUID", "UnitRace", "GetZoneText", "Menu", "RaidNotice_AddMessage", "RaidWarningFrame",
   "SOUNDKIT", "StaticPopup_Show",
   "ERR_TRADE_COMPLETE", "GetInboxHeaderInfo", "GetInboxItem", "GetTradeTargetItemInfo", "GetTradeTargetItemLink",
   "C_MajorFactions", "GetText", "PlaySound", "UnitSex",
