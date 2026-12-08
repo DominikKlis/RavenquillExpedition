@@ -4,6 +4,6 @@
 ## Notes: Leftover of the Craft Advisor, now Guild Workshop: it only hands its saved data to Guild Workshop. You can delete this folder after one login.
 ## Notes-deDE: Überbleibsel des Craft Advisor, jetzt Gildenwerkstatt: gibt nur seine gespeicherten Daten an die Gildenwerkstatt weiter. Nach einem Login kannst du diesen Ordner löschen.
 ## Author: domin
-## Version: 0.17.0-beta
+## Version: 0.16.0-beta
 ## Dependencies: RavenquillExpedition
 ## SavedVariables: RavenquillExpeditionCraftDB
