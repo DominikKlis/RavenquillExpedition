@@ -165,6 +165,7 @@ end
 
 local function CreateHead(parent)
   local f = CreateFrame("Frame", nil, parent)
+  f:SetHeight(UI.ORDER_HEAD_H - 2)
   f.title = Label(f, "GameFontNormalLarge")
   f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -8)
   f.sub = Label(f, "GameFontHighlightSmall")
@@ -182,6 +183,7 @@ end
 
 local function CreateEmpty(parent)
   local f = CreateFrame("Frame", nil, parent)
+  f:SetHeight(UI.ORDER_EMPTY_H - 2)
   f.text = Label(f, "GameFontDisable")
   f.text:SetPoint("LEFT", f, "LEFT", 8, 0)
   f.text:SetText(L.ORDERS_EMPTY)

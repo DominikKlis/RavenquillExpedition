@@ -94,6 +94,17 @@ check(rowsText() == "#craftable:1,101,#open:2,102,101,#mine:1,104,#jobs:1,103,#f
 check(plain(UIx.ordersTitle._text) == "Work orders" and plain(UIx.ordersHint._text):find("\"Get crafted\"", 1, true) ~= nil,
   "title and the hint where requests start: " .. plain(UIx.ordersHint._text))
 
+section("Every board row has a height, or the game stacks its text onto the rows around it")
+local unsized = {}
+for _, kinds in ipairs({ UIx.ORDER_KINDS, UIx.ORDER_LIST_KINDS }) do
+  for name, kind in pairs(kinds) do
+    local row = kind.create(UIx.orderCards.content)
+    if not (row:GetHeight() and row:GetHeight() > 0) then unsized[#unsized + 1] = name end
+  end
+end
+table.sort(unsized)
+check(#unsized == 0, "headers, empty lines, cards and list rows all set a height: unsized " .. table.concat(unsized, ","))
+
 section("Cards show item, quantity, people, age, note and only the allowed buttons")
 local b = card(K(boots))
 check(plain(b.name._text) == "2× Hillman's Vest" and plain(b.pill.text._text) == "Open",
