@@ -460,14 +460,14 @@ end
 
 local function FillsDown(view, noMine)
   if noMine then
-    local list, hidden = Layout.Rect(view.list), Layout.Rect(view.hidden)
+    local list, page = Layout.Rect(view.list), Layout.Rect(view)
     return Below(view.cards[1], view.guildHead) and Below(view.guildHead, view.head) and Below(view.head, view.list)
-      and Below(view.list, view.hidden) and list.bottom - hidden.top < 20 and list.height % 20 == 0
+      and list.bottom - page.bottom < 20 and list.bottom >= page.bottom and list.height % 20 == 0
   end
-  local list, hidden = Layout.Rect(view.list), Layout.Rect(view.hidden)
+  local list, page = Layout.Rect(view.list), Layout.Rect(view)
   return Below(view.cards[1], view.mineHead) and Below(view.mineHead, view.next) and Below(view.next, view.track)
     and Below(view.track, view.guildHead) and Below(view.guildHead, view.head) and Below(view.head, view.list)
-    and Below(view.list, view.hidden) and list.bottom - hidden.top < 20 and list.height % 20 == 0
+    and list.bottom - page.bottom < 20 and list.bottom >= page.bottom and list.height % 20 == 0
 end
 
 Kit.section("View: Raidbereitschaft is its own /rq tab with a key; the Chronik page has no text tabs")
@@ -533,8 +533,8 @@ do
     "the step bar: twelve done, the thirteenth current, three open, and no route line under it: " .. Track(view))
   Lines(TableRows(view), TABLE_DE, "guild row")
   check(Marked(view) == "Lyra Distelbach", "only my own row is highlighted (" .. Marked(view) .. ")")
-  check(Plain(view.hidden._text) == "Nicht gelistet: 1 unter Stufe 55 · 1 ohne Ravenquill", "the footnote: " .. Plain(view.hidden._text))
-  check(FillsDown(view), "cards, my section, the step bar and the guild stack down to the footnote")
+  check(view.hidden == nil, "no footnote under the guild")
+  check(FillsDown(view), "cards, my section, the step bar and the guild stack down to the bottom")
   local misfits, seen = Misfits(lyra, view)
   check(#misfits == 0 and seen > 30, ("all %d texts lie inside the page, none cut or overlapping (%s)"):format(seen, table.concat(misfits, " / ")))
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
@@ -647,7 +647,7 @@ do
     "Rika Steinbeck | 58 | 14/16", "Bodo Kesselring | 56 | 0/16" }, "guild row")
   check(Below(view.cards[1], view.guildHead) and Layout.Rect(view.cards[1]).bottom - Layout.Rect(view.guildHead).top <= 10,
     "the guild moves up right under the cards")
-  check(FillsDown(view, true), "the page still stacks down to the footnote")
+  check(FillsDown(view, true), "the page still stacks down to the bottom")
   local misfits = Misfits(low, view)
   check(#misfits == 0, ("every text fits (%s)"):format(table.concat(misfits, " / ")))
   low.env.UnitLevel = function(u) if u == "player" then return 55 end end
@@ -689,7 +689,7 @@ do
   check(NextBox(view) == "Next · quest 13 of 16 | Stormwind Rendezvous | from Marshal Maxwell, Burning Steppes | [ ] Completed",
     "my next quest in English: " .. NextBox(view))
   check(#view.list.data == 15 and view.list.contentH > view.list.viewH and FillsDown(view),
-    "fifteen rows scroll in a list that reaches down to the footnote")
+    "fifteen rows scroll in a list that reaches down to the bottom")
   local misfits = Misfits(lyra, view)
   check(#misfits == 0, ("every text lies inside the page, none cut or overlapping (%s)"):format(table.concat(misfits, " / ")))
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")

@@ -6,7 +6,7 @@ local OL = GS.OverviewL
 local Text, Cell, Tip = P.Text, P.Cell, P.Tip
 local GOLD, CHECK = P.GOLD, P.CHECK
 
-local V = { listW = 632, pageH = 480, rowH = 20, gap = 6, foot = 24, colH = 20,
+local V = { listW = 632, pageH = 480, rowH = 20, gap = 6, colH = 20,
   card = { gap = 6, pad = 8, top = 6, bottom = 6 }, next = { h = 58, pad = 10, boxW = 118 },
   track = { h = 31 },
   col = { nameX = 8, nameW = 200, levelX = 216, levelW = 50, barX = 276, barW = 88, barH = 16 } }
@@ -136,8 +136,6 @@ local function BuildGuild(view)
   view.empty = Text(view.body, "GameFontDisable")
   view.empty:SetPoint("TOPLEFT", view.list, "TOPLEFT", c.nameX, -6)
   view.empty:SetText(L.RAID_EMPTY:format(H.RAID_LEVEL))
-  view.hidden = Text(view.body, "GameFontDisableSmall")
-  view.hidden:SetPoint("TOPLEFT", view.list, "BOTTOMLEFT", c.nameX, -4)
 end
 
 local function Picking(view, on, raid)
@@ -284,7 +282,7 @@ local function Layout(view, mine)
   y = Place(view.guildHead, y) + 2
   y = Place(view.head, y)
   view.list:SetPoint("TOPLEFT", 0, -y)
-  view.list:Resize(V.listW, math.floor((PageHeight(view) - y - V.foot) / V.rowH) * V.rowH)
+  view.list:Resize(V.listW, math.floor((PageHeight(view) - y) / V.rowH) * V.rowH)
 end
 
 local function Progress(row)
@@ -309,13 +307,6 @@ local function Rows(model)
   return model.rows
 end
 
-local function HiddenText(model)
-  local parts = {}
-  if model.low > 0 then parts[#parts + 1] = L.RAID_LOW:format(model.low, H.RAID_LEVEL) end
-  if model.away > 0 then parts[#parts + 1] = L.RAID_AWAY:format(model.away) end
-  return parts[1] and L.RAID_HIDDEN:format(table.concat(parts, " · ")) or ""
-end
-
 function H:RenderRaid(view)
   local model, goal = self:ReadinessModel(), GS:Goal()
   goal = goal and goal.kind == "raid" and goal or nil
@@ -331,7 +322,6 @@ function H:RenderRaid(view)
   Layout(view, open)
   view.list:SetData(Rows(model))
   view.empty:SetShown(not model.rows[1])
-  view.hidden:SetText(HiddenText(model))
 end
 
 function H:TickRaid(box)
