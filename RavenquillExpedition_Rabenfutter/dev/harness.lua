@@ -31,7 +31,8 @@ local function World(env, c)
     if p then return "x", p.class, "x", p.race end
   end
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Krieger", PRIEST = "Priester" }
-  env.UnitIsPlayer = function(u) return u == "player" or c.units[u] ~= nil end
+  env.UnitIsPlayer = function(u) return u == "player" or (c.units[u] ~= nil and not c.units[u].npc) end
+  env.UnitExists = function(u) return u == "player" or c.units[u] ~= nil end
   env.UnitGUID = function(u)
     if u == "player" then return "Player-1-" .. c.name end
     if c.units[u] then return c.units[u].guid end
@@ -68,7 +69,7 @@ end
 local function NewPlate(cl)
   local plate = cl.newFrame("Frame")
   plate.UnitFrame = cl.newFrame("Frame", nil, plate)
-  plate.UnitFrame.RaidTargetFrame = cl.newFrame("Frame", nil, plate.UnitFrame)
+  plate.UnitFrame.HealthBarsContainer = cl.newFrame("Frame", nil, plate.UnitFrame)
   return plate
 end
 
@@ -280,7 +281,8 @@ a.units.nameplate2, a.plates.nameplate2 = { name = "Friendly Fred" }, fredPlate
 a.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
 a.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
 local evilMark, fredMark = skull.byPlate[evilPlate], skull.byPlate[fredPlate]
-check(evilMark and evilMark:IsShown() and evilMark:GetParent() == evilPlate.UnitFrame, "a listed player's nameplate shows the skull")
+check(evilMark and evilMark:IsShown() and evilMark:GetParent() == evilPlate, "a listed player's nameplate shows the skull")
+check(evilMark:GetParent() ~= evilPlate.UnitFrame, "on the nameplate itself: the game swaps the inner unit frame between nameplates")
 check(fredMark and not fredMark:IsShown(), "an unlisted player's nameplate doesn't")
 a.units.target = { name = "Evil Guy" }
 a.fire("PLAYER_TARGET_CHANGED")
@@ -477,6 +479,8 @@ local key, info = ka.MenuTarget({ unit = "target" })
 check(key == "Red Rex" and info.class == "WARRIOR" and info.race == 2 and info.level == 58,
   "a unit becomes a target with class, race and level")
 check(ka.MenuTarget({ name = "Bert Hill" }) == nil and ka.MenuTarget({ unit = "player" }) == nil, "not for yourself or guildmates")
+a.units.target = { name = "Hogger", npc = true }
+check(ka.MenuTarget({ unit = "target", name = "Hogger" }) == nil, "not for an NPC, even though its menu carries a name")
 local function Root()
   local r = { buttons = {} }
   function r.CreateDivider() end

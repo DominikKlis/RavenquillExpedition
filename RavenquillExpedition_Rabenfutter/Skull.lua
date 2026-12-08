@@ -4,7 +4,7 @@ local GS = RavenquillExpedition
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
 local Skull = { TEXTURE = "Interface\\TargetingFrame\\UI-RaidTargetingIcons", COORDS = { 0.75, 1, 0.25, 0.5 },
-  PLATE_SIZE = 22, TARGET_SIZE = 26, PLATE_LIFT = 4, byPlate = {}, byUnit = {} }
+  PLATE_SIZE = 22, TARGET_SIZE = 26, PLATE_LIFT = 4, LEVEL_ABOVE = 10, byPlate = {}, byUnit = {} }
 K.skull = Skull
 
 local function NewMark(parent, size)
@@ -19,34 +19,55 @@ local function NewMark(parent, size)
   return mark
 end
 
+local function Why(msg) GS:Trace("rf.skull", msg) end
+
 function Skull.Wanted(unit)
   if not K.settings.skull then return false end
   if not GS.Bool(SafeCall(UnitIsPlayer, unit)) then return false end
   local key = GS:UnitKey(unit)
-  return key ~= nil and not GS:IsMe(key) and K:IsListed(key)
+  local wanted = key ~= nil and not GS:IsMe(key) and K:IsListed(key)
+  Why(("%s: player %s, listed %s"):format(unit, tostring(key), tostring(wanted)))
+  return wanted
 end
 
 local function PlateMark(plate)
   local mark = Skull.byPlate[plate]
   if mark then return mark end
-  local frame = plate.UnitFrame or plate
-  mark = NewMark(frame, Skull.PLATE_SIZE)
-  local slot = frame.RaidTargetFrame
-  if slot then
-    mark:SetPoint("CENTER", slot, "CENTER")
-  else
-    mark:SetPoint("BOTTOM", frame, "TOP", 0, Skull.PLATE_LIFT)
-  end
+  mark = NewMark(plate, Skull.PLATE_SIZE)
   Skull.byPlate[plate] = mark
   return mark
 end
 
+function Skull.Rect(frame)
+  local left, bottom, width, height = SafeCall(frame.GetRect, frame)
+  if not left then return "nowhere" end
+  return ("%d,%d %dx%d"):format(left, bottom, width, height)
+end
+
+function Skull.Place(plate, mark)
+  local inner = plate.UnitFrame
+  local bar = inner and (inner.HealthBarsContainer or inner.healthBar)
+  mark:ClearAllPoints()
+  if bar then
+    mark:SetPoint("RIGHT", bar, "LEFT")
+  else
+    mark:SetPoint("BOTTOM", plate, "TOP", 0, Skull.PLATE_LIFT)
+  end
+  if inner then mark:SetFrameLevel((SafeCall(inner.GetFrameLevel, inner) or 0) + Skull.LEVEL_ABOVE) end
+  if mark:IsShown() then
+    Why(("skull placed, health bar %s, alpha %s, skull at %s, bar at %s"):format(tostring(bar ~= nil),
+      tostring(SafeCall(mark.GetEffectiveAlpha, mark)), Skull.Rect(mark), bar and Skull.Rect(bar) or "-"))
+  end
+end
+
 function Skull.PlateAdded(unit)
   local plate = C_NamePlate and SafeCall(C_NamePlate.GetNamePlateForUnit, unit)
-  if type(plate) ~= "table" then return end
+  if type(plate) ~= "table" then return Why(unit .. ": the game hands out no nameplate frame") end
   local mark = PlateMark(plate)
   Skull.byUnit[unit] = mark
   mark:SetShown(Skull.Wanted(unit))
+  Skull.Place(plate, mark)
+  K:After(0, function() Skull.Place(plate, mark) end)
 end
 
 function Skull.PlateRemoved(unit)
@@ -72,9 +93,12 @@ end
 
 function Skull.UpdateTarget()
   local mark = TargetMark()
-  if not mark then return end
+  if not mark then return Why("no TargetFrame") end
   local raidMarker = Plain(SafeCall(GetRaidTargetIndex, "target"), "number")
   mark:SetShown(Skull.Wanted("target") and not raidMarker)
+  if mark:IsShown() then
+    Why(("target: skull shown, raid marker %s, visible %s"):format(tostring(raidMarker), tostring(mark:IsVisible())))
+  end
 end
 
 function Skull.Refresh()
