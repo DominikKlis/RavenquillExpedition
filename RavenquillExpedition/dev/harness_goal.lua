@@ -164,4 +164,41 @@ do
   check(errors + #mira.errors + #tamo.errors + #late.errors == 0, "no Lua errors")
 end
 
+section("Next raid with a date: the time travels as a trailing field old clients skip, and only when there is one")
+do
+  local world = { epoch = SUNDAY_9PM, setup = Released }
+  local sched, bus, by = Guild({ { "Ole Fichtental", rank = OFFICER }, { "Rika Steinbeck" } }, world)
+  local ole, rika = by["Ole Fichtental"], by["Rika Steinbeck"]
+  for _, c in pairs(by) do c.login() end
+  sched:advance(180)
+  local at = SUNDAY_9PM + 3 * 86400 - 3600
+  local mark = sched.t
+  check(ole.RQ:SetGoal({ kind = "raid", raid = "ony", at = at }) == true, "an officer sets Onyxia with a date")
+  sched:advance(5)
+  local g = rika.RQ:Goal()
+  check(g and g.raid == "ony" and g.at == at, "Rika's client shows Onyxia at the same time")
+  local sent
+  for _, e in ipairs(bus.log) do if e.t >= mark and e.msg:sub(1, 2) == "G;" then sent = e.msg end end
+  check(sent and sent:sub(-(#tostring(at) + 1)) == ";" .. tostring(at), "the date is the message's last field: " .. tostring(sent))
+  local old = setmetatable({ tag = "G", version = 1, types = {} }, getmetatable(ole.RQ.Comm.tags.G))
+  local def = ole.RQ.Comm.tags.G.types.g
+  local fields = {}
+  for i = 1, #def.fields - 1 do fields[i] = def.fields[i] end
+  old:Define("g", { fields = fields })
+  local typ, m = old:Decode("Ole Fichtental", (sent or ""):gsub("^G;", ""))
+  check(typ == "g" and m and m.raid == "ony" and m.at == nil, "a client from before the date still reads the next raid")
+  check(ole.RQ:SetGoal({ kind = "raid", raid = "barrow" }) == true, "a Forever raid without a date")
+  sched:advance(5)
+  g = rika.RQ:Goal()
+  check(g and g.raid == "barrow" and g.at == nil, "replaces it on Rika's client, date gone")
+  local plain
+  for _, e in ipairs(bus.log) do if e.msg:sub(1, 2) == "G;" then plain = e.msg end end
+  check(plain and plain:sub(-1) ~= ";", "without a date nothing trails the message: " .. tostring(plain))
+  check(ole.RQ:SetGoal({ kind = "raid", raid = "ony", at = 1.5 }) == false and ole.RQ:SetGoal({ kind = "raid", raid = "ony", at = "x" }) == false,
+    "a date that is no whole second is refused")
+  local errors = 0
+  for _, c in pairs(by) do errors = errors + #c.errors end
+  check(errors == 0, "no Lua errors")
+end
+
 Kit.finish()

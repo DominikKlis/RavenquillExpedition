@@ -261,6 +261,7 @@ do
     qid = Plain(qid, "number")
     if not (qid and H.ATTUNEMENT_QUESTS[qid]) or H.cdb.quests[qid] then return end
     H.cdb.quests[qid] = true
+    if not H.NEWS_QUESTS[qid] then return H:ShareStatus() end
     local c = qcache[qid] or {}
     H:CompleteStep(Own("quest", { qid = qid, title = QuestTitle(qid, c), ql = c.level, tag = "special" }))
   end

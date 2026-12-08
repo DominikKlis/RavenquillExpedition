@@ -107,6 +107,7 @@ function Channel:Encode(typ, msg)
       if s == nil then return nil, "field " .. f[1] end
       out[#out + 1] = s
     end
+    while out[#out] == "" and (def.fields[#out - 3] or {}).tail do out[#out] = nil end
     return table.concat(out, ";")
   end
   local text, why = build(false)

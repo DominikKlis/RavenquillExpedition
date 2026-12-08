@@ -2,11 +2,19 @@ local ADDON, ns = ...
 local GS = ns.GS
 
 local DAY = 86400
-local C = { ANSWER_AFTER = 5, ANSWER_SLOT = 3, RETRY = 60, TARGET_MAX = 999, WEEK_MAX = 999999 }
+local C = { ANSWER_AFTER = 5, ANSWER_SLOT = 3, RETRY = 60, TARGET_MAX = 999, WEEK_MAX = 999999, AT_MAX = 4102444800 }
 GS.GoalConst = C
 
 local WIRE_KINDS = { "raid", "runs", "levels" }
-GS.GOAL_RAIDS = { "zg", "mc", "ony", "bwl", "aq20", "aq40", "naxx" }
+GS.GOAL_RAIDS = { "zg", "mc", "ony", "bwl", "aq20", "aq40", "naxx", "barrow", "hyjal" }
+GS.GOAL_PICK = { "barrow", "hyjal", "ony" }
+GS.RAID_LEVEL = 55
+
+function GS:PlayerLevel()
+  return self.previewLevel or GS.Plain(GS.SafeCall(UnitLevel, "player"), "number") or 0
+end
+
+function GS:AtRaidLevel() return self:PlayerLevel() >= GS.RAID_LEVEL end
 local RAID = {}
 for _, r in ipairs(GS.GOAL_RAIDS) do RAID[r] = true end
 
@@ -17,10 +25,16 @@ local function WeekId(t)
   return math.floor((midnight + DAY / 2) / DAY) - into
 end
 
+local function BadAt(at)
+  if at == nil then return false end
+  return type(at) ~= "number" or at ~= math.floor(at) or at < 1 or at > C.AT_MAX
+end
+
 local function Problem(g)
   if type(g) ~= "table" or g.kind ~= "raid" then return "kind" end
   if type(g.setBy) ~= "string" or type(g.version) ~= "number" then return "record" end
   if not RAID[g.raid] or g.target ~= nil then return "raid" end
+  if BadAt(g.at) then return "at" end
 end
 
 local function Newer(a, b)
@@ -56,14 +70,15 @@ end
 
 local channel = ns.ModuleProto.NewChannel({ name = "core" }, { tag = "G" })
 channel:Define("g", { fields = { { "kind", "enum", WIRE_KINDS }, { "target", "int", 1, C.TARGET_MAX, opt = true },
-  { "raid", "enum", GS.GOAL_RAIDS, opt = true }, { "by", "key" }, { "week", "int", 1, C.WEEK_MAX }, { "ver", "time" } } })
+  { "raid", "enum", GS.GOAL_RAIDS, opt = true }, { "by", "key" }, { "week", "int", 1, C.WEEK_MAX }, { "ver", "time" },
+  { "at", "int", 1, C.AT_MAX, opt = true, tail = true } } })
 
 local function ToMessage(g)
-  return { kind = g.kind, raid = g.raid, by = g.setBy, week = WeekId(GS:Now()), ver = g.version }
+  return { kind = g.kind, raid = g.raid, by = g.setBy, week = WeekId(GS:Now()), ver = g.version, at = g.at }
 end
 
 local function FromMessage(m)
-  return { kind = m.kind, target = m.target, raid = m.raid, setBy = m.by, version = m.ver }
+  return { kind = m.kind, target = m.target, raid = m.raid, setBy = m.by, version = m.ver, at = m.at }
 end
 
 local onWire, answering = {}, false
@@ -85,7 +100,7 @@ function GS:SetGoal(spec)
   local me = self:PlayerKey()
   if type(spec) ~= "table" or not (me and self:IsOfficer(me)) then return false end
   local mine = (Store() or {})[me]
-  local g = { kind = spec.kind, target = spec.target, raid = spec.raid, setBy = me,
+  local g = { kind = spec.kind, target = spec.target, raid = spec.raid, at = spec.at, setBy = me,
     version = math.max(self:Now(), mine and mine.version + 1 or 0) }
   if not Keep(g) then return false end
   Publish(g)
