@@ -37,7 +37,7 @@ jobs:
           base=${base%%-*}
           IFS=. read -r major minor patch <<< "${base:-0.0.0}"
           case ",${PR_LABELS}," in
-            *,feature,*|*,enhancement,*) bump=minor; minor=$((minor + 1)); patch=0 ;;
+            *,feature,*) bump=minor; minor=$((minor + 1)); patch=0 ;;
             *) bump=patch; patch=$((patch + 1)) ;;
           esac
           version="${major}.${minor}.${patch}-beta"
