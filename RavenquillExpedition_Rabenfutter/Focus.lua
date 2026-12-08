@@ -31,7 +31,7 @@ local function Button()
   b:SetPoint("TOP", RaidWarningFrame or UIParent, "BOTTOM", 0, C.GAP_BELOW_WARNING)
   b:RegisterForClicks("AnyUp", "AnyDown")
   b:SetAttribute("type", "macro")
-  b:SetScript("PostClick", HideNowOrAfterCombat)
+  b:SetScript("PostClick", function(_, _, down) if not down then HideNowOrAfterCombat() end end)
   b:Hide()
   F.button = b
   return b

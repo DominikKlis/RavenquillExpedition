@@ -250,8 +250,10 @@ a.fire("PLAYER_REGEN_ENABLED")
 check(not fb:IsShown(), "a sighting from more than a minute ago brings no button after combat")
 Spot("Evil Guy")
 local postClick = fb:GetScript("PostClick")
+if postClick then postClick(fb, "LeftButton", true) end
+check(postClick and fb:IsShown(), "pressing the mouse leaves it up, so the release can still run the macro")
 if postClick then postClick(fb, "LeftButton", false) end
-check(postClick and not fb:IsShown(), "a click closes it")
+check(postClick and not fb:IsShown(), "releasing the click closes it")
 ka:Option("focusButton").set(false)
 Spot("Evil Guy")
 check(not fb:IsShown(), "with the option off there is no button")
