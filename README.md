@@ -31,4 +31,4 @@ WowUp then updates the suite like any other addon.
   is active, or the app writes through the links into the clone. `WOW_DIR` or `-AddOns` overrides the game folder.
 - `scripts/package.ps1` builds the release zip (`dist/`), stamping one suite version into every `.toc`.
 - `.github/workflows/` runs the tests on every push and pull request, and releases every merged pull request
-  (label `feature` for a minor bump, `fix` or none for a patch, `no-release` to skip).
+  by its conventional-commit title (`feat:` minor, `fix:` patch, others no release).
