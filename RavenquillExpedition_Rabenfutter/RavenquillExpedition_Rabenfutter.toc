@@ -12,5 +12,6 @@ Locale.lua
 Rabenfutter.lua
 Sync.lua
 Watch.lua
+Focus.lua
 Menu.lua
 Page.lua
