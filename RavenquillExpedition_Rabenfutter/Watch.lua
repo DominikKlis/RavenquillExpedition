@@ -47,7 +47,7 @@ local function SeenUnit(unit, how)
   local key = GS:UnitKey(unit)
   if not (key and K:IsListed(key)) then return end
   K:Learn(key, K.UnitInfo(unit))
-  K:Seen(key, how)
+  if K:Seen(key, how) then K:OfferFocus(key, unit) end
 end
 
 ns.On("PLAYER_TARGET_CHANGED", function() SeenUnit("target", "TARGET") end)

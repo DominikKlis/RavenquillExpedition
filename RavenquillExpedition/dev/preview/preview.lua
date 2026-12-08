@@ -211,7 +211,8 @@ local SCREENS = {
     Settle()
     return GCA.UI.inspect
   end },
-  { id = "hl-raid", title = "Raidbereitschaft", show = Overview("Readiness") },
+  { id = "hl-raid", title = "Raidbereitschaft", show = function() GS.previewLevel = 60; return Overview("Readiness")() end,
+    after = function() GS.previewLevel = nil end },
 }
 
 local function GatherOnly()

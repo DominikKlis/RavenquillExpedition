@@ -147,9 +147,9 @@ local function BuildOptionsView(f)
   opt.openWindow = IconButton(inset, SETTINGS_BUTTON_WIDTH, 26)
   opt.openWindow:SetPoint("RIGHT", opt.gear, "LEFT", -10, 0)
   opt.openWindow:Hide()
-  local line = ns.Rule(inset, opt.status, -14)
+  opt.inset, opt.line = inset, ns.Rule(inset, opt.status, -14)
   opt.body = CreateFrame("Frame", nil, inset)
-  opt.body:SetPoint("TOPLEFT", line, "BOTTOMLEFT", -4, -8)
+  opt.body:SetPoint("TOPLEFT", opt.line, "BOTTOMLEFT", -4, -8)
   opt.body:SetPoint("BOTTOMRIGHT", -16, 10)
   local sf = CreateFrame("ScrollFrame", nil, opt.body)
   sf:SetAllPoints()
@@ -370,10 +370,23 @@ function GS:ShowHome()
 end
 
 local NO_HEADER = { status = "" }
+local BARE_TOP = 16
+
+local function PlaceBody(opt, bare)
+  opt.line:SetShown(not bare)
+  opt.body:ClearAllPoints()
+  if bare then
+    opt.body:SetPoint("TOPLEFT", opt.inset, "TOPLEFT", BARE_TOP, -BARE_TOP)
+  else
+    opt.body:SetPoint("TOPLEFT", opt.line, "BOTTOMLEFT", -4, -8)
+  end
+  opt.body:SetPoint("BOTTOMRIGHT", -16, 10)
+end
 
 local function RefreshPageView(rows, page)
   local opt, mod = win.optView, GS.modules[page.module]
   local d = page.extra and NO_HEADER or RowFor(rows, page.module)
+  PlaceBody(opt, page.extra and not GS.moduleSettings)
   if d then RenderModuleHeader(opt, d, GS.moduleSettings) end
   if GS.moduleSettings then
     local p = opt.panels[page.module]

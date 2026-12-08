@@ -1,0 +1,84 @@
+name: Auto release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+  pull-requests: read
+
+jobs:
+  bump:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Work out the next version from the conventional commits
+        id: next
+        run: |
+          set -euo pipefail
+          { printf '%s\n' "$PR_TITLE"
+            gh pr view "$PR_NUMBER" --json commits --jq '.commits[].messageHeadline'
+          } > subjects.txt
+          gh pr view "$PR_NUMBER" --json commits --jq '.commits[].messageBody' > bodies.txt
+          scope='(\([^)]*\))?'
+          if grep -qE "^[a-z]+${scope}!:" subjects.txt || grep -qE "^BREAKING[ -]CHANGE:" bodies.txt; then bump=minor
+          elif grep -qE "^feat${scope}:" subjects.txt; then bump=minor
+          elif grep -qE "^(fix|perf)${scope}:" subjects.txt; then bump=patch
+          else bump=none
+          fi
+          git fetch --force --tags origin
+          latest=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n1)
+          base=${latest#v}
+          base=${base%%-*}
+          IFS=. read -r major minor patch <<< "${base:-0.0.0}"
+          case "$bump" in
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          version="${major}.${minor}.${patch}-beta"
+          echo "latest tag ${latest:-none}, bump ${bump} -> ${version}"
+          echo "bump=${bump}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Set the version in every .toc, commit and tag
+        if: steps.next.outputs.bump != 'none'
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git ls-files '*.toc' | grep -E '^(RavenquillExpedition[^/]*)/\1\.toc$' | grep -v '^RavenquillExpedition_Dev/' \
+            | xargs perl -pi -e 's/^## Version:[^\r\n]*/## Version: $ENV{VERSION}/'
+          git commit -am "chore(release): ${VERSION}"
+          printf 'Ravenquill Expedition %s\n\n- %s (#%s)\n' "$VERSION" "$PR_TITLE" "$PR_NUMBER" > tag-message.txt
+          pushed=no
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then pushed=yes; break; fi
+            git pull --rebase origin main
+          done
+          if [ "$pushed" != yes ]; then echo "::error::Could not push the release commit to main"; exit 1; fi
+          git tag -a "v${VERSION}" -F tag-message.txt
+          git push origin "v${VERSION}"
+
+      - name: Start the release
+        if: steps.next.outputs.bump != 'none'
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: gh workflow run release.yml --ref "v${VERSION}"

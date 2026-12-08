@@ -127,7 +127,7 @@ Dev.GAME_GLOBALS = {
   "GetRealZoneText", "GetPhysicalScreenSize", "GetScreenHeight", "Screenshot", "GetRealmName", "GetServerTime", "GetSpellInfo", "GetTime", "debugprofilestop", "GetTradeSkillItemLink",
   "GetTradeSkillLine", "GetTradeSkillRecipeLink", "GuildRoster", "HANDSSLOT", "HBD_PINS_WORLDMAP_SHOW_WORLD",
   "HEADSLOT", "HandleModifiedItemClick", "ITEM_CLASSES_ALLOWED", "ITEM_QUALITY_COLORS", "ITEM_REQ_SKILL",
-  "InCombatLockdown", "InspectFrame", "InspectUnit", "InviteUnit", "IsAddOnLoaded", "IsControlKeyDown", "IsInGuild", "IsInInstance", "IsInRaid",
+  "InCombatLockdown", "InspectFrame", "InspectUnit", "InviteUnit", "IsAddOnLoaded", "IsControlKeyDown", "IsInGroup", "IsInGuild", "IsInInstance", "IsInRaid",
   "IsIndoors", "IsModifiedClick", "IsPlayerSpell", "IsShiftKeyDown", "LEGSSLOT", "LOCALIZED_CLASS_NAMES_FEMALE",
   "LOCALIZED_CLASS_NAMES_MALE", "LOOT_ITEM", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE",
   "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED_SELF_MULTIPLE", "IsMounted", "GetUnitSpeed",
@@ -473,15 +473,19 @@ end
 
 Dev:Register("probe.peers", function(t)
   local now = RQ:Now()
-  t:note(("guild key now %s, cached %s, in guild %s"):format(tostring(RQ:GuildKey()), tostring(RQ.guildKey),
-    tostring(IsInGuild and IsInGuild())))
+  t:note(("guild key now %s, cached %s, in guild %s"):format(tostring((RQ:GuildKey())), tostring(RQ.guildKey),
+    tostring((IsInGuild and IsInGuild()))))
+  local g = GetGuildInfo("player")
+  t:note(("GetGuildInfo %s (%s), GetNormalizedRealmName %s (%s), GetRealmName %s"):format(tostring(g), type(g),
+    tostring((GetNormalizedRealmName and GetNormalizedRealmName())), type(GetNormalizedRealmName),
+    tostring((GetRealmName and GetRealmName()))))
   t:note(("db is the saved global: %s, logged in %s"):format(tostring(rawequal(RQ.db, rawget(_G, "RavenquillExpeditionDB"))),
     tostring(RQ.loggedIn)))
   local peers = RQ:Peers()
   local who, at = NewestPeer(peers)
   t:note(("peers %d, newest %s %d s ago"):format(CountKeys(peers), who, now - at))
   t:note(("roster %d entries, GetNumGuildMembers %s, online %s"):format(CountKeys(RQ.roster),
-    tostring(GetNumGuildMembers and GetNumGuildMembers()), tostring(RQ:OnlineCount())))
+    tostring((GetNumGuildMembers and GetNumGuildMembers())), tostring((RQ:OnlineCount()))))
   local name, _, _, _, _, _, _, _, online = GetGuildRosterInfo(1)
   t:note(("roster row 1: %s (%s), normalized %s, online %s"):format(tostring(name), type(name),
     tostring(RQ:NormName(name)), tostring(online)))
@@ -1165,6 +1169,153 @@ Dev:Register("shots", function(t)
   end
   t:after(1, Next)
 end, 90, { manual = true })
+
+local LIMITS = { echoWait = 10 }
+
+local function Prefixes(first, n)
+  local out = {}
+  for i = 0, n - 1 do out[#out + 1] = "RQL" .. (first + i) end
+  return out
+end
+
+local LIMIT_STEPS = {
+  { name = "group channel alone", prefixes = Prefixes(1, 1), count = 5, channel = "GROUP", wait = 0 },
+  { name = "fill 20 on GUILD", prefixes = Prefixes(2, 4), count = 5, wait = 15 },
+  { name = "then 10 on the group channel", prefixes = Prefixes(6, 2), count = 5, channel = "GROUP", wait = 0 },
+  { name = "8/s for 60 s, 200 bytes, over 10 prefixes", prefixes = Prefixes(8, 10), count = 480, every = 0.125, rotate = true, size = 200, wait = 15 },
+}
+
+local function ResultNames()
+  local names = {}
+  local enum = Enum and Enum.SendAddonMessageResult
+  if type(enum) == "table" then for k, v in pairs(enum) do names[v] = k end end
+  return names
+end
+
+local function Tally(codes, names)
+  local out, last, count = {}, nil, 0
+  local function Flush() if last ~= nil then out[#out + 1] = ("%s x%d"):format(names[last] or tostring(last), count) end end
+  for _, c in ipairs(codes) do
+    if c == last then count = count + 1 else Flush(); last, count = c, 1 end
+  end
+  Flush()
+  return table.concat(out, ", ")
+end
+
+local function Context()
+  local inside, kind = IsInInstance()
+  return ("instance=%s (%s), combat=%s, core comm: %s"):format(tostring(inside), tostring(kind),
+    tostring(InCombatLockdown()), RQ:CommStatus())
+end
+
+local function Padded(head, size) return head .. string.rep("x", math.max(0, size - #head)) end
+
+local function ProbeSend(probe, phase, prefix, payload)
+  local channel = phase.step.channel == "GROUP" and probe.group or phase.step.channel or "GUILD"
+  if InCombatLockdown() then phase.inCombat = (phase.inCombat or 0) + 1 end
+  local fine, res = pcall(C_ChatInfo.SendAddonMessage, prefix, payload, channel)
+  local code = fine and (res == nil and 0 or res) or ("lua error: " .. tostring(res))
+  phase.codes[#phase.codes + 1] = code
+  if code == 0 or code == true then
+    phase.order[#phase.order + 1] = payload
+    phase.sent[payload] = GetTime()
+    probe.byPayload[payload] = phase
+  end
+end
+
+local function SendOne(probe, phase, i)
+  local step = phase.step
+  local prefixes = step.rotate and { step.prefixes[(i - 1) % #step.prefixes + 1] } or step.prefixes
+  for _, prefix in ipairs(prefixes) do
+    ProbeSend(probe, phase, prefix, Padded(probe.token .. ":" .. prefix .. ":" .. i .. ":", step.size or 8))
+  end
+end
+
+local function Lost(phase)
+  local lost = {}
+  for i, payload in ipairs(phase.order) do if not phase.echo[payload] then lost[#lost + 1] = i end end
+  return lost[1] and ("lost #" .. table.concat(lost, " #")) or "none lost"
+end
+
+local function Latency(phase)
+  local list = {}
+  for _, d in pairs(phase.echo) do list[#list + 1] = d end
+  table.sort(list)
+  if not list[1] then return "no echo" end
+  return ("latency %.2f-%.2f s"):format(list[1], list[#list])
+end
+
+local function Windows(phase)
+  local buckets, first = {}, phase.sent[phase.order[1]]
+  for _, payload in ipairs(phase.order) do
+    local w = math.floor((phase.sent[payload] - first) / 10) + 1
+    buckets[w] = buckets[w] or { 0, 0 }
+    buckets[w][2] = buckets[w][2] + 1
+    if phase.echo[payload] then buckets[w][1] = buckets[w][1] + 1 end
+  end
+  local out = {}
+  for _, b in ipairs(buckets) do out[#out + 1] = b[1] .. "/" .. b[2] end
+  return table.concat(out, " ")
+end
+
+local function Report(t, probe)
+  for _, phase in ipairs(probe.phases) do
+    local echoed = 0
+    for _ in pairs(phase.echo) do echoed = echoed + 1 end
+    local lost = #phase.order > 40 and ("lost " .. (#phase.order - echoed)) or Lost(phase)
+    t:note(("%s: %s | echoed %d/%d, %s, %s"):format(phase.step.name, Tally(phase.codes, probe.names), echoed,
+      #phase.order, lost, Latency(phase)))
+    if phase.inCombat then t:note(("%s: %d of %d sends in combat"):format(phase.step.name, phase.inCombat, #phase.codes)) end
+    if #phase.order > 40 then t:note(phase.step.name .. " echoed per 10 s: " .. Windows(phase)) end
+  end
+end
+
+local limitsFrame = CreateFrame("Frame")
+limitsFrame:RegisterEvent("CHAT_MSG_ADDON")
+limitsFrame:SetScript("OnEvent", function(_, _, _, text)
+  local probe = Dev.limitsProbe
+  local phase = probe and type(text) == "string" and probe.byPayload[text]
+  if phase and not phase.echo[text] then phase.echo[text] = GetTime() - phase.sent[text] end
+end)
+
+local function RunStep(t, probe, index, onDone)
+  local step = LIMIT_STEPS[index]
+  if not step then return onDone() end
+  t:after(math.max(step.wait, 0.1), function()
+    local phase = { step = step, codes = {}, sent = {}, echo = {}, order = {} }
+    probe.phases[#probe.phases + 1] = phase
+    if not step.every then
+      for i = 1, step.count do SendOne(probe, phase, i) end
+      return RunStep(t, probe, index + 1, onDone)
+    end
+    local i = 0
+    local function Tick()
+      i = i + 1
+      SendOne(probe, phase, i)
+      if i < step.count then t:after(step.every, Tick) else RunStep(t, probe, index + 1, onDone) end
+    end
+    Tick()
+  end)
+end
+
+Dev:Register("comm.limits", function(t)
+  local probe = { token = tostring(time() % 100000), phases = {}, byPayload = {}, names = ResultNames() }
+  Dev.limitsProbe = probe
+  for _, step in ipairs(LIMIT_STEPS) do
+    for _, p in ipairs(step.prefixes) do C_ChatInfo.RegisterAddonMessagePrefix(p) end
+  end
+  probe.group = IsInGroup(2) and "INSTANCE_CHAT" or "PARTY"
+  t:note("start: " .. Context() .. ", group channel " .. probe.group)
+  RunStep(t, probe, 1, function()
+    t:after(LIMITS.echoWait, function()
+      t:note("end: " .. Context())
+      Report(t, probe)
+      Dev.limitsProbe = nil
+      t:ok(true, "limits measured (read the notes)")
+      t:done()
+    end)
+  end)
+end, 150, { manual = true })
 
 local RECAP_PROBE_WAIT, RECAP_PROBE_SCAN = 300, 200
 

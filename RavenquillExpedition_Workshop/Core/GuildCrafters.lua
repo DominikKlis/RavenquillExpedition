@@ -66,7 +66,9 @@ local function RosterOrder(a, b)
 end
 
 function GCA:CrafterSpecialization(key, prof)
-  return nil
+  local p = (self:CrafterProfessions()[key] or EMPTY)[prof]
+  local s = p and p.specialization
+  return s and ns.L[s.label] or nil
 end
 
 function GCA:CrafterRoster()
