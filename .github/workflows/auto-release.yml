@@ -40,7 +40,7 @@ jobs:
             *,feature,*|*,enhancement,*) bump=minor; minor=$((minor + 1)); patch=0 ;;
             *) bump=patch; patch=$((patch + 1)) ;;
           esac
-          version="${major}.${minor}.${patch}"
+          version="${major}.${minor}.${patch}-beta"
           echo "latest tag ${latest:-none}, ${bump} bump -> ${version}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
