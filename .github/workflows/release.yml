@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 env:
   CF_PROJECT_ID: '1806854'
@@ -30,6 +31,7 @@ jobs:
         id: meta
         run: |
           tag="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != tag ]; then echo "::error::Run the release from a v* tag, not ${tag}"; exit 1; fi
           version="${tag#v}"
           case "$tag" in
             *-alpha*) type=alpha ;;

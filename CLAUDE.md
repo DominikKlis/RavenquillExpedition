@@ -13,8 +13,10 @@ CurseForge install or this clone, chosen with `scripts/switch-addons.ps1 dev|cur
   `git switch --detach <branch>` and back to `main` afterwards.
 - A push to `.github/workflows/` rejected for missing `workflow` scope: ask the user to run
   `gh auth refresh -h github.com -s workflow`.
-- Releases: an annotated `v*` tag (see `.github/workflows/release.yml`). Only push one when the user asks: it
-  publishes to CurseForge.
+- Releases are automatic: every merged PR into `main` bumps the version, commits it to the `.toc` files, tags it and
+  publishes to CurseForge (`.github/workflows/auto-release.yml`). Label the PR `feature` for a new feature (minor
+  bump, 0.17.0); no label is a fix (patch bump, 0.16.1); `no-release` skips the release. No major bumps yet. Never
+  push a `v*` tag by hand.
 - `RavenquillExpedition_Workshop` ships. Its recipe data in `Data/` is maintained by hand: no generator, and no
   addon other than Auctionator may be needed at runtime or to build or test it (SimGear only for the optional score
   tests). `dev/harness_data.lua` checks the data.
