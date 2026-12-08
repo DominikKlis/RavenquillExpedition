@@ -367,4 +367,45 @@ check(#gatherer.errors == 0 and gatherer.GCA:SelectedProfession() == nil and not
   "Finn (Herbalism only) logs in without an error and nothing is selected or browsed: "
     .. tostring(gatherer.GCA:SelectedProfession()) .. " " .. tostring(gatherer.errors[1]))
 
+section("Specialization: its spell travels among the recipe IDs, so the wire format stays the same")
+local DRAGONSCALE, TRIBAL, WEAPONSMITH, SWORDSMITH, GNOMISH = 10656, 10660, 9787, 17039, 20219
+local function withSpells(ids, extra)
+  local out = {}
+  for _, id in ipairs(ids) do out[#out + 1] = id end
+  for _, id in ipairs(extra) do out[#out + 1] = id end
+  table.sort(out)
+  return out
+end
+local specChunks = chunksOf({ { line = 165, rank = 300, ids = withSpells(LW, { DRAGONSCALE }) },
+  { line = 164, rank = 300, ids = withSpells(BS, { WEAPONSMITH, SWORDSMITH }) },
+  { line = 185, rank = 300, ids = COOK }, { line = 129, rank = 300, ids = AID } })
+check(specChunks and #specChunks <= 8, "the largest set with both specializations still fits: "
+  .. tostring(specChunks and #specChunks) .. " messages")
+NewWorld()
+A = Login("Anna Stone")
+advance(120)
+local B = Login("Bert Hill", { profs = { { 165, 300 } }, known = withSpells(halfLW, { DRAGONSCALE, GNOMISH }) })
+Login("Cora Vale", { profs = { { 165, 280 } }, known = halfLW })
+A.fire("GUILD_ROSTER_UPDATE")
+advance(400)
+local function bertLW()
+  for _, e in ipairs(A.GCA:CrafterRoster()) do
+    if e.key == "Bert Hill" then
+      for _, p in ipairs(e.profs) do if p.prof == "Leatherworking" then return p end end
+    end
+  end
+end
+check(A.GCA:CrafterSpecialization("Bert Hill", "Leatherworking") == "Dragonscale",
+  "Anna sees Bert's Dragonscale: " .. tostring(A.GCA:CrafterSpecialization("Bert Hill", "Leatherworking")))
+check(A.GCA:CrafterSpecialization("Cora Vale", "Leatherworking") == nil, "Cora has none, so nothing shows")
+check(bertLW() and bertLW().count == #halfLW, "the specialization isn't counted as a recipe: "
+  .. tostring(bertLW() and bertLW().count) .. " of " .. #halfLW)
+check(A.GCA:CrafterSpecialization("Bert Hill", "Engineering") == nil,
+  "a specialization of a profession Bert doesn't have isn't sent")
+B.known[DRAGONSCALE], B.known[TRIBAL] = nil, true
+B.GCA:RefreshKnown()
+advance(400)
+check(A.GCA:CrafterSpecialization("Bert Hill", "Leatherworking") == "Tribal" and #B.errors == 0 and #A.errors == 0,
+  "a changed specialization is sent again: " .. tostring(A.GCA:CrafterSpecialization("Bert Hill", "Leatherworking")))
+
 Kit.finish()

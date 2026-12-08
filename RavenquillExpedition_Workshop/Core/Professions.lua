@@ -17,6 +17,14 @@ for _, p in ipairs(GCA.PROFESSIONS) do
   GCA.PROF_BY_KEY[p.key], GCA.PROF_BY_LINE[p.skillLine] = p, p
   if not p.commissionOnly then GCA.MAKE_PROFESSIONS[#GCA.MAKE_PROFESSIONS + 1] = p end
 end
+GCA.SPECIALIZATIONS = {
+  Leatherworking = { { spell = 10656, label = "PROF_SPEC_DRAGONSCALE" }, { spell = 10658, label = "PROF_SPEC_ELEMENTAL" },
+    { spell = 10660, label = "PROF_SPEC_TRIBAL" } },
+  Blacksmithing = { { spell = 17039, label = "PROF_SPEC_SWORDSMITH" }, { spell = 17040, label = "PROF_SPEC_HAMMERSMITH" },
+    { spell = 17041, label = "PROF_SPEC_AXESMITH" }, { spell = 9787, label = "PROF_SPEC_WEAPONSMITH" },
+    { spell = 9788, label = "PROF_SPEC_ARMORSMITH" } },
+  Engineering = { { spell = 20219, label = "PROF_SPEC_GNOMISH" }, { spell = 20222, label = "PROF_SPEC_GOBLIN" } },
+}
 GCA.DEFAULT_PROFESSION = "Leatherworking"
 GCA.PROF_TRUST_DELAY = 10
 
@@ -135,6 +143,20 @@ local function SpellKnown(spellID)
   return known and true or false
 end
 GCA.SpellKnown = SpellKnown
+
+function GCA:OwnSpecializationSpells(prof)
+  local out = {}
+  for _, s in ipairs(self.SPECIALIZATIONS[prof] or EMPTY) do
+    if SpellKnown(s.spell) then out[#out + 1] = s.spell end
+  end
+  return out
+end
+
+function GCA.SpecializationIn(prof, idSet)
+  for _, s in ipairs(GCA.SPECIALIZATIONS[prof] or EMPTY) do
+    if idSet[s.spell] then return s end
+  end
+end
 
 function GCA:KnownStore()
   local store = self.db.known[self.charKey]

@@ -114,6 +114,9 @@ local function ProbeLines(self, P, own, trusted)
       local saved = store[p.key] or EMPTY
       P(ProbeLine(p.key .. " item recipes", self:RecipeTable(p.key), saved))
       if p.key == "Enchanting" then P(ProbeLine("Enchanting enchant spells", self:EnchantData().bySpell, saved)) end
+      if self.SPECIALIZATIONS[p.key] then
+        P(string.format("  %s specialization spells known: %s", p.key, table.concat(self:OwnSpecializationSpells(p.key), ", ")))
+      end
     end
   end
 end
