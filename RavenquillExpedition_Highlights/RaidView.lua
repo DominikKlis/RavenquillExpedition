@@ -4,7 +4,7 @@ local H, L = ns.H, ns.L
 local P = ns.RaidParts
 local OL = GS.OverviewL
 local Text, Cell, Tip = P.Text, P.Cell, P.Tip
-local GOLD, DIM, GREEN, CHECK = P.GOLD, P.DIM, P.GREEN, P.CHECK
+local GOLD, GREEN, CHECK = P.GOLD, P.GREEN, P.CHECK
 
 local V = { listW = 632, pageH = 480, rowH = 20, gap = 6, foot = 24, colH = 20,
   card = { h = 70, gap = 6, pad = 8, top = 8 }, next = { h = 58, short = 38, pad = 10, boxW = 118 },
@@ -184,19 +184,9 @@ function H:BuildRaidView(page)
   self:AddView(page)
 end
 
-function H:RaidHeadline()
-  local goal = GS:Goal()
-  local line = L.RAID_HEAD_NONE
-  if goal and goal.kind == "raid" and goal.raid then
-    line = L.RAID_HEAD_NEXT:format(L["RAID_" .. goal.raid], GS.GoalWhen(goal) or OL.GOAL_NO_DATE)
-  end
-  if IsOfficer() then line = line .. " |cff808080" .. L.RAID_HEAD_PLAN .. "|r" end
-  return line
-end
-
 H.pages = { { id = H.READINESS, title = L.VIEW_RAID, icon = H.RAID_ICON,
   build = function(page) H:BuildRaidView(page) end, refresh = function() H:Refresh() end,
-  status = function() return H:RaidHeadline() end } }
+  shown = function() return H.AtRaidLevel() end } }
 
 local function Ready(row, raid)
   if (row.level or 0) < H.READY_LEVEL then return false end
@@ -270,20 +260,11 @@ local function RenderDone(q, st)
   q.where:SetText("")
 end
 
-local function RenderLow(q)
-  OneLine(q, true)
-  q.kicker:SetText("")
-  q.title:SetText(L.RAID_LOW_LEVEL:format(H.RAID_LEVEL))
-  q.title:SetTextColor(DIM[1], DIM[2], DIM[3])
-  q.where:SetText("")
-end
-
 local function RenderNext(view, st, goal)
   local q = view.next
   local open = st and st.state ~= "done"
   q.check:SetShown(open and true or false)
   q.checkText:SetShown(open and true or false)
-  if not st then return RenderLow(q) end
   if open then return RenderOpen(q, st, goal) end
   RenderDone(q, st)
 end
@@ -364,7 +345,7 @@ function H:RenderRaid(view)
   for i, c in ipairs(view.cards) do RenderCard(c, H.FOREVER_RAIDS[i], model, goal) end
   local a = model.raids[1]
   view.mineLabel:SetText(L.RAID_MINE_ONY:format(L.RAID_ony))
-  local st = H.AtRaidLevel() and model.mine[1] or nil
+  local st = model.mine[1]
   RenderNext(view, st, goal)
   RenderTrack(view, a, st)
   Layout(view)

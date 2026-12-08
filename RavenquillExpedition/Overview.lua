@@ -178,8 +178,9 @@ end
 
 local function ExtraPage(row, p)
   if not (type(p) == "table" and type(p.id) == "string" and type(p.build) == "function") then return nil end
+  if p.shown and not GS:Call(p.shown) then return nil end
   return { id = p.id, module = row.name, title = p.title or row.title, icon = p.icon or row.icon, build = p.build,
-    refresh = p.refresh, headline = p.status, extra = true }
+    refresh = p.refresh, extra = true }
 end
 
 local function PagesOf(row)
@@ -369,14 +370,11 @@ function GS:ShowHome()
   if win:IsShown() then self:RefreshOverview() end
 end
 
-local function ExtraHeader(page)
-  local text = GS:Call(page.headline)
-  return { status = type(text) == "string" and text or "" }
-end
+local NO_HEADER = { status = "" }
 
 local function RefreshPageView(rows, page)
   local opt, mod = win.optView, GS.modules[page.module]
-  local d = page.extra and ExtraHeader(page) or RowFor(rows, page.module)
+  local d = page.extra and NO_HEADER or RowFor(rows, page.module)
   if d then RenderModuleHeader(opt, d, GS.moduleSettings) end
   if GS.moduleSettings then
     local p = opt.panels[page.module]

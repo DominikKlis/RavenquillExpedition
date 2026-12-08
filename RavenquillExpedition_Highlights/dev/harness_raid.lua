@@ -479,10 +479,8 @@ do
   local page = opt.pages.Readiness
   check(page and page._shown and page.list ~= nil and ov._title == "Raidbereitschaft" and ov._portrait == KEY,
     "clicking it shows the readiness page under its own title and key portrait")
-  check(not opt.gear._shown and not opt.openWindow._shown,
-    "its header has neither 'Zeitung öffnen' nor 'Einstellungen'")
-  check(Plain(opt.status._text):find("^Noch kein Raid geplant%.") ~= nil,
-    "its header line says no raid is planned yet: " .. Plain(opt.status._text))
+  check(not opt.gear._shown and not opt.openWindow._shown and opt.status._text == "",
+    "its header has neither 'Zeitung öffnen' nor 'Einstellungen', and no line about the next raid")
   Click(tabs.Highlights)
   local log = opt.pages.Highlights
   Layout.Pin(log, 600, 300, PAGE_W, PAGE_H)
@@ -593,9 +591,6 @@ do
   local cards = Cards(view)
   check(cards[3] == "Onyxias Hort [Nächster Raid] | 40 Spieler · Amulett | bereit: 1 von 5 | " .. DateDE(want) .. " · in 7 Tagen"
     and cards[1] == CARDS_DE[1], "the Onyxia card carries 'Nächster Raid' and the date: " .. cards[3])
-  local header = Plain(lyra.env.RavenquillExpeditionOverview.optView.status._text)
-  check(header == "Nächster Raid: Onyxias Hort · " .. DateDE(want) .. " Klick auf einen Raid plant ihn.",
-    "the header line names the next raid and its date, with the officer's hint: " .. header)
   check(NextBox(view):find("Als Nächstes · Quest 13 von 16  Noch 4 Quests bis zum Raid am " .. DateDE(want), 1, true),
     "my next quest counts down to the raid: " .. NextBox(view))
   Click(view.cards[3])
@@ -625,35 +620,31 @@ do
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
 end
 
-Kit.section("View: below level 55 my chain gives way to one line, the bar and the guild still show")
+Kit.section("View: below level 55 there is no Raidbereitschaft tab at all")
 do
-  local _, low = ViewWorld("deDE", 50)
-  local view = Page(low)
-  PlaceRows(view)
-  check(NextBox(view) == "Einstimmungen zählen ab Stufe 55. Bis dahin siehst du unten, wie weit die Gilde ist.",
-    "one line instead of my next quest: " .. NextBox(view))
-  check(Track(view):sub(1, 16) == "................", "the bar shows the chain with nothing marked: " .. Track(view))
-  Lines(TableRows(view), { "Mira Sturmfeder | 60 | ✔ Eingestimmt", "Tamo Eichengrund | 57 | ✔ Eingestimmt",
-    "Rika Steinbeck | 58 | 14/16", "Bodo Kesselring | 56 | 0/16" },
-    "guild row")
-  check(Cards(view)[1] == "The Barrow Deeps | 10 Spieler | bereit: 1 von 4 | noch kein Termin", "the cards count the four listed: " .. Cards(view)[1])
-  check(Plain(view.hidden._text) == "Nicht gelistet: 2 unter Stufe 55 · 1 ohne Ravenquill", "I count as below level: " .. Plain(view.hidden._text))
-  check(FillsDown(view), "the page still stacks down to the footnote")
-  local misfits = Misfits(low, view)
-  check(#misfits == 0, ("every text fits (%s)"):format(table.concat(misfits, " / ")))
+  local _, low = ViewWorld("deDE", 54)
+  low.RQ:ToggleOverview()
+  check(Tabs(low) == "Übersicht, Gilden-Highlights", "at level 54 the tabs skip Raidbereitschaft: " .. Tabs(low))
+  low.RQ:ShowModulePage("Readiness")
+  local page = low.env.RavenquillExpeditionOverview.optView.pages.Readiness
+  check(not (page and page._shown), "asking for the page directly opens nothing either")
+  low.env.UnitLevel = function(u) if u == "player" then return 55 end end
+  low.RQ:RefreshOverview()
+  check(Tabs(low) == "Übersicht, Raidbereitschaft, Gilden-Highlights", "at level 55 the tab is there: " .. Tabs(low))
+  check(#low.errors == 0, "no Lua errors (" .. tostring(low.errors[1]) .. ")")
 end
 
 Kit.section("View: the dev preview shows a level 41 character the page as at level 60, on this client only")
 do
   local _, low = ViewWorld("deDE", 41)
-  low.H.previewLevel = 60
+  low.RQ.previewLevel = 60
   local view = Page(low)
   PlaceRows(view)
   check(NextBox(view) == NEXT_DE, "my next quest shows as at level 60: " .. NextBox(view))
   check(TableRows(view)[1] == TABLE_DE[1] and Cards(view)[1] == CARDS_DE[1], "my row is listed at 60 and the cards count me ready")
-  low.H.previewLevel = nil
-  view = Page(low)
-  check(NextBox(view):find("Einstimmungen zählen ab Stufe 55", 1, true) ~= nil, "switched off, the page is back at my real level")
+  low.RQ.previewLevel = nil
+  low.RQ:RefreshOverview()
+  check(not Tabs(low):find("Raidbereitschaft", 1, true), "switched off, the tab is gone again: " .. Tabs(low))
   check(#low.errors == 0, "no Lua errors (" .. tostring(low.errors[1]) .. ")")
 end
 

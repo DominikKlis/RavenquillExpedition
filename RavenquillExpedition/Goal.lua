@@ -8,6 +8,13 @@ GS.GoalConst = C
 local WIRE_KINDS = { "raid", "runs", "levels" }
 GS.GOAL_RAIDS = { "zg", "mc", "ony", "bwl", "aq20", "aq40", "naxx", "barrow", "hyjal" }
 GS.GOAL_PICK = { "barrow", "hyjal", "ony" }
+GS.RAID_LEVEL = 55
+
+function GS:PlayerLevel()
+  return self.previewLevel or GS.Plain(GS.SafeCall(UnitLevel, "player"), "number") or 0
+end
+
+function GS:AtRaidLevel() return self:PlayerLevel() >= GS.RAID_LEVEL end
 local RAID = {}
 for _, r in ipairs(GS.GOAL_RAIDS) do RAID[r] = true end
 

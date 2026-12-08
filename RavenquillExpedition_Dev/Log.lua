@@ -153,12 +153,12 @@ mod.options = {
     func = function() local c = RQ:GetModule("Craft"); if c then c:ForgetStoredGear() end end },
   { type = "toggle", label = "Raid readiness: show my character at level 60",
     tooltip = "Only on this client and until /reload: the raid readiness page treats you as level 60. Nothing is sent.",
-    get = function() local h = RQ:GetModule("Highlights"); return h and h.previewLevel ~= nil or false end,
+    get = function() return RQ.previewLevel ~= nil end,
     set = function(v)
+      RQ.previewLevel = v and 60 or nil
       local h = RQ:GetModule("Highlights")
-      if not h then return end
-      h.previewLevel = v and 60 or nil
-      if h.Refresh then h:Refresh() end
+      if h and h.Refresh then h:Refresh() end
+      RQ:RefreshOverview()
     end },
   { type = "button", label = "Run all tests (then /reload to save)", func = function() if Dev.RunAll then Dev:RunAll() end end },
   { type = "text", label = "Guildmates with Ravenquill", lines = function() return RQ:PeerVersionTip() end },

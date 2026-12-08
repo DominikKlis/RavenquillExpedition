@@ -3,7 +3,7 @@ local GS = RavenquillExpedition
 local H = ns.H
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
-H.RAID_LEVEL = 55
+H.RAID_LEVEL = GS.RAID_LEVEL
 
 local BURNING, REDRIDGE, STORMWIND, WINTERSPRING = 1428, 1433, 1453, 1452
 local BADLANDS, ORGRIMMAR, DESOLACE, WPL, DUSTWALLOW = 1418, 1454, 1443, 1422, 1445
@@ -265,7 +265,7 @@ function H:DeclareAttuned(raid)
 end
 
 local function LevelOf(key, member)
-  if H.previewLevel and key == GS:PlayerKey() then return H.previewLevel end
+  if GS.previewLevel and key == GS:PlayerKey() then return GS.previewLevel end
   return member.level
 end
 
@@ -303,9 +303,7 @@ function H.AttunedCount(model, col)
   return done, #model.rows
 end
 
-function H.AtRaidLevel()
-  return (H.previewLevel or Plain(SafeCall(UnitLevel, "player"), "number") or 0) >= H.RAID_LEVEL
-end
+function H.AtRaidLevel() return GS:AtRaidLevel() end
 
 local function ClientTitle(qid)
   local QL = C_QuestLog

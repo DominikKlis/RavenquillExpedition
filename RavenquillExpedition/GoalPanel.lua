@@ -75,6 +75,7 @@ end
 
 function ns.RenderGoalSection(s)
   local goal = GS:Goal()
+  if goal and goal.kind == "raid" and not GS:AtRaidLevel() then goal = nil end
   s.goal = goal
   s:SetShown(goal ~= nil)
   if not goal then return nil end
