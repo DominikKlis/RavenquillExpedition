@@ -25,6 +25,10 @@ local L = {
   PENNY_ONE = "1 blood penny", PENNIES = "%d blood pennies",
   ALERT_BOUNTY = "%s · Bounty: %s",
   TIP_BOUNTY = "Bounty: %s, set by %s, %d d left",
+  PENNY_KILL = "+%s for killing %s. You have %s.",
+  BOUNTY_CLAIMED = "%s claimed the bounty on %s: %s.",
+  TITLE_EARNED = "%s earned the title %s.",
+  RANK_TRACKER = "Tracker", RANK_HUNTER = "Bounty Hunter", RANK_RAVEN = "Raven of Retribution",
   ZONE_UNKNOWN = "an unknown place",
 
   ALERT = "Raven food: %s",
@@ -84,6 +88,10 @@ local deDE = {
   PENNY_ONE = "1 Blut-Groschen", PENNIES = "%d Blut-Groschen",
   ALERT_BOUNTY = "%s · Kopfgeld: %s",
   TIP_BOUNTY = "Kopfgeld: %s, ausgesetzt von %s, noch %d T.",
+  PENNY_KILL = "+%s für den Sieg über %s. Du hast %s.",
+  BOUNTY_CLAIMED = "%s hat das Kopfgeld auf %s eingelöst: %s.",
+  TITLE_EARNED = "%s trägt jetzt den Titel %s.",
+  RANK_TRACKER = "Spurenleser", RANK_HUNTER = "Kopfgeldjäger", RANK_RAVEN = "Rabe der Vergeltung",
   ZONE_UNKNOWN = "einem unbekannten Gebiet",
 
   ALERT = "Rabenfutter: %s",

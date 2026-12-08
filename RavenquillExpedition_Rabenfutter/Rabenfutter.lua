@@ -12,7 +12,7 @@ local K = GS:NewModule("Rabenfutter", {
 ns.K = K
 
 K.C = { NOTE_MAX = 120, MAX_ENTRIES = 500, TOMBSTONE_DAYS = 90, LEVEL_MAX = 100, RACE_MAX = 255, BOUNTY_DAYS = 30,
-  BOUNTY_REWARD = 1 }
+  BOUNTY_REWARD = 1, PURSE_MAX = 1000000 }
 K.INFO = { "class", "race", "level" }
 
 local listeners = {}
@@ -84,12 +84,21 @@ function K.UnitInfo(unit)
   return K.CleanInfo({ class = class, race = race, level = SafeCall(UnitLevel, unit) })
 end
 
+local function EarlierHunt(a, b)
+  if a and b then return math.min(a, b) end
+  return a or b
+end
+
 local function NewestBounty(...)
   local best
   for i = 1, select("#", ...) do
     local from = select(i, ...)
     local at = type(from) == "table" and Plain(from.bounty, "number")
-    if at and (not best or at > best.bounty) then best = { bounty = at, bountyBy = Plain(from.bountyBy, "string") } end
+    local hunted = at and Plain(from.hunted, "number")
+    if at and best and at == best.bounty then best.hunted = EarlierHunt(best.hunted, hunted) end
+    if at and (not best or at > best.bounty) then
+      best = { bounty = at, bountyBy = Plain(from.bountyBy, "string"), hunted = hunted }
+    end
   end
   return best
 end
@@ -100,13 +109,17 @@ local function NewEntry(t, by, on, note, info, old, bounty)
   info = K.CleanInfo(info)
   for _, f in ipairs(K.INFO) do e[f] = info[f] or (old and old[f]) end
   local kept = on and NewestBounty(bounty, old)
-  if kept then e.bounty, e.bountyBy = kept.bounty, kept.bountyBy end
+  if kept then e.bounty, e.bountyBy, e.hunted = kept.bounty, kept.bountyBy, kept.hunted end
   return e
+end
+
+function K:BountyLive(e)
+  return e and e.bounty and GS:Now() - e.bounty < self.C.BOUNTY_DAYS * 86400 or false
 end
 
 function K:Bounty(key)
   local e = self:Entry(key)
-  if e and e.bounty and GS:Now() - e.bounty < self.C.BOUNTY_DAYS * 86400 then return e end
+  if self:BountyLive(e) and not e.hunted then return e end
 end
 
 function K.Pennies(n)
@@ -180,12 +193,18 @@ function K:Apply(key, incoming)
   return true, e.on and not (old and old.on)
 end
 
-function K:ApplyBounty(key, at, setter)
+function K:ApplyBounty(key, at, setter, hunted)
   local e = self:Entry(key)
-  if not e or GS:IsMe(key) or (e.bounty and e.bounty >= at) then return false end
-  e.bounty, e.bountyBy = at, setter
+  if not e or GS:IsMe(key) or (e.bounty and e.bounty > at) then return false end
+  if not e.bounty or at > e.bounty then
+    e.bounty, e.bountyBy, e.hunted = at, setter, hunted
+    self:Changed(key)
+    return "new"
+  end
+  if not hunted or (e.hunted and e.hunted <= hunted) then return false end
+  e.hunted = hunted
   self:Changed(key)
-  return true
+  return "hunted"
 end
 
 function K:Entries()
@@ -193,7 +212,7 @@ function K:Entries()
   for key, e in pairs(self:Store()) do
     if e.on then
       out[#out + 1] = { key = key, t = e.t, by = e.by, note = e.note, class = e.class, race = e.race, level = e.level,
-        bounty = e.bounty, bountyBy = e.bountyBy }
+        bounty = e.bounty, bountyBy = e.bountyBy, hunted = e.hunted }
     end
   end
   table.sort(out, function(a, b)
@@ -245,6 +264,7 @@ function K:OverviewStatus() return L.OV_STATUS:format(self:Count()) end
 function K:OnLogin()
   self:Prune()
   self:SyncLogin()
+  self:HuntLogin()
 end
 
 K:SetOptions({

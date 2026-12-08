@@ -12,7 +12,10 @@ K.channel = ch
 ch:Define("e", { fields = { { "who", "key" }, { "by", "key" }, { "t", "time" }, { "on", "flag" },
   { "class", "class", opt = true }, { "race", "int", 1, K.C.RACE_MAX, opt = true },
   { "level", "int", 1, K.C.LEVEL_MAX, opt = true }, { "re", "key", opt = true }, { "note", "text", K.C.NOTE_MAX } } })
-ch:Define("b", { fields = { { "who", "key" }, { "setter", "key" }, { "at", "time" }, { "re", "key", opt = true } } })
+ch:Define("b", { fields = { { "who", "key" }, { "setter", "key" }, { "at", "time" }, { "hunted", "time", opt = true },
+  { "re", "key", opt = true } } })
+ch:Define("h", { fields = { { "who", "key" }, { "pennies", "int", 0, K.C.PURSE_MAX }, { "hunts", "int", 0, K.C.PURSE_MAX },
+  { "t", "time" }, { "prey", "key", opt = true } } })
 ch:Define("ask", { fields = { { "since", "int", 0, MAX_T } } })
 ch:Define("done", { fields = { { "re", "key" }, { "n", "int", 0, 1000 }, { "upto", "int", 0, MAX_T } } })
 
@@ -29,7 +32,7 @@ end
 local function SendEntry(key, e, re, onResult)
   ch:Send("e", Message(key, e, re), { onResult = function(status)
     if status ~= "delivered" or not (e.bounty and e.bountyBy) then return onResult(status) end
-    ch:Send("b", { who = key, setter = e.bountyBy, at = e.bounty, re = re }, { onResult = onResult })
+    ch:Send("b", { who = key, setter = e.bountyBy, at = e.bounty, hunted = e.hunted, re = re }, { onResult = onResult })
   end })
 end
 
@@ -138,7 +141,16 @@ end)
 
 ch:On("b", function(sender, m)
   if m.re then HeardAnswer(m.re, sender) end
-  if K:ApplyBounty(m.who, m.at, m.setter) and not m.re and K.settings.announce then K:GuildBounty(m.setter, m.who) end
+  local kind = K:ApplyBounty(m.who, m.at, m.setter, m.hunted)
+  if kind == "new" and not (m.hunted or m.re) and K.settings.announce then K:GuildBounty(m.setter, m.who) end
+end)
+
+function K:SendPurse(who, purse, prey)
+  ch:Send("h", { who = who, pennies = purse.pennies, hunts = purse.hunts, t = purse.t, prey = prey })
+end
+
+ch:On("h", function(sender, m)
+  if m.who == sender then K:HeardPurse(m) end
 end)
 
 ch:On("done", function(sender, m)
