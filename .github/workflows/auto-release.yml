@@ -33,12 +33,13 @@ jobs:
         run: |
           set -euo pipefail
           { printf '%s\n' "$PR_TITLE"
-            gh pr view "$PR_NUMBER" --json commits --jq '.commits[] | .messageHeadline, .messageBody'
-          } > messages.txt
+            gh pr view "$PR_NUMBER" --json commits --jq '.commits[].messageHeadline'
+          } > subjects.txt
+          gh pr view "$PR_NUMBER" --json commits --jq '.commits[].messageBody' > bodies.txt
           scope='(\([^)]*\))?'
-          if grep -qE "^[a-z]+${scope}!:|^BREAKING[ -]CHANGE:" messages.txt; then bump=minor
-          elif grep -qE "^feat${scope}:" messages.txt; then bump=minor
-          elif grep -qE "^(fix|perf)${scope}:" messages.txt; then bump=patch
+          if grep -qE "^[a-z]+${scope}!:" subjects.txt || grep -qE "^BREAKING[ -]CHANGE:" bodies.txt; then bump=minor
+          elif grep -qE "^feat${scope}:" subjects.txt; then bump=minor
+          elif grep -qE "^(fix|perf)${scope}:" subjects.txt; then bump=patch
           else bump=none
           fi
           git fetch --force --tags origin
