@@ -410,7 +410,6 @@ ns.Locales.deDE = {
   AH_PROFIT = "Gewinn:",
   AH_MISSING = "(%d ohne Preis)",
   OPEN_NOT_KNOWN = "Du hast dieses Rezept nicht erlernt, es kann nicht geöffnet werden.",
-  OPEN_COMBAT = "Berufe können im Kampf nicht geöffnet werden.",
   OPEN_FAIL = "Rezept konnte nicht geöffnet werden - öffne dein Berufsfenster und suche es dort.",
   SRC_TIP_UNKNOWN = "Keine Quelle bekannt.",
   SRC_KIND_TRAINER = "Lehrer",

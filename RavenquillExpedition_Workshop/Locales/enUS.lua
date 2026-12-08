@@ -430,7 +430,6 @@ ns.Locales.enUS = {
   AH_PROFIT = "Profit:",
   AH_MISSING = "(%d without a price)",
   OPEN_NOT_KNOWN = "You haven't learned this recipe, so it can't be opened.",
-  OPEN_COMBAT = "Professions can't be opened in combat.",
   OPEN_FAIL = "Couldn't open the recipe - open your profession window and look it up there.",
   SRC_TIP_UNKNOWN = "No source known.",
   SRC_KIND_TRAINER = "trainer",

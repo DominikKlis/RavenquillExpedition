@@ -318,7 +318,6 @@ function UI.OpenRecipe(d, cur)
   local spell = d and d.cand and d.cand.spellID
   if type(spell) ~= "number" then return false end
   if (cur and cur.browse) or not d.known then GCA:Print(L.OPEN_NOT_KNOWN); return false end
-  if InCombatLockdown and InCombatLockdown() then GCA:Print(L.OPEN_COMBAT); return false end
   local T = C_TradeSkillUI
   if not (T and type(T.OpenRecipe) == "function" and pcall(T.OpenRecipe, spell)) then
     GCA:Print(L.OPEN_FAIL)
