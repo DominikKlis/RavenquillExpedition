@@ -95,7 +95,7 @@ local meOpts = { guild = "Die Gilde", realm = "Forever", locale = "deDE", class 
     env.C_AddOns = {
       IsAddOnLoaded = function(name) return name == "RavenquillExpedition" or name == "RavenquillExpedition_Highlights" end,
       GetAddOnInfo = function(name)
-        if name == "RavenquillExpedition_CraftAdvisor" then return name, "Guild Craft Advisor", "", false, "DISABLED" end
+        if name == "RavenquillExpedition_Workshop" then return name, "Guild Workshop", "", false, "DISABLED" end
         return name, nil, nil, false, "MISSING"
       end,
     }
@@ -666,7 +666,7 @@ GS:ShowHome()
 local mapTab = false
 for _, tab in ipairs(ov.tabs) do if rawget(tab, "_shown") and tab.page == "Map" then mapTab = true end end
 check(not mapTab, "no tab for a module that is not installed")
-local craft = GS:NewModule("Craft", { addon = "GuildCraftAdvisor", slash = "craft", title = "Guild Craft Advisor", icon = "Interface\\Icons\\Trade_LeatherWorking" })
+local craft = GS:NewModule("Craft", { addon = "GuildWorkshop", slash = "craft", title = "Guild Workshop", icon = "Interface\\Icons\\Trade_LeatherWorking" })
 local crafted = false
 function craft:Open() crafted = true end
 function craft:OverviewStatus() return "Gilden-Sync · 4 erfasst" end

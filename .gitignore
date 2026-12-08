@@ -3,6 +3,7 @@
 !/.gitattributes
 !/.github/
 !/README.md
+!/DESIGN.md
 !/scripts/
 !/templates/
 !/.luacheckrc
@@ -10,6 +11,7 @@
 !/RavenquillExpedition/
 !/RavenquillExpedition_Map/
 !/RavenquillExpedition_Highlights/
+!/RavenquillExpedition_Workshop/
 !/RavenquillExpedition_CraftAdvisor/
 !/RavenquillExpedition_Dev/
 !/RavenquillExpedition_Rabenfutter/

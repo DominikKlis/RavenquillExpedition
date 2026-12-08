@@ -14,7 +14,7 @@ local NK = dofile(REPO .. "RavenquillExpedition_Highlights/dev/newskit.lua")
 arg[0] = saved
 
 local MAP = "RavenquillExpedition_Map"
-local CRAFT = "RavenquillExpedition_CraftAdvisor"
+local CRAFT = "RavenquillExpedition_Workshop"
 local MAP_FILES = {}
 for _, f in ipairs({ "Locale.lua", "Map.lua", "Menu.lua", "Pins.lua", "Page.lua", "Sync.lua" }) do
   MAP_FILES[#MAP_FILES + 1] = { REPO .. MAP .. "/" .. f, MAP }

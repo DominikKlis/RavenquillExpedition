@@ -3,7 +3,7 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
-local C = { KILL_WINDOW = 10, RECAP_DELAY = 1, RECAP_FRESH = 60, RECAP_SCAN = 50, NAMEPLATES = 40, RAID_WARNING_SOUND = 8959 }
+local C = { KILL_WINDOW = 10, RECAP_DELAY = 1, RECAP_FRESH = 60, NAMEPLATES = 40, RAID_WARNING_SOUND = 8959 }
 local W = { lastAlert = {}, recap = 0, races = nil, offers = {}, offerCount = 0 }
 local LINK = "RavenquillRabenfutter"
 K.watch = W
@@ -47,7 +47,7 @@ local function SeenUnit(unit, how)
   local key = GS:UnitKey(unit)
   if not (key and K:IsListed(key)) then return end
   K:Learn(key, K.UnitInfo(unit))
-  K:Seen(key, how)
+  if K:Seen(key, how) then K:OfferFocus(key, unit) end
 end
 
 ns.On("PLAYER_TARGET_CHANGED", function() SeenUnit("target", "TARGET") end)
@@ -60,15 +60,21 @@ end
 
 local function Stamp(e) return Plain(e.timestamp, "number") or 0 end
 
+local function Newest(events)
+  local newest = 0
+  for _, e in ipairs(events) do newest = math.max(newest, Stamp(e)) end
+  return newest
+end
+
 local function NewRecap()
   local R = C_DeathRecap
-  if type(R) ~= "table" then return end
-  local id, last = W.recap, W.recap + C.RECAP_SCAN
-  while id < last and GS.Bool(SafeCall(R.HasRecapEvents, id + 1)) do id = id + 1 end
-  if id == W.recap then return end
-  W.recap = id
-  local events = SafeCall(R.GetRecapEvents, id)
-  return type(events) == "table" and events or nil
+  if type(R) ~= "table" or not GS.Bool(SafeCall(R.HasRecapEvents)) then return end
+  local events = SafeCall(R.GetRecapEvents)
+  if type(events) ~= "table" or not events[1] then return end
+  local newest = Newest(events)
+  if newest <= W.recap then return end
+  W.recap = newest
+  return events
 end
 
 local function PlayerHit(e, me, newest)
@@ -79,8 +85,7 @@ local function PlayerHit(e, me, newest)
 end
 
 local function KillerOf(events)
-  local me, newest = Plain(SafeCall(UnitGUID, "player"), "string"), 0
-  for _, e in ipairs(events) do newest = math.max(newest, Stamp(e)) end
+  local me, newest = Plain(SafeCall(UnitGUID, "player"), "string"), Newest(events)
   local best, name, guid = -1, nil, nil
   for _, e in ipairs(events) do
     local t, who, from = PlayerHit(e, me, newest)
@@ -128,11 +133,38 @@ function K.KillerInfo(guid)
   return seen
 end
 
+local function Why(msg) GS:Trace("rf.death", msg) end
+
+local function Shown(v)
+  if GS.IsSecret(v) then return "<secret>" end
+  return tostring(v)
+end
+
+local function RecapEvent(i, e)
+  return ("event %d: %s %s %s%s"):format(i, Shown(e.timestamp), Shown(e.sourceName), Shown(e.sourceGUID),
+    GS.Bool(e.hideCaster) and " hidden" or "")
+end
+
+local function TraceRecap(events)
+  Why(("recap of %.1f, now %d, %d events"):format(W.recap, GS:Now(), #events))
+  for i, e in ipairs(events) do Why(RecapEvent(i, e)) end
+end
+
+local function SkipReason(key, newest)
+  if not key then return "no player hit in the last seconds" end
+  if GS:Now() - newest > C.RECAP_FRESH then return "recap too old" end
+  if GS:IsMe(key) then return "killed by myself" end
+  if GS:IsGuildMember(key) then return "killer is in the guild" end
+end
+
 function K:ReadRecap()
   local events = NewRecap()
-  if not events then return end
+  if not events then return Why(("no new death recap since the one of %.1f"):format(W.recap)) end
   local newest, key, guid = KillerOf(events)
-  if not key or GS:Now() - newest > C.RECAP_FRESH or GS:IsMe(key) or GS:IsGuildMember(key) then return end
+  TraceRecap(events)
+  local skip = SkipReason(key, newest)
+  if skip then return Why("skip: " .. skip) end
+  Why("killer: " .. key)
   local info = K.KillerInfo(guid)
   if self:IsListed(key) then
     self:Learn(key, info)
@@ -175,7 +207,8 @@ if type(EventRegistry) == "table" and EventRegistry.RegisterCallback then
 end
 
 function K:OnDeath()
-  if not self.settings.killers or GS:InInstance() then return end
+  if not self.settings.killers then return Why("skip: killer offers are off") end
+  if GS:InInstance() then return Why("skip: in an instance") end
   self:After(C.RECAP_DELAY, self.ReadRecap)
 end
 

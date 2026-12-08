@@ -55,19 +55,19 @@ end)
 
 Dev:Register("craft.window", function(t)
   local mod = RQ:GetModule("Craft")
-  if not mod then t:note("CraftAdvisor not loaded") t:done() return end
+  if not mod then t:note("Workshop not loaded") t:done() return end
   local function state()
     local f = rawget(_G, "RavenquillExpeditionCraftFrame")
     return f and (f:IsShown() and "shown" or "hidden") or "no frame"
   end
-  local db = rawget(_G, "RavenquillExpeditionCraftDB")
+  local db = rawget(_G, "RavenquillExpeditionWorkshopDB")
   local errBefore = db and db.diag and db.diag.lastError and db.diag.lastError.at
   t:note("before Open: " .. state() .. ", combat " .. tostring(InCombatLockdown and InCombatLockdown()))
   local ok, err = pcall(mod.Open, mod)
   t:ok(ok, "Open() runs" .. (ok and "" or (": " .. tostring(err))))
   t:note("right after Open: " .. state())
   local le = db and db.diag and db.diag.lastError
-  if le and le.at ~= errBefore then t:note("CraftAdvisor recorded an error: " .. tostring(le.msg)) end
+  if le and le.at ~= errBefore then t:note("Workshop recorded an error: " .. tostring(le.msg)) end
   t:after(1, function()
     t:note("1 s later: " .. state())
     local f = rawget(_G, "RavenquillExpeditionCraftFrame")
@@ -86,7 +86,7 @@ Dev:Register("sv.shapes", function(t)
     { "RavenquillExpeditionDB", nil },
     { "RavenquillExpeditionHighlightsDB", Version("Highlights") },
     { "RavenquillExpeditionMapDB", Version("Map") },
-    { "RavenquillExpeditionCraftDB", nil },
+    { "RavenquillExpeditionWorkshopDB", nil },
   }
   for _, c in ipairs(checks) do
     local db = rawget(_G, c[1])
@@ -115,7 +115,7 @@ Dev.GAME_GLOBALS = {
   "C_CVar", "C_ChatInfo", "C_ClassTalents", "C_Container", "C_GuildInfo", "C_Item", "C_Map", "C_PartyInfo", "C_QuestLog",
   "C_Reputation", "C_Spell", "C_SpellBook", "C_SuperTrack", "C_Texture", "C_Timer", "C_TooltipInfo",
   "C_TradeSkillUI", "C_Traits", "C_XMLUtil", "CanInspect", "ChatEdit_GetActiveWindow", "ChatFontNormal",
-  "ChatFrameUtil", "ChatFrame_OpenChat", "ChatFrame_SendTell", "CheckInteractDistance", "Constants", "CreateFrame",
+  "ChatFrameUtil", "ChatFrame_OpenChat", "ChatFrame_SendTell", "CheckInteractDistance", "Constants", "CreateColor", "CreateFrame",
   "DEFAULT_CHAT_FRAME", "Enum", "FEETSLOT", "FINGER0SLOT", "FINGER1SLOT", "GameFontHighlightSmall", "GameTooltip",
   "GameTooltip_Hide", "GameTooltip_ShowCompareItem", "GetAddOnInfo", "GetAddOnMetadata", "GetBuildInfo",
   "GetCoinTextureString", "GetContainerItemLink", "GetContainerNumSlots", "GetCursorPosition",
@@ -132,7 +132,7 @@ Dev.GAME_GLOBALS = {
   "LOCALIZED_CLASS_NAMES_MALE", "LOOT_ITEM", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE",
   "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED_SELF_MULTIPLE", "IsMounted", "GetUnitSpeed",
   "GetBattlefieldWinner",
-  "ChatTypeInfo", "CHAT_MSG_GUILD", "EventRegistry", "C_DeathRecap", "C_CreatureInfo", "GetPlayerInfoByGUID", "UnitRace", "GetZoneText", "Menu", "RaidNotice_AddMessage", "RaidWarningFrame",
+  "ChatTypeInfo", "CHAT_MSG_GUILD", "EventRegistry", "C_DeathRecap", "C_CreatureInfo", "C_NamePlate", "TargetFrame", "GetRaidTargetIndex", "GetPlayerInfoByGUID", "UnitRace", "GetZoneText", "Menu", "RaidNotice_AddMessage", "RaidWarningFrame",
   "SOUNDKIT", "StaticPopup_Show",
   "C_MajorFactions", "GetText", "PlaySound", "UnitSex",
   "LibStub", "LoadAddOn", "MAINHANDSLOT", "MenuUtil", "MinimalSliderWithSteppersMixin", "Minimap", "NECKSLOT",
@@ -565,9 +565,42 @@ local function CraftSyncRoundTrip(t, gca)
   t:ok(same == total, ("own items survive encode/decode: %d of %d"):format(same, total))
 end
 
+Dev:Register("craft.secondary", function(t)
+  local gca = RQ:GetModule("Craft")
+  if not (gca and gca.db) then t:note("Workshop not loaded") t:done() return end
+  local slots = { GetProfessions() }
+  for i = 1, 6 do
+    local idx = gca.Plain(slots[i])
+    if idx then
+      local name, _, rank, maxRank, _, _, line = GetProfessionInfo(idx)
+      t:note(("slot %d: %s %s/%s, skill line %s"):format(i, tostring(name), tostring(rank), tostring(maxRank), tostring(line)))
+    end
+  end
+  CraftStep(t, gca, "read known recipes", gca.RefreshKnown, gca)
+  local own = gca:ReadProfessions()
+  for _, key in ipairs({ "Cooking", "FirstAid" }) do
+    local mine = own[key]
+    t:ok(mine ~= nil, ("%s detected%s"):format(key, mine and (" at " .. tostring(mine.rank) .. ", " .. gca:KnownCount(key)
+      .. " known recipes in the workshop's data") or " (not learned on this character?)"))
+  end
+  local set = gca:OwnRecipeSet() or {}
+  local parts = {}
+  for _, p in ipairs(set) do parts[#parts + 1] = ("%s %d (%d ids)"):format(p.prof, p.rank, #p.ids) end
+  t:note("shared set: " .. (parts[1] and table.concat(parts, ", ") or "empty"))
+  local chunks = gca:EncodeRecipeSet(set, time())
+  t:ok(chunks ~= nil and #chunks <= gca.SyncConst.K_MAX_CHUNKS,
+    ("own set fits the wire: %s of %d messages"):format(chunks and #chunks or "too many", gca.SyncConst.K_MAX_CHUNKS))
+  local sharing = { Cooking = 0, FirstAid = 0 }
+  for _, c in pairs(gca:CrafterEntries()) do
+    for key in pairs(sharing) do if type(c) == "table" and c.profs and c.profs[key] then sharing[key] = sharing[key] + 1 end end
+  end
+  t:note(("guildmates sharing Cooking: %d, First Aid: %d"):format(sharing.Cooking, sharing.FirstAid))
+  t:done()
+end, 20)
+
 Dev:Register("craft.smoke", function(t)
   local gca = RQ:GetModule("Craft")
-  if not (gca and gca.db and gca.UI) then t:note("CraftAdvisor not loaded") t:done() return end
+  if not (gca and gca.db and gca.UI) then t:note("Workshop not loaded") t:done() return end
   if InCombatLockdown() then t:note("in combat: skipped") t:done() return end
   local UI = gca.UI
   local settings = gca.db.settings
@@ -1279,3 +1312,130 @@ Dev:Register("comm.limits", function(t)
     end)
   end)
 end, 150, { manual = true })
+
+local RECAP_PROBE_WAIT, RECAP_PROBE_SCAN = 300, 200
+
+local function Shown(v)
+  if RQ.IsSecret(v) then return "<secret>" end
+  if type(v) == "string" then return '"' .. v:gsub("|", "!") .. '"' end
+  return tostring(v)
+end
+
+local function RecapCall(name, ...)
+  local fn = type(C_DeathRecap) == "table" and C_DeathRecap[name]
+  if type(fn) ~= "function" then return "missing" end
+  local r = { pcall(fn, ...) }
+  if not r[1] then return "error " .. tostring(r[2]) end
+  local out = {}
+  for i = 2, math.max(2, #r) do out[#out + 1] = Shown(r[i]) end
+  return table.concat(out, ", "), r[2]
+end
+
+local function RecapApi(t)
+  local names = {}
+  for k, v in pairs(type(C_DeathRecap) == "table" and C_DeathRecap or {}) do names[#names + 1] = k .. ":" .. type(v) end
+  table.sort(names)
+  t:note("C_DeathRecap: " .. (names[1] and table.concat(names, " ") or type(C_DeathRecap)))
+end
+
+local function RecapIds()
+  local ids = {}
+  for id = 0, RECAP_PROBE_SCAN do
+    local _, has = RecapCall("HasRecapEvents", id)
+    if has == true then ids[#ids + 1] = id end
+  end
+  return ids
+end
+
+local function RecapEventFields(t, label, e)
+  local fields = {}
+  for k, v in pairs(e) do fields[#fields + 1] = k .. "=" .. Shown(v) end
+  table.sort(fields)
+  for i = 1, #fields, 4 do
+    t:note(("%s %s"):format(label, table.concat(fields, " ", i, math.min(i + 3, #fields))))
+  end
+end
+
+local function RecapEvents(t, label, ...)
+  local text, events = RecapCall("GetRecapEvents", ...)
+  if type(events) ~= "table" then return t:note(label .. " GetRecapEvents: " .. text) end
+  t:note(("%s GetRecapEvents: %d events"):format(label, #events))
+  for i = 1, math.min(#events, 3) do RecapEventFields(t, ("%s ev%d"):format(label, i), events[i]) end
+end
+
+local function RecapSnapshot(t, label)
+  t:note(("%s HasRecapEvents() = %s, (1) = %s"):format(label, RecapCall("HasRecapEvents"), RecapCall("HasRecapEvents", 1)))
+  local ids = RecapIds()
+  t:note(("%s ids 0..%d with events: %s"):format(label, RECAP_PROBE_SCAN, ids[1] and table.concat(ids, " ") or "none"))
+  RecapEvents(t, label .. " (no id)")
+  if ids[1] then RecapEvents(t, ("%s (id %d)"):format(label, ids[#ids]), ids[#ids]) end
+end
+
+local function WatchDeath(t)
+  local watch = CreateFrame("Frame")
+  for _, e in ipairs({ "PLAYER_DEAD", "CHAT_MSG_SYSTEM", "CHAT_MSG_COMBAT_MISC_INFO" }) do watch:RegisterEvent(e) end
+  local finished = false
+  local function Finish()
+    if finished then return end
+    finished = true
+    watch:UnregisterAllEvents()
+    t:ok(true, "probed (read the notes)")
+    t:done()
+  end
+  watch:SetScript("OnEvent", function(_, event, ...)
+    if event ~= "PLAYER_DEAD" then
+      local msg = select(1, ...)
+      if type(msg) == "string" and not RQ.IsSecret(msg) and msg:find("|H", 1, true) then t:note(event .. " link: " .. Shown(msg)) end
+      return
+    end
+    t:note("PLAYER_DEAD args: " .. select("#", ...))
+    for _, s in ipairs({ 0, 1, 3, 10 }) do
+      t:after(s, function() RecapSnapshot(t, ("+%ds"):format(s)) end)
+    end
+    t:after(12, Finish)
+  end)
+  t:after(RECAP_PROBE_WAIT, Finish)
+end
+
+Dev:Register("probe.deathrecap", function(t)
+  RecapApi(t)
+  RecapSnapshot(t, "now")
+  t:note(("waiting up to %d s for a death"):format(RECAP_PROBE_WAIT))
+  WatchDeath(t)
+end, RECAP_PROBE_WAIT + 20, { manual = true })
+
+local OFFER_WAIT, OFFER_KEEP, OFFER_KEY = 90, 15, "Probe Ganker"
+
+local function OfferCleanup(K, share)
+  K:Unmark(OFFER_KEY)
+  K:Store()[OFFER_KEY] = nil
+  K.Share = share
+end
+
+Dev:Register("rf.offer", function(t)
+  local K = RQ:GetModule("Rabenfutter")
+  if not (K and K.OfferKiller and K.watch and K.Store) then
+    t:ok(false, "Rabenfutter is loaded")
+    return t:done()
+  end
+  local share = K.Share
+  K.Share = function() end
+  local info = K.CleanInfo({ class = "ROGUE", race = 2, level = 60 })
+  K:OfferKiller(OFFER_KEY, info, "Dev probe")
+  local id = K.watch.offerCount
+  t:note(("offer %d posted to chat: click it within %d s; it lists %s for %d s without telling the guild"):format(id,
+    OFFER_WAIT, OFFER_KEY, OFFER_KEEP))
+  local function Finish(listed)
+    K.watch.offers[id] = nil
+    OfferCleanup(K, share)
+    t:ok(listed, "a click on the link put " .. OFFER_KEY .. " on the list")
+    t:ok(K:Store()[OFFER_KEY] == nil, "the probe entry is gone again, nothing was shared")
+    t:done()
+  end
+  local function Poll(left)
+    if K:IsListed(OFFER_KEY) then return t:after(OFFER_KEEP, function() Finish(true) end) end
+    if left <= 0 then return Finish(false) end
+    t:after(1, function() Poll(left - 1) end)
+  end
+  Poll(OFFER_WAIT)
+end, OFFER_WAIT + OFFER_KEEP + 15, { manual = true })

@@ -29,7 +29,7 @@ function GS:LauncherSettings()
   if not db then return {} end
   if type(db.launcher) ~= "table" then
     local s = {}
-    local craft = rawget(_G, "RavenquillExpeditionCraftDB")
+    local craft = rawget(_G, "RavenquillExpeditionWorkshopDB")
     local old = type(craft) == "table" and type(craft.settings) == "table" and craft.settings or nil
     if old then
       s.hide = old.minimapHide and true or nil

@@ -6,7 +6,7 @@ local SafeCall, Plain = GS.SafeCall, GS.Plain
 local K = GS:NewModule("Rabenfutter", {
   addon = ADDON, api = 2, slash = "futter", title = L.TITLE, icon = "Interface\\Icons\\Ability_Rogue_FeignDeath",
   sv = "RavenquillExpeditionRabenfutterDB", dbVersion = 1, locale = ns.Locales,
-  defaults = { share = true, announce = true, banner = true, sound = true, gapMin = 5, killers = true },
+  defaults = { share = true, announce = true, banner = true, sound = true, gapMin = 5, killers = true, focusButton = true, skull = true },
 })
 ns.K = K
 
@@ -114,9 +114,15 @@ end
 function K:Mark(key, note, info)
   key = GS:NormName(key)
   if not key or GS:IsMe(key) then return end
+  local fresh = not self:IsListed(key)
   local e = self:Write(key, true, note, info)
-  self:Print(L.ADDED:format(key))
+  if fresh and self.settings.share and GS:GuildKey() then self:GuildAdded(GS:PlayerKey(), key, e.note) else self:Print(L.ADDED:format(key)) end
   return e
+end
+
+function K:GuildAdded(by, key, note)
+  if note ~= "" then return self:PrintGuild(L.GUILD_ADDED:format(by, key, note)) end
+  self:PrintGuild(L.GUILD_ADDED_PLAIN:format(by, key))
 end
 
 function K:Unmark(key)
@@ -201,6 +207,8 @@ K:SetOptions({
   { type = "header", label = L.HEADER_ALERT },
   { type = "toggle", key = "banner", label = L.SETTING_BANNER },
   { type = "toggle", key = "sound", label = L.SETTING_SOUND },
+  { type = "toggle", key = "focusButton", label = L.SETTING_FOCUS, tooltip = L.TT_FOCUS },
+  { type = "toggle", key = "skull", label = L.SETTING_SKULL, tooltip = L.TT_SKULL },
   { type = "range", key = "gapMin", label = L.SETTING_GAP, tooltip = L.TT_GAP, min = 1, max = 30, step = 1,
     format = L.GAP_FORMAT, valueWidth = 60 },
   { type = "header", label = L.HEADER_DEATH },

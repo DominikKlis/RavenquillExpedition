@@ -1,68 +1,9 @@
 ## Interface: 16001
-## Title: Ravenquill Expedition: Guild Workshop
-## Title-deDE: Ravenquill Expedition: Gildenwerkstatt
-## Notes: Shows your guildmates' gear (from inspects and guild sync) and which of your crafts (Leatherworking, Blacksmithing, Tailoring, Engineering, Enchanting) and enchants would be upgrades for them.
-## Notes-deDE: Zeigt die Ausrüstung deiner Gildenmitglieder (aus Betrachten und Gilden-Sync) und welche deiner Herstellungen und Verzauberungen für sie eine Verbesserung wären.
+## Title: Ravenquill Expedition: Craft Advisor (old data)
+## Title-deDE: Ravenquill Expedition: Craft Advisor (alte Daten)
+## Notes: Leftover of the Craft Advisor, now Guild Workshop: it only hands its saved data to Guild Workshop. You can delete this folder after one login.
+## Notes-deDE: Überbleibsel des Craft Advisor, jetzt Gildenwerkstatt: gibt nur seine gespeicherten Daten an die Gildenwerkstatt weiter. Nach einem Login kannst du diesen Ordner löschen.
 ## Author: domin
-## Version: 0.15.0-beta
+## Version: 0.16.0-beta
 ## Dependencies: RavenquillExpedition
-## OptionalDeps: Auctionator
 ## SavedVariables: RavenquillExpeditionCraftDB
-## IconTexture: Interface\Icons\Trade_BlackSmithing
-## AddonCompartmentFunc: RavenquillExpedition_CraftAdvisor_OnCompartmentClick
-
-Locales\enUS.lua
-Locales\deDE.lua
-Data\Leatherworking.lua
-Data\Blacksmithing.lua
-Data\Tailoring.lua
-Data\Engineering.lua
-Data\Enchanting.lua
-Data\Alchemy.lua
-Data\Enchants.lua
-Data\Weights.lua
-Data\Sources.lua
-Data\ExtraSources.lua
-Scoring.lua
-Core.lua
-Core\Items.lua
-Core\Roster.lua
-Core\Inspect.lua
-Core\Professions.lua
-Core\Rules.lua
-Core\Ranking.lua
-Core\Enchants.lua
-Core\Suggestions.lua
-Core\Crafted.lua
-Core\Crafters.lua
-Core\GuildCrafters.lua
-Core\Debug.lua
-Core\Options.lua
-Auction.lua
-Spec.lua
-Sync.lua
-SyncRecipes.lua
-RecipeSources.lua
-UI\Theme.lua
-UI\Text.lua
-UI\Whisper.lua
-UI\Frames.lua
-UI\Rows.lua
-UI\MemberList.lua
-UI\Sources.lua
-UI\Crafters.lua
-UI\Tooltips.lua
-UI\CraftRows.lua
-UI\Sections.lua
-UI\Needs.lua
-UI\CrafterRows.lua
-UI\CrafterView.lua
-UI\Sheet.lua
-UI\InspectWindow.lua
-UI\Dropdowns.lua
-UI\Dialogs.lua
-UI\Geometry.lua
-UI\Controls.lua
-UI\Views.lua
-UI\Window.lua
-UI\Page.lua
