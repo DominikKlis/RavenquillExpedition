@@ -409,6 +409,103 @@ do
   ka:Unmark("Lone Larry")
 end
 
+section("A bounty on whoever killed you")
+local function BountyAsked(cl)
+  for i = (cl.diedAt or 0) + 1, #cl.printed do
+    local text = cl.printed[i].text
+    local id = text:match("|Haddon:RavenquillRabenfutter:(%d+):b|h")
+    if id then return "addon:RavenquillRabenfutter:" .. id .. ":b", text end
+  end
+end
+local function SentAbout(who, typ, key)
+  return bus:count(function(e) return e.sender == who and e.msg:find("^RF;1;" .. typ .. ";" .. key .. ";") end)
+end
+check(ka.settings.bounties == true and ka:Option("bounties"), "a bounty offer is on by default, with an option in /rq")
+check(ka.L.SETTING_BOUNTY == "Offer to put a bounty on whoever killed me" and kb.L.SETTING_BOUNTY == "Anbieten, ein Kopfgeld auszusetzen"
+  and ka.L.TT_BOUNTY and kb.L.TT_BOUNTY and ka.L.TT_BOUNTY ~= kb.L.TT_BOUNTY, "in English and German")
+a.guids["Player-2-97"] = { class = "WARRIOR", race = "Orc" }
+Die(a, "Bounty Bob", { guid = "Player-2-97" })
+local bobList, bobLine = Asked(a)
+local bobBounty = BountyAsked(a)
+check(bobList and bobBounty and bobLine:find("|h[Put on the list]|h", 1, true) and bobLine:find("|h[Put a bounty on them]|h", 1, true),
+  "a player killing you: one chat line offers both links")
+check(not ka:IsListed("Bounty Bob"), "nothing happens before a click")
+Answer(a, bobBounty)
+local bob = ka:Entry("Bounty Bob")
+check(bob and bob.note == "Killed me in Elwynn Forest" and bob.class == "WARRIOR" and bob.race == 2,
+  "a bounty puts the killer on the list with where it happened")
+check(bob and bob.bountyBy == "Anna Stone" and math.abs(bob.bounty - a.env.time()) <= 1 and ka:Bounty("Bounty Bob") == bob,
+  "the bounty is yours, from now")
+local bobRow
+for _, row in ipairs(ka:Entries()) do if row.key == "Bounty Bob" then bobRow = row end end
+check(bobRow and ka.PageView.BountyLine(bobRow) == "Bounty: 1 blood penny, set by Anna Stone, 30 d left",
+  "the list's tooltip names the bounty, who set it and the days left")
+local bobOwn = a.printedMatch("Anna Stone put a bounty on Bounty Bob: 1 blood penny.")
+check(bobOwn and bobOwn.rgb and not a.printedMatch("Anna Stone put Bounty Bob on the list"),
+  "you see the guild line for the bounty, not a second one for the list")
+sched:advance(30)
+check(kb:Bounty("Bounty Bob") and kb:Entry("Bounty Bob").bountyBy == "Anna Stone", "the guild gets the bounty")
+check(b.printedMatch("Anna Stone hat ein Kopfgeld auf Bounty Bob ausgesetzt: 1 Blut-Groschen.")
+  and b.printedMatch("Anna Stone hat Bounty Bob auf die Liste gesetzt: Killed me in"), "and is told, in German, about the entry and the bounty")
+check(SentAbout("Anna Stone", "e", "Bounty Bob") == 1 and SentAbout("Anna Stone", "b", "Bounty Bob") == 1, "one entry and one bounty message")
+local bobAt = ka:Entry("Bounty Bob").t
+Answer(a, bobBounty)
+Answer(a, bobList)
+check(ka:Entry("Bounty Bob").t == bobAt and #a.errors == 0, "clicking the links again changes nothing")
+Die(a, "Bounty Bob", { guid = "Player-2-97" })
+check(a.printedMatch("Bounty Bob killed you (already on the list).") and not BountyAsked(a) and not Asked(a),
+  "killed again while the bounty is open: no links")
+Die(a, "Ganker Gus")
+local gusBounty, gusLine = BountyAsked(a)
+check(gusBounty and not Asked(a) and gusLine:find("Ganker Gus killed you (already on the list).", 1, true),
+  "a listed killer without a bounty: only the bounty link")
+local gusNote = ka:Entry("Ganker Gus").note
+Answer(a, gusBounty)
+check(ka:Bounty("Ganker Gus") and ka:Entry("Ganker Gus").note == gusNote, "a bounty keeps the note already on the list")
+sched:advance(30)
+kb:Mark("Bounty Bob", "camps the mailbox")
+sched:advance(30)
+check(ka:Entry("Bounty Bob").note == "camps the mailbox" and ka:Bounty("Bounty Bob") and ka:Entry("Bounty Bob").bountyBy == "Anna Stone",
+  "a guildmate changing the note keeps the bounty")
+a.fire("CHAT_MSG_ADDON", "RQE1", "RF;1;e;Bounty Bob;Bert Hill;" .. (a.env.time() + 2) .. ";1;;;;;without bounty fields", "GUILD", "Bert Hill-Realm")
+check(ka:Entry("Bounty Bob").note == "without bounty fields" and ka:Bounty("Bounty Bob"),
+  "an entry from a version without bounties keeps the bounty too")
+ka:Store()["Bounty Bob"].bounty = a.env.time() - 31 * 86400
+check(not ka:Bounty("Bounty Bob") and ka:IsListed("Bounty Bob"), "after 30 days the bounty runs out, the player stays on the list")
+Die(a, "Bounty Bob", { guid = "Player-2-97" })
+check(BountyAsked(a), "and the next death offers a new bounty")
+sched:advance(301)
+a.units.target = { name = "Ganker Gus" }
+a.fire("PLAYER_TARGET_CHANGED")
+check(a.banners[#a.banners]:find("Bounty: 1 blood penny", 1, true) and a.printedMatch("Ganker Gus") ~= nil,
+  "spotting a player with a bounty names the bounty in the warning")
+a.units.target = nil
+ka:Unmark("Ganker Gus")
+sched:advance(30)
+check(not ka:Bounty("Ganker Gus") and not kb:Bounty("Ganker Gus"), "taking a player off the list ends the bounty, for the guild too")
+ka:Option("bounties").set(false)
+Die(a, "Quiet Quentin", { guid = "Player-2-96" })
+check(Asked(a) and not BountyAsked(a), "the option turns the bounty link off")
+ka:Option("killers").set(false)
+Die(a, "Silent Sid", { guid = "Player-2-95" })
+check(not Asked(a) and not BountyAsked(a) and not a.printedMatch("Silent Sid"), "with both options off a death says nothing")
+ka:Option("bounties").set(true)
+Die(a, "Lone Wolf", { guid = "Player-2-94" })
+local wolfBounty, wolfLine = BountyAsked(a)
+check(wolfBounty and not Asked(a) and wolfLine:find("Lone Wolf killed you.", 1, true), "bounties on, list offers off: only the bounty link")
+ka:Option("killers").set(true)
+ka:SetBounty("Late Larry", "camps the bridge")
+sched:advance(60)
+c.online = false
+local late = Kit.Client(sched, bus, "Dana Late", Opts("enUS", 55))
+late.login()
+sched:advance(1500)
+local kl = late.module("Rabenfutter")
+check(kl:Bounty("Late Larry") and kl:Entry("Late Larry").bountyBy == "Anna Stone" and kl:Entry("Late Larry").note == "camps the bridge",
+  "a guildmate logging in later catches up on the bounty")
+check(not late.printedMatch("bounty"), "caught-up bounties are not announced")
+check(#a.errors == 0 and #b.errors == 0 and #late.errors == 0, "no Lua errors")
+
 section("Right-click menu and note popup")
 check(ka.MenuTarget({ name = "Evil Guy" }) == "Evil Guy", "a chat name becomes a menu target")
 a.units.target = { name = "Red Rex", class = "WARRIOR", race = 2, level = 58 }

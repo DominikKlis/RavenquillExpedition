@@ -46,12 +46,20 @@ local function Cell(parent, font, col)
   return fs
 end
 
+function Page.BountyLine(e)
+  if not K:Bounty(e.key) then return end
+  local left = math.ceil((e.bounty + K.C.BOUNTY_DAYS * 86400 - GS:Now()) / 86400)
+  return L.TIP_BOUNTY:format(K.Pennies(K.C.BOUNTY_REWARD), tostring(e.bountyBy or "?"), left)
+end
+
 local function ShowRowTip(r)
   if not (GameTooltip and r.entry) then return end
   GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
   GameTooltip:SetText(r.entry.key, ClassColor(r.entry.class))
   GameTooltip:AddLine(L.TIP_WHO:format(Page.Level(r.entry), Page.Who(r.entry)), 0.85, 0.85, 0.85)
   if r.entry.note ~= "" then GameTooltip:AddLine(r.entry.note, 1, 1, 1, true) end
+  local bounty = Page.BountyLine(r.entry)
+  if bounty then GameTooltip:AddLine(bounty, 1, 0.82, 0, true) end
   GameTooltip:AddLine(L.PAGE_HINT, 0.6, 0.6, 0.6, true)
   GameTooltip:Show()
 end

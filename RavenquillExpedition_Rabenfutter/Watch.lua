@@ -24,6 +24,7 @@ end
 function K:Alert(key, e, how)
   local noted = e.note and e.note ~= ""
   local text = noted and L.ALERT_NOTE:format(key, e.note) or L.ALERT:format(key)
+  if self:Bounty(key) then text = L.ALERT_BOUNTY:format(text, K.Pennies(self.C.BOUNTY_REWARD)) end
   local who = noted and L.KILLER_WHO:format(key, e.note) or key
   self:Print("|cffff3030" .. L.ALERT_WHERE:format(who, L["SEEN_" .. how] or how) .. "|r")
   Banner("|cffff3030" .. text .. "|r")
@@ -166,11 +167,11 @@ function K:ReadRecap()
   if skip then return Why("skip: " .. skip) end
   Why("killer: " .. key)
   local info = K.KillerInfo(guid)
-  if self:IsListed(key) then
-    self:Learn(key, info)
-    return self:Print(L.KILLED_BY_LISTED:format(key))
-  end
-  self:OfferKiller(key, info, L.NOTE_KILLED:format(Zone()))
+  if not self:IsListed(key) then return self:OfferKiller(key, info, L.NOTE_KILLED:format(Zone())) end
+  self:Learn(key, info)
+  local links = self:OfferLinks(key, info, L.NOTE_KILLED:format(Zone()))
+  local text = L.KILLED_BY_LISTED:format(key)
+  self:Print(links ~= "" and text .. " " .. links or text)
 end
 
 local function Described(key, info)
@@ -182,18 +183,39 @@ local function Described(key, info)
   return L.KILLER_WHO:format(key, text)
 end
 
-function K:OfferKiller(key, info, note)
+local function Link(id, label, kind)
+  return ("|cff71d5ff|Haddon:%s:%d%s|h[%s]|h|r"):format(LINK, id, kind and ":" .. kind or "", label)
+end
+
+function K:OfferLinks(key, info, note)
   W.offerCount = W.offerCount + 1
-  W.offers[W.offerCount] = { key = key, info = info, note = note }
-  local link = ("|cff71d5ff|Haddon:%s:%d|h[%s]|h|r"):format(LINK, W.offerCount, L.LINK_ADD)
-  self:Print(L.KILLED_BY_OFFER:format(Described(key, info), link))
+  local id = W.offerCount
+  W.offers[id] = { key = key, info = info, note = note, taken = {} }
+  local links = {}
+  if self.settings.killers and not self:IsListed(key) then links[#links + 1] = Link(id, L.LINK_ADD) end
+  if self.settings.bounties and not self:Bounty(key) then links[#links + 1] = Link(id, L.LINK_BOUNTY, "b") end
+  return table.concat(links, " ")
+end
+
+function K:OfferKiller(key, info, note)
+  local links = self:OfferLinks(key, info, note)
+  if links ~= "" then self:Print(L.KILLED_BY_OFFER:format(Described(key, info), links)) end
+end
+
+local function ParseLink(link)
+  if type(link) ~= "string" then return end
+  local id = link:match("^addon:" .. LINK .. ":(%d+)$")
+  if id then return tonumber(id), "list" end
+  id = link:match("^addon:" .. LINK .. ":(%d+):b$")
+  if id then return tonumber(id), "bounty" end
 end
 
 function K:TakeOffer(link)
-  local id = type(link) == "string" and tonumber(link:match("^addon:" .. LINK .. ":(%d+)$"))
+  local id, kind = ParseLink(link)
   local offer = id and W.offers[id]
-  if not offer then return false end
-  W.offers[id] = nil
+  if not offer or offer.taken[kind] then return false end
+  offer.taken[kind] = true
+  if kind == "bounty" then return self:SetBounty(offer.key, offer.note, offer.info) ~= nil end
   if self:IsListed(offer.key) then
     self:Print(L.OFFER_GONE:format(offer.key))
     return false
@@ -207,7 +229,7 @@ if type(EventRegistry) == "table" and EventRegistry.RegisterCallback then
 end
 
 function K:OnDeath()
-  if not self.settings.killers then return Why("skip: killer offers are off") end
+  if not (self.settings.killers or self.settings.bounties) then return Why("skip: killer offers are off") end
   if GS:InInstance() then return Why("skip: in an instance") end
   self:After(C.RECAP_DELAY, self.ReadRecap)
 end

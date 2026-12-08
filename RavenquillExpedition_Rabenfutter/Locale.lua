@@ -19,6 +19,12 @@ local L = {
   KILLER_WHO = "%s (%s)", LINK_ADD = "Put on the list", OFFER_GONE = "%s is already on the list.",
   KILLED_BY_LISTED = "%s killed you (already on the list).",
   NOTE_KILLED = "Killed me in %s",
+  LINK_BOUNTY = "Put a bounty on them",
+  BOUNTY_SET = "%s put a bounty on %s: %s.",
+  BOUNTY_GONE = "%s already has a bounty on them.",
+  PENNY_ONE = "1 blood penny", PENNIES = "%d blood pennies",
+  ALERT_BOUNTY = "%s · Bounty: %s",
+  TIP_BOUNTY = "Bounty: %s, set by %s, %d d left",
   ZONE_UNKNOWN = "an unknown place",
 
   ALERT = "Raven food: %s",
@@ -49,6 +55,8 @@ local L = {
   HEADER_DEATH = "After a PvP death",
   SETTING_KILLERS = "Offer to list whoever killed me",
   TT_KILLERS = "After a player kills you, the chat names them with a [Put on the list] link. Only in the open world, not in battlegrounds or dungeons. The note says where it happened; you can change it on the list.",
+  SETTING_BOUNTY = "Offer to put a bounty on whoever killed me",
+  TT_BOUNTY = "After a player kills you, the chat also offers a [Put a bounty on them] link. It puts them on the list with a bounty of 1 blood penny for the guild. A bounty runs out after 30 days; the player stays on the list.",
 }
 
 local deDE = {
@@ -70,6 +78,12 @@ local deDE = {
   KILLER_WHO = "%s (%s)", LINK_ADD = "Auf die Liste", OFFER_GONE = "%s steht schon auf der Liste.",
   KILLED_BY_LISTED = "%s hat dich getötet (steht schon auf der Liste).",
   NOTE_KILLED = "Hat mich in %s getötet",
+  LINK_BOUNTY = "Kopfgeld aussetzen",
+  BOUNTY_SET = "%s hat ein Kopfgeld auf %s ausgesetzt: %s.",
+  BOUNTY_GONE = "Auf %s ist schon ein Kopfgeld ausgesetzt.",
+  PENNY_ONE = "1 Blut-Groschen", PENNIES = "%d Blut-Groschen",
+  ALERT_BOUNTY = "%s · Kopfgeld: %s",
+  TIP_BOUNTY = "Kopfgeld: %s, ausgesetzt von %s, noch %d T.",
   ZONE_UNKNOWN = "einem unbekannten Gebiet",
 
   ALERT = "Rabenfutter: %s",
@@ -100,6 +114,8 @@ local deDE = {
   HEADER_DEATH = "Nach einem PvP-Tod",
   SETTING_KILLERS = "Anbieten, wer mich getötet hat einzutragen",
   TT_KILLERS = "Wenn dich ein Spieler tötet, nennt der Chat ihn mit einem Link [Auf die Liste]. Nur in der offenen Welt, nicht in Schlachtfeldern oder Dungeons. Die Notiz sagt, wo es passiert ist; du kannst sie auf der Liste ändern.",
+  SETTING_BOUNTY = "Anbieten, ein Kopfgeld auszusetzen",
+  TT_BOUNTY = "Wenn dich ein Spieler tötet, bietet der Chat zusätzlich einen Link [Kopfgeld aussetzen] an. Er setzt den Spieler auf die Liste, mit einem Kopfgeld von 1 Blut-Groschen für die Gilde. Ein Kopfgeld läuft nach 30 Tagen ab; der Spieler bleibt auf der Liste.",
 }
 
 ns.Locales = { enUS = L, deDE = deDE }
