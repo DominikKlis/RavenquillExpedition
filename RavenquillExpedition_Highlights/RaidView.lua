@@ -4,10 +4,10 @@ local H, L = ns.H, ns.L
 local P = ns.RaidParts
 local OL = GS.OverviewL
 local Text, Cell, Tip = P.Text, P.Cell, P.Tip
-local GOLD, GREEN, CHECK = P.GOLD, P.GREEN, P.CHECK
+local GOLD, CHECK = P.GOLD, P.CHECK
 
 local V = { listW = 632, pageH = 480, rowH = 20, gap = 6, foot = 24, colH = 20,
-  card = { gap = 6, pad = 8, top = 6, bottom = 6 }, next = { h = 58, short = 38, pad = 10, boxW = 118 },
+  card = { gap = 6, pad = 8, top = 6, bottom = 6 }, next = { h = 58, pad = 10, boxW = 118 },
   track = { h = 31 },
   col = { nameX = 8, nameW = 200, levelX = 216, levelW = 50, barX = 276, barW = 88, barH = 16 } }
 local CARD_ART = { hyjal = "Interface\\EncounterJournal\\UI-EJ-DUNGEONBUTTON-CavernsofTime",
@@ -58,6 +58,8 @@ local function BuildNext(view)
   q.kicker = Text(q, "GameFontNormalSmall")
   q.kicker:SetPoint("TOPLEFT", V.next.pad, -6)
   q.title = Text(q, "GameFontHighlight")
+  q.title:SetPoint("TOPLEFT", q.kicker, "BOTTOMLEFT", 0, -3)
+  q.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
   q.where = Text(q, "GameFontDisableSmall")
   q.where:SetPoint("TOPLEFT", q.title, "BOTTOMLEFT", 0, -3)
   q.where:SetPoint("RIGHT", -(V.next.boxW + 8), 0)
@@ -135,7 +137,7 @@ local function BuildGuild(view)
   view.empty:SetPoint("TOPLEFT", view.list, "TOPLEFT", c.nameX, -6)
   view.empty:SetText(L.RAID_EMPTY:format(H.RAID_LEVEL))
   view.hidden = Text(view.body, "GameFontDisableSmall")
-  view.hidden:SetPoint("BOTTOMLEFT", c.nameX, 6)
+  view.hidden:SetPoint("TOPLEFT", view.list, "BOTTOMLEFT", c.nameX, -4)
 end
 
 local function Picking(view, on, raid)
@@ -177,8 +179,7 @@ function H:BuildRaidView(page)
 end
 
 H.pages = { { id = H.READINESS, title = L.VIEW_RAID, icon = H.RAID_ICON,
-  build = function(page) H:BuildRaidView(page) end, refresh = function() H:Refresh() end,
-  shown = function() return H.AtRaidLevel() end } }
+  build = function(page) H:BuildRaidView(page) end, refresh = function() H:Refresh() end } }
 
 local function Ready(row, raid)
   if (row.level or 0) < H.READY_LEVEL then return false end
@@ -223,59 +224,30 @@ local function WhereText(step)
   return where
 end
 
-local function OneLine(q, single)
-  q:SetHeight(single and V.next.short or V.next.h)
-  q.title:ClearAllPoints()
-  if single then
-    q.title:SetPoint("LEFT", V.next.pad, 0)
-  else
-    q.title:SetPoint("TOPLEFT", q.kicker, "BOTTOMLEFT", 0, -3)
-  end
-end
-
-local function RenderOpen(q, st, goal)
-  OneLine(q, false)
+local function RenderNext(q, st, goal)
   q.kicker:SetText(L.RAID_STEP_OF:format(st.n + 1, st.m) .. UntilText(st, goal))
   q.title:SetText(H.StepTitle(st.next))
-  q.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
   q.where:SetText(WhereText(st.next))
   q.check.raid = st.raid
   q.check:SetChecked(false)
 end
 
-local function RenderDone(q, st)
-  OneLine(q, true)
-  q.kicker:SetText("")
-  q.title:SetText(CHECK .. " " .. L.RAID_ATTUNED .. (st.declared and " " .. L.RAID_BY_HAND or ""))
-  q.title:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
-  q.where:SetText("")
-end
-
-local function RenderNext(view, st, goal)
-  local q = view.next
-  local open = st and st.state ~= "done"
-  q.check:SetShown(open and true or false)
-  q.checkText:SetShown(open and true or false)
-  if open then return RenderOpen(q, st, goal) end
-  RenderDone(q, st)
-end
-
-local function SegState(i, n, low)
+local function SegState(i, n)
   if i <= n then return "done" end
-  if i == n + 1 and not low then return "cur" end
+  if i == n + 1 then return "cur" end
   return "todo"
 end
 
 local function RenderTrack(view, a, st)
   local t, m = view.track, #a.steps
   local w = t.barW / m
-  local n = st and st.n or 0
+  local n = st.n
   P.ShowStepBar(t, n, m)
   for i, s in ipairs(t.segs) do
     s:SetShown(i <= m)
     s.step = a.steps[i]
     if i <= m then
-      s.state = SegState(i, n, not st or st.state == "done")
+      s.state = SegState(i, n)
       s:SetSize(w, t.barH)
       s:SetPoint("TOPLEFT", (i - 1) * w, 0)
     end
@@ -288,15 +260,31 @@ local function Place(frame, y)
   return y + frame:GetHeight()
 end
 
-local function Layout(view)
-  local y = V.card.h + V.gap
+local function PlaceMine(view, y)
   y = Place(view.mineHead, y) + 6
   y = Place(view.next, y) + V.gap
-  y = Place(view.track, y) + V.gap
+  return Place(view.track, y) + V.gap
+end
+
+local function ShowMine(view, on)
+  view.mineHead:SetShown(on)
+  view.next:SetShown(on)
+  view.track:SetShown(on)
+end
+
+local function PageHeight(view)
+  local h = view:GetHeight()
+  return (type(h) == "number" and h > 0) and h or V.pageH
+end
+
+local function Layout(view, mine)
+  local y = V.card.h + V.gap
+  ShowMine(view, mine)
+  if mine then y = PlaceMine(view, y) end
   y = Place(view.guildHead, y) + 2
   y = Place(view.head, y)
   view.list:SetPoint("TOPLEFT", 0, -y)
-  view.list:Resize(V.listW, math.floor((V.pageH - y - V.foot) / V.rowH) * V.rowH)
+  view.list:Resize(V.listW, math.floor((PageHeight(view) - y - V.foot) / V.rowH) * V.rowH)
 end
 
 local function Progress(row)
@@ -334,10 +322,13 @@ function H:RenderRaid(view)
   for i, c in ipairs(view.cards) do RenderCard(c, H.FOREVER_RAIDS[i], model, goal) end
   local a = model.raids[1]
   view.mineLabel:SetText(L.RAID_MINE_ONY:format(L.RAID_ony))
-  local st = model.mine[1]
-  RenderNext(view, st, goal)
-  RenderTrack(view, a, st)
-  Layout(view)
+  local st = H.AtRaidLevel() and model.mine[1] or nil
+  local open = st ~= nil and st.state ~= "done"
+  if open then
+    RenderNext(view.next, st, goal)
+    RenderTrack(view, a, st)
+  end
+  Layout(view, open)
   view.list:SetData(Rows(model))
   view.empty:SetShown(not model.rows[1])
   view.hidden:SetText(HiddenText(model))

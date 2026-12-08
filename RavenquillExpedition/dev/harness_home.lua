@@ -146,7 +146,6 @@ end
 
 section("Home: the next raid an officer set shows on every home, read-only")
 do
-  for _, c in ipairs({ ole, hanne }) do c.env.UnitLevel = function(u) if u == "player" then return 60 end end end
   check(ole.RQ:SetGoal({ kind = "raid", raid = "bwl" }), "the officer sets Pechschwingenhort")
   sched:advance(15)
   local home, other = Home(ole), Home(hanne)
@@ -156,15 +155,6 @@ do
     "the officer's home names the raid above the sections: " .. headings)
   check(Shown(other.goal) and other.goal.label:GetText() == "Pechschwingenhort",
     "a member's home shows the officer's next raid")
-end
-
-section("Home: below level 55 the next raid does not show")
-do
-  for _, c in ipairs({ ole, hanne }) do c.env.UnitLevel = function(u) if u == "player" then return 54 end end end
-  check(not Shown(Home(hanne).goal), "a member at level 54 has no goal box")
-  check(not Shown(Home(ole).goal), "neither has the officer who set it, at level 54")
-  for _, c in ipairs({ ole, hanne }) do c.env.UnitLevel = function(u) if u == "player" then return 55 end end end
-  check(Shown(Home(hanne).goal), "at level 55 it is back")
 end
 
 section("Home: 'Jetzt in der Gilde' lists what modules offer to do now, each card opened by a click on it")

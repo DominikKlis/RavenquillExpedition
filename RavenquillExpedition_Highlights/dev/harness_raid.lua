@@ -309,7 +309,7 @@ local function ViewWorld(locale, level)
   return w, lyra
 end
 
-local PAGE_W, PAGE_H = 632, 480
+local PAGE_W, PAGE_H = 632, 522
 local KEY = "Interface\\Icons\\INV_Misc_Key_14"
 
 local function Page(c)
@@ -388,7 +388,7 @@ local function NextBox(view)
     local text = Plain(fs._text)
     if text ~= "" then parts[#parts + 1] = text end
   end
-  if q.check._shown and q.checkText._shown then
+  if not q.check._off and not q.checkText._off then
     parts[#parts + 1] = "[" .. (q.check._checked and "x" or " ") .. "] " .. q.checkText._text
   end
   return table.concat(parts, " | ")
@@ -454,7 +454,16 @@ local function Below(upper, lower)
   return a and b and a.bottom >= b.top - 0.5
 end
 
-local function FillsDown(view)
+local function MineHidden(view)
+  return view.mineHead._off == true and view.next._off == true and view.track._off == true
+end
+
+local function FillsDown(view, noMine)
+  if noMine then
+    local list, hidden = Layout.Rect(view.list), Layout.Rect(view.hidden)
+    return Below(view.cards[1], view.guildHead) and Below(view.guildHead, view.head) and Below(view.head, view.list)
+      and Below(view.list, view.hidden) and list.bottom - hidden.top < 20 and list.height % 20 == 0
+  end
   local list, hidden = Layout.Rect(view.list), Layout.Rect(view.hidden)
   return Below(view.cards[1], view.mineHead) and Below(view.mineHead, view.next) and Below(view.next, view.track)
     and Below(view.track, view.guildHead) and Below(view.guildHead, view.head) and Below(view.head, view.list)
@@ -480,12 +489,16 @@ do
     "clicking it shows the readiness page under its own title and key portrait")
   check(not opt.gear._shown and not opt.openWindow._shown and opt.status._text == "",
     "its header has neither 'Zeitung öffnen' nor 'Einstellungen', and no line about the next raid")
+  local inset, body = Layout.Rect(opt.inset), Layout.Rect(opt.body)
+  check(opt.line._shown == false and inset.top - body.top == 16,
+    "no rule and no empty strip: the raid cards start 16 px under the panel's top edge (" .. (inset.top - body.top) .. ")")
   Click(tabs.Highlights)
   local log = opt.pages.Highlights
   Layout.Pin(log, 600, 300, PAGE_W, PAGE_H)
   check(log._shown and not page._shown and log.links == nil and log.raid == nil and Under(log.msg, log)
     and Under(log.onlyHL, log) and ov._title == "Gilden-Highlights",
     "the Chronik tab shows the log straight away, nothing hides it, no text tabs above it")
+  check(opt.line._shown ~= false, "a module's own page keeps the rule under its header")
   check(Layout.Rect(log).top - Layout.Rect(log.msg).top <= 2, "the log starts at the top of the page, where the text tabs were")
   check(opt.openWindow._shown and opt.openWindow:GetText() == "Zeitung öffnen" and opt.gear:GetText() == "Einstellungen",
     "the Chronik header keeps 'Zeitung öffnen' and 'Einstellungen'")
@@ -612,7 +625,7 @@ do
     .. "(eingestimmt vor der Installation). Geht an die Gilde und lässt sich nicht zurücknehmen.", "the box explains what it does")
   box:SetChecked(true)
   Click(box)
-  check(NextBox(view) == "✔ Eingestimmt (selbst nachgetragen)", "my chain now reads attuned, added by hand, without a box: " .. NextBox(view))
+  check(MineHidden(view), "once attuned, my chain section disappears")
   PlaceRows(view)
   check(TableRows(view)[1] == "Lyra Distelbach | 60 | ✔ Eingestimmt" and Cards(view)[3]:find("bereit: 2 von 5", 1, true),
     "my guild row shows the check and the Onyxia card counts two ready: " .. tostring(TableRows(view)[1]))
@@ -621,17 +634,25 @@ do
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
 end
 
-Kit.section("View: below level 55 there is no Raidbereitschaft tab at all")
+Kit.section("View: below level 55 the tab shows the raids and the guild, but not my own chain")
 do
   local _, low = ViewWorld("deDE", 54)
   low.RQ:ToggleOverview()
-  check(Tabs(low) == "Übersicht, Gilden-Highlights", "at level 54 the tabs skip Raidbereitschaft: " .. Tabs(low))
-  low.RQ:ShowModulePage("Readiness")
-  local page = low.env.RavenquillExpeditionOverview.optView.pages.Readiness
-  check(not (page and page._shown), "asking for the page directly opens nothing either")
+  check(Tabs(low) == "Übersicht, Raidbereitschaft, Gilden-Highlights", "at level 54 the tab is there: " .. Tabs(low))
+  local view = Page(low)
+  PlaceRows(view)
+  check(MineHidden(view), "my attunement section, next quest and step bar are hidden, with no hint in their place")
+  check(Cards(view)[1] == "The Barrow Deeps | 10 Spieler | bereit: 1 von 4 | noch kein Termin", "the cards count the four listed: " .. Cards(view)[1])
+  Lines(TableRows(view), { "Mira Sturmfeder | 60 | ✔ Eingestimmt", "Tamo Eichengrund | 57 | ✔ Eingestimmt",
+    "Rika Steinbeck | 58 | 14/16", "Bodo Kesselring | 56 | 0/16" }, "guild row")
+  check(Below(view.cards[1], view.guildHead) and Layout.Rect(view.cards[1]).bottom - Layout.Rect(view.guildHead).top <= 10,
+    "the guild moves up right under the cards")
+  check(FillsDown(view, true), "the page still stacks down to the footnote")
+  local misfits = Misfits(low, view)
+  check(#misfits == 0, ("every text fits (%s)"):format(table.concat(misfits, " / ")))
   low.env.UnitLevel = function(u) if u == "player" then return 55 end end
-  low.RQ:RefreshOverview()
-  check(Tabs(low) == "Übersicht, Raidbereitschaft, Gilden-Highlights", "at level 55 the tab is there: " .. Tabs(low))
+  view = Page(low)
+  check(not MineHidden(view), "at level 55 my chain is there")
   check(#low.errors == 0, "no Lua errors (" .. tostring(low.errors[1]) .. ")")
 end
 
@@ -644,8 +665,8 @@ do
   check(NextBox(view) == NEXT_DE, "my next quest shows as at level 60: " .. NextBox(view))
   check(TableRows(view)[1] == TABLE_DE[1] and Cards(view)[1] == CARDS_DE[1], "my row is listed at 60 and the cards count me ready")
   low.RQ.previewLevel = nil
-  low.RQ:RefreshOverview()
-  check(not Tabs(low):find("Raidbereitschaft", 1, true), "switched off, the tab is gone again: " .. Tabs(low))
+  view = Page(low)
+  check(MineHidden(view), "switched off, my chain is hidden again")
   check(#low.errors == 0, "no Lua errors (" .. tostring(low.errors[1]) .. ")")
 end
 
