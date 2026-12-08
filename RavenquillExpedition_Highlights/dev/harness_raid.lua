@@ -479,8 +479,10 @@ do
   local page = opt.pages.Readiness
   check(page and page._shown and page.list ~= nil and ov._title == "Raidbereitschaft" and ov._portrait == KEY,
     "clicking it shows the readiness page under its own title and key portrait")
-  check(not opt.gear._shown and not opt.openWindow._shown and opt.status._text == "",
+  check(not opt.gear._shown and not opt.openWindow._shown,
     "its header has neither 'Zeitung öffnen' nor 'Einstellungen'")
+  check(Plain(opt.status._text):find("^Noch kein Raid geplant%.") ~= nil,
+    "its header line says no raid is planned yet: " .. Plain(opt.status._text))
   Click(tabs.Highlights)
   local log = opt.pages.Highlights
   Layout.Pin(log, 600, 300, PAGE_W, PAGE_H)
@@ -494,9 +496,9 @@ do
 end
 
 local CARDS_DE = {
-  "The Barrow Deeps | 10 Spieler · Stufe 60 | bereit: 2 von 5 | noch kein Termin",
-  "Hyjal Summit | 20 Spieler · Stufe 60 | bereit: 2 von 5 | noch kein Termin",
-  "Onyxias Hort | 40 Spieler · Stufe 60 + Amulett | bereit: 1 von 5 | noch kein Termin",
+  "The Barrow Deeps | 10 Spieler | bereit: 2 von 5 | noch kein Termin",
+  "Hyjal Summit | 20 Spieler | bereit: 2 von 5 | noch kein Termin",
+  "Onyxias Hort | 40 Spieler · Amulett | bereit: 1 von 5 | noch kein Termin",
 }
 local NEXT_DE = "Als Nächstes · Quest 13 von 16 | Stormwind Rendezvous | bei Marshal Maxwell, Brennende Steppe"
   .. " | [ ] Abgeschlossen"
@@ -589,8 +591,11 @@ do
   check(goal and goal.raid == "ony" and goal.at == want and not Under(picker, view) and Under(view.list, view),
     "Festlegen sets Onyxia a week from now at 20:00 and goes back to the page")
   local cards = Cards(view)
-  check(cards[3] == "Onyxias Hort [Nächster Raid] | 40 Spieler · Stufe 60 + Amulett | bereit: 1 von 5 | " .. DateDE(want) .. " · in 7 Tagen"
+  check(cards[3] == "Onyxias Hort [Nächster Raid] | 40 Spieler · Amulett | bereit: 1 von 5 | " .. DateDE(want) .. " · in 7 Tagen"
     and cards[1] == CARDS_DE[1], "the Onyxia card carries 'Nächster Raid' and the date: " .. cards[3])
+  local header = Plain(lyra.env.RavenquillExpeditionOverview.optView.status._text)
+  check(header == "Nächster Raid: Onyxias Hort · " .. DateDE(want) .. " Klick auf einen Raid plant ihn.",
+    "the header line names the next raid and its date, with the officer's hint: " .. header)
   check(NextBox(view):find("Als Nächstes · Quest 13 von 16  Noch 4 Quests bis zum Raid am " .. DateDE(want), 1, true),
     "my next quest counts down to the raid: " .. NextBox(view))
   Click(view.cards[3])
@@ -631,7 +636,7 @@ do
   Lines(TableRows(view), { "Mira Sturmfeder | 60 | ✔ Eingestimmt", "Tamo Eichengrund | 57 | ✔ Eingestimmt",
     "Rika Steinbeck | 58 | 14/16", "Bodo Kesselring | 56 | 0/16" },
     "guild row")
-  check(Cards(view)[1] == "The Barrow Deeps | 10 Spieler · Stufe 60 | bereit: 1 von 4 | noch kein Termin", "the cards count the four listed: " .. Cards(view)[1])
+  check(Cards(view)[1] == "The Barrow Deeps | 10 Spieler | bereit: 1 von 4 | noch kein Termin", "the cards count the four listed: " .. Cards(view)[1])
   check(Plain(view.hidden._text) == "Nicht gelistet: 2 unter Stufe 55 · 1 ohne Ravenquill", "I count as below level: " .. Plain(view.hidden._text))
   check(FillsDown(view), "the page still stacks down to the footnote")
   local misfits = Misfits(low, view)
@@ -665,9 +670,9 @@ do
   PlaceRows(view)
   check(Tabs(lyra) == "Overview, Raid readiness, Guild Highlights" and Plain(view.mineLabel._text) == "Your attunement · Onyxia's Lair"
     and Plain(view.guildLabel._text) == "The guild", "tabs and sections in English")
-  Lines(Cards(view), { "The Barrow Deeps | 10 players · level 60 | ready: 12 of 15 | no date yet",
-    "Hyjal Summit | 20 players · level 60 | ready: 12 of 15 | no date yet",
-    "Onyxia's Lair | 40 players · level 60 + amulet | ready: 1 of 15 | no date yet" }, "raid card")
+  Lines(Cards(view), { "The Barrow Deeps | 10 players | ready: 12 of 15 | no date yet",
+    "Hyjal Summit | 20 players | ready: 12 of 15 | no date yet",
+    "Onyxia's Lair | 40 players · amulet | ready: 1 of 15 | no date yet" }, "raid card")
   check(NextBox(view) == "Next · quest 13 of 16 | Stormwind Rendezvous | from Marshal Maxwell, Burning Steppes | [ ] Completed",
     "my next quest in English: " .. NextBox(view))
   check(#view.list.data == 15 and view.list.contentH > view.list.viewH and FillsDown(view),

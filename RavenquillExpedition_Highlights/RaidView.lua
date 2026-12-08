@@ -6,8 +6,8 @@ local OL = GS.OverviewL
 local Text, Cell, Tip = P.Text, P.Cell, P.Tip
 local GOLD, DIM, GREEN, CHECK = P.GOLD, P.DIM, P.GREEN, P.CHECK
 
-local V = { listW = 606, pageH = 480, rowH = 20, gap = 6, foot = 24, colH = 20,
-  card = { h = 62, gap = 6, pad = 8 }, next = { h = 58, pad = 10, boxW = 118 },
+local V = { listW = 632, pageH = 480, rowH = 20, gap = 6, foot = 24, colH = 20,
+  card = { h = 70, gap = 6, pad = 8, top = 8 }, next = { h = 58, short = 38, pad = 10, boxW = 118 },
   track = { h = 16 },
   col = { nameX = 8, nameW = 200, levelX = 216, levelW = 50, barX = 276, barW = 88, barH = 16 } }
 local TICK = { 0, 0, 0, 0.6 }
@@ -34,9 +34,9 @@ local function CreateCard(view, i)
   P.Card(c)
   c.goal = P.RowArt(c, "BORDER", "active")
   c.name = Text(c, "GameFontNormal")
-  c.name:SetPoint("TOPLEFT", V.card.pad, -6)
+  c.name:SetPoint("TOPLEFT", V.card.pad, -V.card.top)
   c.tag = Text(c, "GameFontHighlightSmall")
-  c.tag:SetPoint("TOPRIGHT", -V.card.pad, -6)
+  c.tag:SetPoint("TOPRIGHT", -V.card.pad, -V.card.top)
   c.tag:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
   c.size = Text(c, "GameFontDisableSmall")
   c.size:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3)
@@ -59,7 +59,6 @@ local function BuildNext(view)
   q.kicker = Text(q, "GameFontNormalSmall")
   q.kicker:SetPoint("TOPLEFT", V.next.pad, -6)
   q.title = Text(q, "GameFontHighlight")
-  q.title:SetPoint("TOPLEFT", q.kicker, "BOTTOMLEFT", 0, -3)
   q.where = Text(q, "GameFontDisableSmall")
   q.where:SetPoint("TOPLEFT", q.title, "BOTTOMLEFT", 0, -3)
   q.where:SetPoint("RIGHT", -(V.next.boxW + 8), 0)
@@ -185,8 +184,19 @@ function H:BuildRaidView(page)
   self:AddView(page)
 end
 
+function H:RaidHeadline()
+  local goal = GS:Goal()
+  local line = L.RAID_HEAD_NONE
+  if goal and goal.kind == "raid" and goal.raid then
+    line = L.RAID_HEAD_NEXT:format(L["RAID_" .. goal.raid], GS.GoalWhen(goal) or OL.GOAL_NO_DATE)
+  end
+  if IsOfficer() then line = line .. " |cff808080" .. L.RAID_HEAD_PLAN .. "|r" end
+  return line
+end
+
 H.pages = { { id = H.READINESS, title = L.VIEW_RAID, icon = H.RAID_ICON,
-  build = function(page) H:BuildRaidView(page) end, refresh = function() H:Refresh() end } }
+  build = function(page) H:BuildRaidView(page) end, refresh = function() H:Refresh() end,
+  status = function() return H:RaidHeadline() end } }
 
 local function Ready(row, raid)
   if (row.level or 0) < H.READY_LEVEL then return false end
@@ -205,7 +215,7 @@ local function CardWhen(goal)
 end
 
 local function CardSize(raid)
-  local size = L.RAID_CARD_SIZE:format(raid.size, H.READY_LEVEL)
+  local size = L.RAID_CARD_SIZE:format(raid.size)
   if raid.attune then size = size .. L.RAID_CARD_AMULET end
   return size
 end
@@ -232,7 +242,18 @@ local function WhereText(step)
   return where
 end
 
+local function OneLine(q, single)
+  q:SetHeight(single and V.next.short or V.next.h)
+  q.title:ClearAllPoints()
+  if single then
+    q.title:SetPoint("LEFT", V.next.pad, 0)
+  else
+    q.title:SetPoint("TOPLEFT", q.kicker, "BOTTOMLEFT", 0, -3)
+  end
+end
+
 local function RenderOpen(q, st, goal)
+  OneLine(q, false)
   q.kicker:SetText(L.RAID_STEP_OF:format(st.n + 1, st.m) .. UntilText(st, goal))
   q.title:SetText(H.StepTitle(st.next))
   q.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
@@ -242,6 +263,7 @@ local function RenderOpen(q, st, goal)
 end
 
 local function RenderDone(q, st)
+  OneLine(q, true)
   q.kicker:SetText("")
   q.title:SetText(CHECK .. " " .. L.RAID_ATTUNED .. (st.declared and " " .. L.RAID_BY_HAND or ""))
   q.title:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
@@ -249,6 +271,7 @@ local function RenderDone(q, st)
 end
 
 local function RenderLow(q)
+  OneLine(q, true)
   q.kicker:SetText("")
   q.title:SetText(L.RAID_LOW_LEVEL:format(H.RAID_LEVEL))
   q.title:SetTextColor(DIM[1], DIM[2], DIM[3])
