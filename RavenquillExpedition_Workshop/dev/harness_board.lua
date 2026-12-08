@@ -266,7 +266,7 @@ check(Says(A, "Bert Hill took on your order: 2× Embossed Leather Vest.") and Sa
 Mark()
 B.GCA:ActOnOrder(talk, "crafted")
 advance(5)
-check(Says(A, "Bert Hill crafted your order: 2× Embossed Leather Vest. Mark it Received once you have it."), "and when it is crafted")
+check(Says(A, "Bert Hill crafted your order: 2× Embossed Leather Vest. It is marked Received once you get it by trade or mail."), "and when it is crafted")
 Mark()
 E.GCA:ActOnOrder(quiet, "claim")
 advance(5)

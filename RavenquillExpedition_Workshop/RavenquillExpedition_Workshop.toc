@@ -40,6 +40,7 @@ Core\Crafters.lua
 Core\GuildCrafters.lua
 Core\Board.lua
 Core\BoardNotices.lua
+Core\BoardDelivery.lua
 Core\Debug.lua
 Core\Options.lua
 Auction.lua
