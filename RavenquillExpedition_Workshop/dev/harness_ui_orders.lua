@@ -146,6 +146,15 @@ check(plain(d.pill.text._text) == "Received" and buttons(d) == "", "a finished o
 local bootsCard = card(K(boots))
 captureTip(); bootsCard._scripts.OnEnter(bootsCard)
 check(tipText():find("Leatherworking", 1, true) ~= nil, "hovering a card shows the recipe tooltip")
+local opened, savedTS = {}, env.C_TradeSkillUI
+env.C_TradeSkillUI = setmetatable({ OpenRecipe = function(id) opened[#opened + 1] = id end }, { __index = savedTS })
+bootsCard = card(K(boots))
+bootsCard._scripts.OnClick(bootsCard, "LeftButton")
+check(opened[1] == BOOTS, "clicking an order you can craft opens its recipe in the profession window")
+local vestCard = card(K(vest))
+vestCard._scripts.OnClick(vestCard, "LeftButton")
+check(#opened == 1 and printed[#printed] == ns.L.OPEN_NOT_KNOWN, "clicking an order you can't craft: not opened, a chat line says why")
+env.C_TradeSkillUI = savedTS
 
 section("Buttons act on the board")
 click(card(K(boots)).primary)

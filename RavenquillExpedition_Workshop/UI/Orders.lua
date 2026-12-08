@@ -115,6 +115,11 @@ local function CardLink(self)
   return nil, nil, look.link
 end
 
+local function OpenOrderRecipe(_, _, self)
+  local o = self.data.order
+  UI.OpenRecipe({ cand = { spellID = o.spell }, known = GCA:IsKnown(o.spell, o.prof) })
+end
+
 local function CardTexts(b)
   b.name = Label(b, "GameFontNormalLarge")
   b.name:SetPoint("TOPLEFT", b, "TOPLEFT", CARD.TEXT_X, -8)
@@ -139,7 +144,7 @@ local function CreateCard(parent)
   b.primary:SetPoint("TOPRIGHT", b, "TOPRIGHT", -CARD.PAD, -30)
   b.secondary = CreateActionButton(b)
   b.secondary:SetPoint("RIGHT", b.primary, "LEFT", -6, 0)
-  P.OnItemClick(b, CardLink)
+  P.OnItemClick(b, CardLink, OpenOrderRecipe)
   SetTip(b, "order card", CardTip)
   b:SetScript("OnLeave", GameTooltip_Hide)
   return b
