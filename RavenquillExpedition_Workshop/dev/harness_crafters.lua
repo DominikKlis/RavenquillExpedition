@@ -384,7 +384,7 @@ check(specChunks and #specChunks <= 8, "the largest set with both specialization
 NewWorld()
 A = Login("Anna Stone")
 advance(120)
-local B = Login("Bert Hill", { profs = { { 165, 300 } }, known = withSpells(halfLW, { DRAGONSCALE, GNOMISH }) })
+B = Login("Bert Hill", { profs = { { 165, 300 } }, known = withSpells(halfLW, { DRAGONSCALE, GNOMISH }) })
 Login("Cora Vale", { profs = { { 165, 280 } }, known = halfLW })
 A.fire("GUILD_ROSTER_UPDATE")
 advance(400)
