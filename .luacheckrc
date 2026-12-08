@@ -36,6 +36,7 @@ read_globals = {
   "GetBattlefieldWinner",
   "ChatTypeInfo", "CHAT_MSG_GUILD", "EventRegistry", "C_DeathRecap", "C_CreatureInfo", "GetPlayerInfoByGUID", "UnitRace", "GetZoneText", "Menu", "RaidNotice_AddMessage", "RaidWarningFrame",
   "SOUNDKIT", "StaticPopup_Show",
+  "ERR_TRADE_COMPLETE", "GetInboxHeaderInfo", "GetInboxItem", "GetTradeTargetItemInfo", "GetTradeTargetItemLink",
   "C_MajorFactions", "GetText", "PlaySound", "UnitSex",
   "LibStub", "LoadAddOn", "MAINHANDSLOT", "MenuUtil", "MinimalSliderWithSteppersMixin", "Minimap", "NECKSLOT",
   "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS", "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "NineSliceUtil", "NotifyInspect",

@@ -74,6 +74,12 @@ function GCA:ForgetStoredGear()
   self:RefreshUI()
 end
 
+local function ShownUnless(key, label, tip)
+  return { type = "toggle", label = L[label], tooltip = L[tip],
+    get = function() local s = GCA:Settings(); return not (s and s[key]) end,
+    set = function(v) GCA:SetSetting(key, (not v) or nil) end }
+end
+
 local function Action(label, tip, func)
   return { type = "button", label = L[label], tooltip = L[tip], func = func }
 end
@@ -97,6 +103,8 @@ function GCA:BuildOptions()
     Action("OPT_SCAN_NOW", "OPT_SCAN_NOW_TIP", function() GCA:ScanGroup() end),
     { type = "header", label = L.OPT_H_LEVEL_BONUS },
     LevelingBonus(stamina, spirit),
+    { type = "header", label = L.OPT_H_ORDERS },
+    ShownUnless("orderChatOff", "OPT_ORDER_CHAT", "OPT_ORDER_CHAT_TIP"),
     { type = "header", label = L.OPT_H_WHISPER },
     Action("EDIT_WHISPER", "EDIT_WHISPER_TIP", function() GCA.UI:OpenWhisperEditor() end),
   }

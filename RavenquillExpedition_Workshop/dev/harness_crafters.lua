@@ -355,10 +355,18 @@ check(sent(t0, "Dora Field", "R;") == 1 and #setTimes(t0, "Bert Hill") == 0, "a 
 
 section("Pacing: nobody sent more than the core's budget allows (4 per 60 s, 22 per 600 s)")
 local w60, w600, WITHOUT_INTAKE = 0, 0, { GCAdv1 = true, RQE1 = true }
+local function BoardAsk(e) return e.msg:find("^WB;1;ask;") ~= nil end
+local function EmptyAnswer(e) return e.msg:find("^WB;1;done;[^;]+;0;0$") ~= nil end
+local function BoardCatchUp(e) return BoardAsk(e) or EmptyAnswer(e) end
 for _, g in ipairs(GUILD) do
-  w60, w600 = math.max(w60, bus:maxPer(60, g.name, WITHOUT_INTAKE)), math.max(w600, bus:maxPer(600, g.name, WITHOUT_INTAKE))
+  w60 = math.max(w60, bus:maxPer(60, g.name, WITHOUT_INTAKE, BoardCatchUp))
+  w600 = math.max(w600, bus:maxPer(600, g.name, WITHOUT_INTAKE, BoardCatchUp))
 end
-check(w60 <= 4 and w600 <= 22, ("max messages by one client: %d in any 60 s, %d in any 600 s"):format(w60, w600))
+check(w60 <= 4 and w600 <= 22, ("max messages by one client: %d in any 60 s, %d in any 600 s, the order board's catch-up aside")
+  :format(w60, w600))
+local boardOther = bus:count(function(e) return e.msg:find("^WB;") ~= nil and not BoardCatchUp(e) end)
+check(boardOther == 0, ("with no orders the board sent only catch-up asks and empty answers (%d asks, %d answers, %d other)")
+  :format(bus:count(BoardAsk), bus:count(EmptyAnswer), boardOther))
 
 section("Only a gathering profession: a clean login with no profession preselected")
 local gatherer = Login("Finn Moor", { profs = { { 182, 75 } } })

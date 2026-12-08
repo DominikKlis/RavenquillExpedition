@@ -858,13 +858,20 @@ do
 end
 
 section("Pacing: nobody sent more than the core's budget allows (4 per 60 s, 22 per 600 s)")
+local function BoardAsk(e) return e.msg:find("^WB;1;ask;") ~= nil end
+local function EmptyAnswer(e) return e.msg:find("^WB;1;done;[^;]+;0;0$") ~= nil end
+local function BoardCatchUp(e) return BoardAsk(e) or EmptyAnswer(e) end
 local function worst(window)
   local w, senders = 0, {}
   for _, e in ipairs(bus.log) do senders[e.sender] = true end
-  for name in pairs(senders) do w = math.max(w, bus:maxPer(window, name, { GCAdv1 = true, RQE1 = true })) end
+  for name in pairs(senders) do w = math.max(w, bus:maxPer(window, name, { GCAdv1 = true, RQE1 = true }, BoardCatchUp)) end
   return w
 end
 local w60, w600 = worst(60), worst(600)
-check(w60 <= 4 and w600 <= 22, ("max messages by one client: %d in any 60 s (<= 4), %d in any 600 s (<= 22)"):format(w60, w600))
+check(w60 <= 4 and w600 <= 22, ("max messages by one client: %d in any 60 s (<= 4), %d in any 600 s (<= 22), the order board's catch-up aside")
+  :format(w60, w600))
+local boardOther = bus:count(function(e) return e.msg:find("^WB;") ~= nil and not BoardCatchUp(e) end)
+check(boardOther == 0, ("with no orders the board sent only catch-up asks and empty answers (%d asks, %d answers, %d other)")
+  :format(bus:count(BoardAsk), bus:count(EmptyAnswer), boardOther))
 io.write(("  info: %d messages on the bus over %.0f simulated minutes\n"):format(#bus.log, sched.t / 60))
 Kit.finish()

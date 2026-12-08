@@ -22,11 +22,23 @@ local function CommissionTip()
   return { n == 0 and L.ENTRY_CRAFTERS_NONE or n == 1 and L.ENTRY_CRAFTERS_1 or string.format(L.ENTRY_CRAFTERS, n) }
 end
 
+local function OrdersCount() return GCA:OrdersWaiting().total end
+
+local function OrdersTip()
+  local n = GCA:OrdersWaiting()
+  local lines = GCA:OrdersWaitingLines(n)
+  if not lines[1] then lines[1] = L.ENTRY_ORDERS_NONE end
+  lines[#lines + 1] = string.format(L.ENTRY_ORDERS_OPEN, n.open)
+  return lines
+end
+
 UI.VIEWS = {
   { id = "make", label = "VIEW_MAKE", icon = "Interface\\Icons\\INV_Hammer_20", count = MakeCount, tooltip = MakeTip,
     scopes = { { id = "member", label = "SCOPE_MEMBER" }, { id = "all", label = "SCOPE_ALL", refresh = "RefreshNeeds" } } },
   { id = "commission", label = "VIEW_COMMISSION", icon = "Interface\\Icons\\INV_Scroll_03", count = CommissionCount, tooltip = CommissionTip,
     refresh = "RefreshCrafters", layout = "LayoutCrafters", build = "BuildCrafterView" },
+  { id = "orders", label = "VIEW_ORDERS", icon = "Interface\\Icons\\INV_Misc_Note_01", count = OrdersCount, tooltip = OrdersTip,
+    refresh = "RefreshOrders", layout = "LayoutOrders", build = "BuildOrdersView" },
 }
 UI.DEFAULT_VIEW, UI.DEFAULT_SCOPE, UI.NO_PROFESSION_VIEW = "make", "member", "commission"
 UI.OLD_VIEWS = { member = { "make", "member" }, needs = { "make", "all" }, crafters = { "commission" } }

@@ -241,11 +241,15 @@ do
   ShowCraftPage()
   client.frameMethods.SetTexture = nil
   local rows = Rows()
-  check(#rows == 2 and RowTexts() == "Craft 1 | Get crafted 0" and rows[1].icon._tex == "Interface\\Icons\\INV_Hammer_20"
-    and rows[2].icon._tex == "Interface\\Icons\\INV_Scroll_03" and rows[1].more:GetText() == "›",
-    "/rq craft: two rows, hammer 'Craft' with 1 craft worth making, recipe scroll 'Get crafted' with 0 crafters: " .. RowTexts())
-  check(#CraftPage()._children == 2 and CraftPage()._children[1] == rows[1] and CraftPage()._children[2] == rows[2] and CraftPage().entries == nil,
-    "the page holds only the two clickable rows: no cards with subtitles, no 'Open' buttons")
+  check(#rows == 3 and RowTexts() == "Craft 1 | Get crafted 0 | Orders 0" and rows[1].icon._tex == "Interface\\Icons\\INV_Hammer_20"
+    and rows[2].icon._tex == "Interface\\Icons\\INV_Scroll_03" and rows[3].icon._tex == "Interface\\Icons\\INV_Misc_Note_01"
+    and rows[1].more:GetText() == "›",
+    "/rq craft: three rows, hammer 'Craft' with 1 craft worth making, recipe scroll 'Get crafted' with 0 crafters, note 'Orders' with 0 waiting: "
+      .. RowTexts())
+  check(#CraftPage()._children == 3 and CraftPage()._children[1] == rows[1] and CraftPage()._children[2] == rows[2]
+    and CraftPage()._children[3] == rows[3] and CraftPage().entries == nil,
+    "the page holds only the three clickable rows: no cards with subtitles, no 'Open' buttons")
+  check(RowTip(3) == "Orders / Nothing waits on you / Open in the guild: 0", "the Orders row's tooltip: " .. RowTip(3))
   check(tostring(buddyGain):match("^%+%d") and RowTip(1) == "Craft / 1 craft is worth it for 1 member / Buddy Stone gains the most: " .. tostring(buddyGain)
     and RowTip(2) == "Get crafted / Nobody has shared recipes yet",
     "the details sit in the row tooltips (the gain the member list shows): " .. RowTip(1) .. " | " .. RowTip(2))
@@ -253,7 +257,7 @@ do
   GCA.db.members["Buddy Stone"] = nil
   GCA:StoreCrafter("Buddy Stone", 100, { Leatherworking = { rank = 150, ids = { 2149, 2160 } } })
   ShowCraftPage()
-  check(RowTexts() == "Craft 0 | Get crafted 1" and RowTip(1) == "Craft / Nobody needs anything you can craft right now"
+  check(RowTexts() == "Craft 0 | Get crafted 1 | Orders 0" and RowTip(1) == "Craft / Nobody needs anything you can craft right now"
     and RowTip(2) == "Get crafted / 1 guildmate shares their recipes",
     "Buddy's gear gone and his recipes shared: counts and tooltips follow the next time the page is shown: " .. RowTexts())
   GCA.db.members["Buddy Stone"] = buddy
@@ -337,7 +341,7 @@ do
   GCA:Open()
   ShowCraftPage()
   check(UIx.view == "make" and UIx:Pane().id == "member" and rawget(UIx.memberView, "_shown")
-    and RowTexts() == "Craft 1 | Get crafted 0" and RowTip(1):find("1 craft is worth it", 1, true),
+    and RowTexts() == "Craft 1 | Get crafted 0 | Orders 0" and RowTip(1):find("1 craft is worth it", 1, true),
     "with Leatherworking again: the window opens on Craft by member and the row counts as before: " .. RowTexts())
   env.RavenquillExpeditionOverview:Hide()
 end

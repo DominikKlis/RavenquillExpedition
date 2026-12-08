@@ -185,7 +185,7 @@ do
     env.InCombatLockdown = function() return true end
     kb = show(fakeSug())
     kb._scripts.OnClick(kb, "LeftButton")
-    check(#opened == 1 and said[#said] == ns.L.OPEN_COMBAT, "in combat: not opened")
+    check(#opened == 2 and opened[2] == 3762, "in combat the recipe opens too: professions are not locked in combat")
     env.InCombatLockdown = nil
     env.C_TradeSkillUI = { OpenRecipe = function() error("nope") end }
     kb._scripts.OnClick(kb, "LeftButton")
