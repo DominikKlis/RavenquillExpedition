@@ -45,10 +45,19 @@ local function open(view)
     if tab.view == view then tab._scripts.OnClick(tab) end
   end
 end
-local function card(key)
+local function shownCard(key)
   for _, b in ipairs(UIx.orderCards.pools.default or {}) do
     if b._shown and b.data and K(b.data.order) == key then return b end
   end
+end
+local function card(key)
+  local found = shownCard(key)
+  for _, list in ipairs(GCA.BOARD.LISTS) do
+    if found then return found end
+    UIx:SelectOrderList(list)
+    found = shownCard(key)
+  end
+  return found
 end
 local function listRow(list)
   for _, b in ipairs(UIx.orderLists.pools.default or {}) do
@@ -59,6 +68,14 @@ local function rowsText()
   local out = {}
   for i, d in ipairs(UIx.orderCards.data or {}) do
     if d.rowKind == "head" then out[i] = "#" .. d.list .. ":" .. d.n elseif d.rowKind == "empty" then out[i] = "-" else out[i] = d.order.id end
+  end
+  return table.concat(out, ",")
+end
+local function allRows()
+  local out = {}
+  for i, list in ipairs(GCA.BOARD.LISTS) do
+    UIx:SelectOrderList(list)
+    out[i] = rowsText()
   end
   return table.concat(out, ",")
 end
@@ -89,8 +106,11 @@ for _, list in ipairs(GCA.BOARD.LISTS) do
 end
 check(table.concat(counts, ", ") == "I can craft=1, All open=2, Mine=1, My jobs=1, Finished=1",
   "the left panel names the five lists with their counts: " .. table.concat(counts, ", "))
-check(rowsText() == "#craftable:1,101,#open:2,102,101,#mine:1,104,#jobs:1,103,#finished:1,105",
-  "the cards: a head per list, newest first: " .. rowsText())
+check(UIx.orderList == "craftable" and rowsText() == "#craftable:1,101",
+  "the board opens on 'I can craft' and shows only that list: " .. rowsText())
+local everyList = allRows()
+check(everyList == "#craftable:1,101,#open:2,102,101,#mine:1,104,#jobs:1,103,#finished:1,105",
+  "each list on the left shows its head and its cards, newest first: " .. everyList)
 check(plain(UIx.ordersTitle._text) == "Work orders" and plain(UIx.ordersHint._text):find("\"Get crafted\"", 1, true) ~= nil,
   "title and the hint where requests start: " .. plain(UIx.ordersHint._text))
 
@@ -123,27 +143,29 @@ check(plain(m.pill.text._text) == "Crafted" and buttons(m) == "Received,Cancel o
   "your order crafted by Alice: 'Received' and 'Cancel order': " .. buttons(m))
 local d = card(K(done))
 check(plain(d.pill.text._text) == "Received" and buttons(d) == "", "a finished order: its state, no buttons")
-captureTip(); b._scripts.OnEnter(b)
+local bootsCard = card(K(boots))
+captureTip(); bootsCard._scripts.OnEnter(bootsCard)
 check(tipText():find("Leatherworking", 1, true) ~= nil, "hovering a card shows the recipe tooltip")
 
 section("Buttons act on the board")
-click(b.primary)
+click(card(K(boots)).primary)
 advance(1)
 check(GCA:Order(K(boots)).state == "claimed" and GCA:Order(K(boots)).crafter == "Me Stone",
   "'Claim' takes the order on: claimed by you")
-check(rowsText() == "#craftable:0,-,#open:1,102,#mine:1,104,#jobs:2,101,103,#finished:1,105",
-  "the lists follow: it left 'I can craft' and 'All open' and joined 'My jobs': " .. rowsText())
+everyList = allRows()
+check(everyList == "#craftable:0,-,#open:1,102,#mine:1,104,#jobs:2,101,103,#finished:1,105",
+  "the lists follow: it left 'I can craft' and 'All open' and joined 'My jobs': " .. everyList)
 click(card(K(mine)).primary)
 advance(1)
-check(GCA:Order(K(mine)).state == "done" and rowsText():find("#finished:2,104,105", 1, true) ~= nil,
-  "'Received' finishes your order: " .. rowsText())
+everyList = allRows()
+check(GCA:Order(K(mine)).state == "done" and everyList:find("#finished:2,104,105", 1, true) ~= nil,
+  "'Received' finishes your order: " .. everyList)
+UIx:SelectOrderList("open")
 local jobsRow = listRow("jobs")
 click(jobsRow)
-local cards = UIx.orderCards
-local jobsY = cards:FindY(function(r) return r.rowKind == "head" and r.list == "jobs" end)
-check(UIx.orderList == "jobs" and jobsRow.sel._shown and jobsY > 0
-  and cards.scrolledTo == math.max(0, math.min(jobsY, cards.contentH - cards.viewH)),
-  ("a list on the left jumps to its section (head at %d, scrolled to %s)"):format(jobsY, tostring(cards.scrolledTo)))
+check(UIx.orderList == "jobs" and jobsRow.sel._shown and not listRow("open").sel._shown and rowsText() == "#jobs:2,101,103"
+  and UIx.orderCards.scrolledTo == 0,
+  "clicking a list on the left swaps the right side to that list, scrolled to the top: " .. rowsText())
 local ordersView = UIx.ViewDef("orders")
 local tip = table.concat(ordersView.tooltip(), " / ")
 check(ordersView.count() == 2 and tip == "Orders you claimed: 2 / Open in the guild: 1",

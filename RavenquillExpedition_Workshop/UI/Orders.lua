@@ -196,26 +196,18 @@ UI.ORDER_KINDS = {
   empty = { create = CreateEmpty, update = function() end, height = UI.ORDER_EMPTY_H },
 }
 
-function UI.OrderRows(lists)
-  local out = {}
-  for _, key in ipairs(GCA.BOARD.LISTS) do
-    local list = lists[key]
-    out[#out + 1] = { rowKind = "head", list = key, n = #list }
-    if not list[1] then out[#out + 1] = { rowKind = "empty", list = key } end
-    for _, o in ipairs(list) do out[#out + 1] = { order = o, list = key } end
-  end
+function UI.OrderRows(lists, key)
+  local list = lists[key]
+  local out = { { rowKind = "head", list = key, n = #list } }
+  if not list[1] then out[2] = { rowKind = "empty", list = key } end
+  for _, o in ipairs(list) do out[#out + 1] = { order = o, list = key } end
   return out
-end
-
-local function ScrollToList(self, key)
-  local y = self.orderCards:FindY(function(d) return d.rowKind == "head" and d.list == key end)
-  if y then self.orderCards:ScrollTo(y) end
 end
 
 function UI:SelectOrderList(key)
   UI.orderList = UI.ORDER_LIST_DEFS[key] and key or "craftable"
   self:RefreshOrders()
-  ScrollToList(self, UI.orderList)
+  if self.orderCards then self.orderCards:ScrollTo(0) end
 end
 
 local function CreateListRow(parent)
@@ -292,7 +284,7 @@ function UI:RefreshOrders()
   local rows = {}
   for i, key in ipairs(GCA.BOARD.LISTS) do rows[i] = { list = key, n = #lists[key] } end
   self.orderLists:SetData(rows)
-  self.orderCards:SetData(UI.OrderRows(lists))
+  self.orderCards:SetData(UI.OrderRows(lists, UI.orderList))
 end
 
 for _, name in ipairs({ "RefreshOrders", "SelectOrderList", "LayoutOrders" }) do UI[name] = P.Guard("UI:" .. name, UI[name]) end
