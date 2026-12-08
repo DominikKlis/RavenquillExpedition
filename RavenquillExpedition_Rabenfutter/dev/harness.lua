@@ -57,6 +57,10 @@ local function World(env, c)
   env.EventRegistry = { RegisterCallback = function(_, event, fn) if event == "SetItemRef" then c.itemRef = fn end end }
   env.StaticPopupDialogs = {}
   env.StaticPopup_Show = function(which, arg1, _, data) c.popups[#c.popups + 1] = { which = which, arg1 = arg1, data = data } end
+  c.tipHooks = {}
+  env.Enum = env.Enum or {}
+  env.Enum.TooltipDataType = { Item = 0, Unit = 2 }
+  env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) c.tipHooks[#c.tipHooks + 1] = { kind = kind, fn = fn } end }
 end
 
 local function Opts(locale, seed)
@@ -587,6 +591,35 @@ check(Hunts(kb, "Anna Stone") == 10 and b.printedMatch("Anna Stone trägt jetzt 
 check(WithinGameLimits("Anna Stone"), "within the game's send limits")
 check(#a.errors == 0 and #b.errors == 0 and #late.errors == 0, "no Lua errors")
 
+section("Bounty hunters in /rq and in tooltips")
+local hunters = ka:Hunters()
+check(#hunters == 3 and hunters[1].key == "Anna Stone" and hunters[2].key == "Dana Late" and hunters[3].key == "Bert Hill",
+  "the bounty hunters, most hunts first")
+local annaCells = ka.PageView.HunterCells(hunters[1], 1)
+check(annaCells[1] == "1." and annaCells[2] == "Anna Stone" and annaCells[3] == "Bounty Hunter" and annaCells[4] == "10"
+  and annaCells[5] == tostring(Pennies(ka, "Anna Stone")), "a row: place, name, title, hunts, blood pennies")
+check(ka.PageView.HunterCells(hunters[3], 3)[3] == "", "no title before the first hunt")
+check(ka.PurseLine(ka:Hunter("Anna Stone")) == ("Bounty Hunter · 10 hunts · %d blood pennies"):format(Pennies(ka, "Anna Stone"))
+  and kb.PurseLine(kb:Hunter("Dana Late")) == "Spurenleser · 1 Jagd · 2 Blut-Groschen"
+  and ka.PurseLine(ka:Hunter("Bert Hill")) == "2 blood pennies", "the purse in one line, in English and German")
+check(#a.tipHooks == 1 and a.tipHooks[1].kind == 2, "unit tooltips are hooked once")
+local function Hover(name)
+  a.units.mouseover = { name = name }
+  a.tip.lines = {}
+  a.tip.GetUnit = function() return name, "mouseover" end
+  a.tipHooks[1].fn(a.tip)
+  a.units.mouseover = nil
+  return a.tip.lines
+end
+check(Hover("Dana Late")[1] == "Tracker · 1 hunt · 2 blood pennies", "a guildmate's tooltip shows title, hunts and purse")
+ka:SetBounty("Tip Tim", "")
+check(Hover("Tip Tim")[1] == "Bounty: 1 blood penny", "an enemy with a bounty shows it in the tooltip")
+check(#Hover("Nobody Known") == 0, "other players get no line")
+a.tip.GetUnit = function() return nil, nil end
+a.tip.lines = {}
+a.tipHooks[1].fn(a.tip)
+check(#a.tip.lines == 0 and #a.errors == 0, "a tooltip without a unit is left alone")
+
 section("Right-click menu and note popup")
 check(ka.MenuTarget({ name = "Evil Guy" }) == "Evil Guy", "a chat name becomes a menu target")
 a.units.target = { name = "Red Rex", class = "WARRIOR", race = 2, level = 58 }
@@ -641,11 +674,20 @@ if okBuild and parent.list then
   parent:Show()
   check(parent.list.data and parent.list.data[1] and parent.list.data[1].t >= parent.list.data[#parent.list.data].t, "newest entries first")
   check(parent.note:GetText() == ka.L.PAGE_HINT, "hint under a non-empty list")
+  check(parent.toggle and parent.toggle:GetText() == "Bounty hunters" and not parent.hunters:IsShown(),
+    "a button switches to the bounty hunters")
+  parent.toggle:GetScript("OnClick")(parent.toggle)
+  check(parent.hunters:IsShown() and not parent.list:IsShown() and not parent.add:IsShown()
+    and parent.hunters.data[1].key == "Anna Stone" and parent.toggle:GetText() == "Raven Food list"
+    and parent.note:GetText() == ka.L.HUNTERS_HINT, "the hunters view: ranking, hint, and a button back to the list")
+  parent.toggle:GetScript("OnClick")(parent.toggle)
+  check(parent.list:IsShown() and not parent.hunters:IsShown() and parent.add:IsShown(), "and back")
 else
   Kit.skip("page", "the testkit frames can't build the scroll list")
 end
 check(ka.PageView.Ago(a.env.time() - 3 * 86400) == "3 d ago" and kb.PageView.Ago(b.env.time() - 7200) == "vor 2 Std.", "ages in both languages")
-check(ka:OverviewStatus() == ("%d on the list"):format(ka:Count()), "status line for the overview")
+check(ka:OverviewStatus() == ("%d on the list · %d blood pennies"):format(ka:Count(), Pennies(ka, "Anna Stone"))
+  and kb:OverviewStatus() == ("%d auf der Liste · 2 Blut-Groschen"):format(kb:Count()), "status line for the overview, with your purse")
 
 section("A store that stays small")
 local store = ka:Store()

@@ -259,7 +259,13 @@ end
 
 function K:Count() return #self:Entries() end
 
-function K:OverviewStatus() return L.OV_STATUS:format(self:Count()) end
+function K:OverviewStatus()
+  local status = L.OV_STATUS:format(self:Count())
+  local purse = self.Hunter and self:Hunter(GS:PlayerKey())
+  local pennies = purse and tonumber(purse.pennies) or 0
+  if pennies > 0 then return status .. " · " .. K.Pennies(pennies) end
+  return status
+end
 
 function K:OnLogin()
   self:Prune()

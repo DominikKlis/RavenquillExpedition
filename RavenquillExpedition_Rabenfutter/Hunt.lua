@@ -105,16 +105,28 @@ local function Claim(key, e, purse, old)
   K:SharePurse(key)
 end
 
-function K:HonorKill(text)
+local function OpenWorldKill(text)
   if GS:InInstance() then return end
   local key, honor = K.ParseHonor(text)
-  if not key or GS:IsMe(key) then return end
+  if key and not GS:IsMe(key) then return key, honor > 0 end
+end
+
+local function Reward(worthHonor, claim)
+  local pennies, hunts = 0, 0
+  if worthHonor then pennies = 1 end
+  if claim then pennies, hunts = pennies + K.C.BOUNTY_REWARD, 1 end
+  return pennies, hunts
+end
+
+function K:HonorKill(text)
+  local key, worthHonor = OpenWorldKill(text)
+  if not key then return end
   local e = self:Entry(key)
   local claim = Claimable(key, e)
-  local pennies = (honor > 0 and 1 or 0) + (claim and self.C.BOUNTY_REWARD or 0)
+  local pennies, hunts = Reward(worthHonor, claim)
   if pennies == 0 then return end
-  local purse, old = Earn(pennies, claim and 1 or 0)
-  if honor > 0 then self:Print(L.PENNY_KILL:format(K.Pennies(1), key, K.Pennies(purse.pennies))) end
+  local purse, old = Earn(pennies, hunts)
+  if worthHonor then self:Print(L.PENNY_KILL:format(K.Pennies(1), key, K.Pennies(purse.pennies))) end
   if claim then return Claim(key, e, purse, old) end
   SendLater()
 end
@@ -128,6 +140,61 @@ function K:HeardPurse(m)
   local title = AnnounceTitle(m.who, old and old.hunts or m.hunts - 1, m.hunts)
   if title then self:PrintGuild(title) end
 end
+
+function K:Hunters()
+  local out = {}
+  for key, purse in pairs(Purses()) do
+    if type(purse) == "table" then
+      out[#out + 1] = { key = key, hunts = tonumber(purse.hunts) or 0, pennies = tonumber(purse.pennies) or 0 }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.hunts ~= b.hunts then return a.hunts > b.hunts end
+    if a.pennies ~= b.pennies then return a.pennies > b.pennies end
+    return a.key < b.key
+  end)
+  return out
+end
+
+local function Hunts(n)
+  if n == 1 then return L.HUNTS_ONE end
+  return L.HUNTS:format(n)
+end
+
+function K.PurseLine(purse)
+  if type(purse) ~= "table" then return end
+  local hunts, pennies = tonumber(purse.hunts) or 0, K.Pennies(tonumber(purse.pennies) or 0)
+  local title = K.HunterTitle(hunts)
+  if not title then return pennies end
+  return table.concat({ title, Hunts(hunts), pennies }, " · ")
+end
+
+function K:TooltipLine(key)
+  if self:Bounty(key) then return L.TIP_BOUNTY_SHORT:format(K.Pennies(self.C.BOUNTY_REWARD)) end
+  return K.PurseLine(self:Hunter(key))
+end
+
+local function OnUnitTooltip(tooltip)
+  if type(tooltip) ~= "table" or type(tooltip.GetUnit) ~= "function" then return end
+  local _, unit = GS.SafeCall(tooltip.GetUnit, tooltip)
+  unit = Plain(unit, "string")
+  if not unit or not GS.Bool(GS.SafeCall(UnitIsPlayer, unit)) then return end
+  local line = K:TooltipLine(GS:UnitKey(unit))
+  if line then tooltip:AddLine(line, 1, 0.82, 0) end
+end
+
+local function HookTooltips()
+  local processor = TooltipDataProcessor
+  local kinds = Enum and Enum.TooltipDataType
+  if type(processor) == "table" and processor.AddTooltipPostCall and kinds and kinds.Unit then
+    return processor.AddTooltipPostCall(kinds.Unit, function(tooltip) GS:Call(OnUnitTooltip, tooltip) end)
+  end
+  if GameTooltip and GameTooltip.HookScript then
+    GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip) GS:Call(OnUnitTooltip, tooltip) end)
+  end
+end
+
+HookTooltips()
 
 function K:HuntLogin()
   self:After(C.LOGIN_DELAY + math.random(0, C.LOGIN_JITTER), function()

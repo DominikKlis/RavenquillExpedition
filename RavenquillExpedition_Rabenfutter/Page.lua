@@ -104,15 +104,48 @@ function Page.RenderRow(r, e)
   r.cells[6]:SetText(Page.Ago(e.t))
 end
 
-function K:BuildPage(parent)
+Page.HUNTER_COLUMNS = { { "COL_PLACE", 8, 30 }, { "COL_NAME", 42, 150 }, { "COL_TITLE", 196, 170 },
+  { "COL_HUNTS", 370, 80 }, { "COL_PENNIES", 454, 140 } }
+
+function Page.HunterCells(row, place)
+  return { place .. ".", row.key, K.HunterTitle(row.hunts) or "", tostring(row.hunts), tostring(row.pennies) }
+end
+
+function Page.CreateHunterRow(content)
+  local r = CreateFrame("Frame", nil, content)
+  r:SetHeight(Page.ROW_H)
+  r.cells = {}
+  for c, col in ipairs(Page.HUNTER_COLUMNS) do r.cells[c] = Cell(r, "GameFontHighlightSmall", col) end
+  return r
+end
+
+function Page.RenderHunterRow(r, row)
+  local cells = Page.HunterCells(row, row.place or 1)
+  for c, text in ipairs(cells) do r.cells[c]:SetText(text) end
+  if GS:IsMe(row.key) then r.cells[2]:SetTextColor(0.25, 1, 0.25) else r.cells[2]:SetTextColor(1, 1, 1) end
+end
+
+local function Header(parent, columns)
   local head = CreateFrame("Frame", nil, parent)
   head:SetHeight(20)
   head:SetPoint("TOPLEFT")
   head:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-  for _, col in ipairs(Page.COLUMNS) do Cell(head, "GameFontNormalSmall", col):SetText(L[col[1]]) end
-  parent.list = GS.CreateScrollList(parent, Page.LIST_W, Page.VISIBLE_ROWS * Page.ROW_H,
-    { default = { create = Page.CreateRow, update = Page.RenderRow, height = Page.ROW_H } })
-  parent.list:SetPoint("TOPLEFT", 0, -24)
+  for _, col in ipairs(columns) do Cell(head, "GameFontNormalSmall", col):SetText(L[col[1]]) end
+  return head
+end
+
+local function List(parent, create, update)
+  local list = GS.CreateScrollList(parent, Page.LIST_W, Page.VISIBLE_ROWS * Page.ROW_H,
+    { default = { create = create, update = update, height = Page.ROW_H } })
+  list:SetPoint("TOPLEFT", 0, -24)
+  return list
+end
+
+function K:BuildPage(parent)
+  parent.listHead = Header(parent, Page.COLUMNS)
+  parent.list = List(parent, Page.CreateRow, Page.RenderRow)
+  parent.huntersHead = Header(parent, Page.HUNTER_COLUMNS)
+  parent.hunters = List(parent, Page.CreateHunterRow, Page.RenderHunterRow)
   parent.note = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   parent.note:SetPoint("BOTTOMLEFT", 8, 8)
   parent.add = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -120,13 +153,36 @@ function K:BuildPage(parent)
   parent.add:SetPoint("BOTTOMRIGHT", -8, 4)
   parent.add:SetText(L.ADD_BUTTON)
   parent.add:SetScript("OnClick", function() K:AskName() end)
+  parent.toggle = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  parent.toggle:SetSize(140, 22)
+  parent.toggle:SetPoint("RIGHT", parent.add, "LEFT", -6, 0)
+  parent.toggle:SetScript("OnClick", function()
+    parent.view = parent.view == "hunters" and "list" or "hunters"
+    GS:Call(K.RenderPage, K)
+  end)
+  parent.view = "list"
   parent:SetScript("OnShow", function() GS:Call(K.RenderPage, K) end)
   self.page = parent
+end
+
+local function ShowView(page, hunters)
+  for _, part in ipairs({ page.listHead, page.list, page.add }) do part:SetShown(not hunters) end
+  for _, part in ipairs({ page.huntersHead, page.hunters }) do part:SetShown(hunters) end
+  page.toggle:SetText(hunters and L.SHOW_LIST or L.SHOW_HUNTERS)
 end
 
 function K:RenderPage()
   local page = self.page
   if not (page and page:IsVisible()) then return end
+  local hunters = page.view == "hunters"
+  ShowView(page, hunters)
+  if hunters then
+    local rows = self:Hunters()
+    for i, row in ipairs(rows) do row.place = i end
+    page.hunters:SetData(rows)
+    page.note:SetText(rows[1] and L.HUNTERS_HINT or L.HUNTERS_EMPTY)
+    return
+  end
   local rows = self:Entries()
   page.list:SetData(rows)
   page.note:SetText(rows[1] and L.PAGE_HINT or L.PAGE_EMPTY)
