@@ -144,9 +144,13 @@ do
     local who = line:match("^(.-):")
     check(got[who] == line, who .. ": " .. tostring(got[who]))
   end
-  check(#model.rows == #want, ("five members listed (%d)"):format(#model.rows))
-  check(model.low == 1 and model.away == 1,
-    "Kael (level 50) and Ilsa (no Ravenquill, nothing heard) are left out of the table, counted (" .. model.low .. ", " .. model.away .. ")")
+  check(#model.rows == #want + 2, ("seven members listed (%d)"):format(#model.rows))
+  check(got["Kael Wintermoor"] ~= nil, "Kael at level 50 is listed: " .. tostring(got["Kael Wintermoor"]))
+  local ilsa
+  for _, row in ipairs(model.rows) do if row.who == "Ilsa Brunnhold" then ilsa = row end end
+  check(ilsa and ilsa.known == false and ilsa.level == 60 and ilsa.raids[1].state ~= "done",
+    "Ilsa (no Ravenquill, nothing heard) is listed with her level, her progress unknown")
+  check(model.low == 0, "nobody below level 50 in this guild (" .. model.low .. ")")
   local H = lyra.H
   local horde = H.Readiness({ [4974] = 1, [4322] = 1, [6403] = 1 }, H.RaidsFor("Horde"))
   check(horde[1].raid == "ony" and horde[1].state == "partial" and horde[1].n == 4 and horde[1].m == 15
@@ -506,9 +510,9 @@ do
 end
 
 local CARDS_DE = {
-  "The Barrow Deeps | 10 Spieler | bereit: 2 von 5 | noch kein Termin",
-  "Hyjal Summit | 20 Spieler | bereit: 2 von 5 | noch kein Termin",
-  "Onyxias Hort | 40 Spieler · Amulett | bereit: 1 von 5 | noch kein Termin",
+  "The Barrow Deeps | 10 Spieler | bereit: 3 von 7 | noch kein Termin",
+  "Hyjal Summit | 20 Spieler | bereit: 3 von 7 | noch kein Termin",
+  "Onyxias Hort | 40 Spieler · Amulett | bereit: 1 von 7 | noch kein Termin",
 }
 local NEXT_DE = "Als Nächstes · Quest 13 von 16 | Stormwind Rendezvous | bei Marshal Maxwell, Brennende Steppe"
   .. " | [ ] Abgeschlossen"
@@ -517,6 +521,8 @@ local TABLE_DE = {
   "Mira Sturmfeder | 60 | ✔ Eingestimmt",
   "Tamo Eichengrund | 57 | ✔ Eingestimmt",
   "Rika Steinbeck | 58 | 14/16",
+  "Kael Wintermoor | 50 | 12/16",
+  "Ilsa Brunnhold | 60 | –",
   "Bodo Kesselring | 56 | 0/16",
 }
 
@@ -601,7 +607,7 @@ do
   check(goal and goal.raid == "ony" and goal.at == want and not Under(picker, view) and Under(view.list, view),
     "Festlegen sets Onyxia a week from now at 20:00 and goes back to the page")
   local cards = Cards(view)
-  check(cards[3] == "Onyxias Hort [gold] | 40 Spieler · Amulett | bereit: 1 von 5 | " .. DateDE(want) .. " · in 7 Tagen"
+  check(cards[3] == "Onyxias Hort [gold] | 40 Spieler · Amulett | bereit: 1 von 7 | " .. DateDE(want) .. " · in 7 Tagen"
     and cards[1] == CARDS_DE[1], "the Onyxia card gets the gold frame and the date: " .. cards[3])
   check(view.cards[3].edge._color and view.cards[3].edge._color[1] == 1 and view.cards[1].edge._color[1] < 1,
     "only the next raid's frame is gold")
@@ -627,7 +633,7 @@ do
   Click(box)
   check(MineHidden(view), "once attuned, my chain section disappears")
   PlaceRows(view)
-  check(TableRows(view)[1] == "Lyra Distelbach | 60 | ✔ Eingestimmt" and Cards(view)[3]:find("bereit: 2 von 5", 1, true),
+  check(TableRows(view)[1] == "Lyra Distelbach | 60 | ✔ Eingestimmt" and Cards(view)[3]:find("bereit: 2 von 7", 1, true),
     "my guild row shows the check and the Onyxia card counts two ready: " .. tostring(TableRows(view)[1]))
   w.sched:advance(120)
   check(w.sent("^H;1;a;%d+;%d+;Lyra Distelbach;60;7;ony$", "Lyra Distelbach") == 1, "one guild message went out for it")
@@ -642,9 +648,10 @@ do
   local view = Page(low)
   PlaceRows(view)
   check(MineHidden(view), "my attunement section, next quest and step bar are hidden, with no hint in their place")
-  check(Cards(view)[1] == "The Barrow Deeps | 10 Spieler | bereit: 1 von 4 | noch kein Termin", "the cards count the four listed: " .. Cards(view)[1])
-  Lines(TableRows(view), { "Mira Sturmfeder | 60 | ✔ Eingestimmt", "Tamo Eichengrund | 57 | ✔ Eingestimmt",
-    "Rika Steinbeck | 58 | 14/16", "Bodo Kesselring | 56 | 0/16" }, "guild row")
+  check(Cards(view)[1] == "The Barrow Deeps | 10 Spieler | bereit: 2 von 7 | noch kein Termin", "the cards count all seven listed: " .. Cards(view)[1])
+  Lines(TableRows(view), { "Lyra Distelbach | 54 | 12/16", "Mira Sturmfeder | 60 | ✔ Eingestimmt",
+    "Tamo Eichengrund | 57 | ✔ Eingestimmt", "Rika Steinbeck | 58 | 14/16", "Kael Wintermoor | 50 | 12/16",
+    "Ilsa Brunnhold | 60 | –", "Bodo Kesselring | 56 | 0/16" }, "guild row")
   check(Below(view.cards[1], view.guildHead) and Layout.Rect(view.cards[1]).bottom - Layout.Rect(view.guildHead).top <= 10,
     "the guild moves up right under the cards")
   check(FillsDown(view, true), "the page still stacks down to the bottom")
@@ -683,13 +690,13 @@ do
   PlaceRows(view)
   check(Tabs(lyra) == "Overview, Raid readiness, Guild Highlights" and Plain(view.mineLabel._text) == "Your attunement · Onyxia's Lair"
     and Plain(view.guildLabel._text) == "The guild", "tabs and sections in English")
-  Lines(Cards(view), { "The Barrow Deeps | 10 players | ready: 12 of 15 | no date yet",
-    "Hyjal Summit | 20 players | ready: 12 of 15 | no date yet",
-    "Onyxia's Lair | 40 players · amulet | ready: 1 of 15 | no date yet" }, "raid card")
+  Lines(Cards(view), { "The Barrow Deeps | 10 players | ready: 13 of 17 | no date yet",
+    "Hyjal Summit | 20 players | ready: 13 of 17 | no date yet",
+    "Onyxia's Lair | 40 players · amulet | ready: 1 of 17 | no date yet" }, "raid card")
   check(NextBox(view) == "Next · quest 13 of 16 | Stormwind Rendezvous | from Marshal Maxwell, Burning Steppes | [ ] Completed",
     "my next quest in English: " .. NextBox(view))
-  check(#view.list.data == 15 and view.list.contentH > view.list.viewH and FillsDown(view),
-    "fifteen rows scroll in a list that reaches down to the bottom")
+  check(#view.list.data == 17 and view.list.contentH > view.list.viewH and FillsDown(view),
+    "seventeen rows scroll in a list that reaches down to the bottom")
   local misfits = Misfits(lyra, view)
   check(#misfits == 0, ("every text lies inside the page, none cut or overlapping (%s)"):format(table.concat(misfits, " / ")))
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
@@ -711,16 +718,22 @@ do
   check(lyra.H:NewSinceLastLook() == 0, "the Chronik clears it")
 end
 
-Kit.section("View: a guildmate reaching level 55 shows up when the roster updates")
+Kit.section("View: a guildmate reaching level 50 shows up when the roster updates")
 do
   local w, lyra = ViewWorld("deDE")
+  local function Kael(level)
+    for _, r in ipairs(w.bus.roster) do if r.name == "Kael Wintermoor" then r.level = level end end
+    lyra.fire("GUILD_ROSTER_UPDATE")
+  end
+  Kael(49)
   local page = Page(lyra)
-  for _, r in ipairs(w.bus.roster) do if r.name == "Kael Wintermoor" then r.level = 55 end end
-  lyra.fire("GUILD_ROSTER_UPDATE")
+  PlaceRows(page)
+  check(#TableRows(page) == 6, "at level 49 Kael is not listed (" .. #TableRows(page) .. " rows)")
+  Kael(50)
   PlaceRows(page)
   local rows = TableRows(page)
-  check(#rows == 6 and rows[5] == "Kael Wintermoor | 55 | 12/16",
-    "Kael is listed with his Onyxia progress (" .. tostring(rows[5]) .. ")")
+  check(#rows == 7 and rows[5] == "Kael Wintermoor | 50 | 12/16",
+    "at level 50 Kael is listed with his Onyxia progress (" .. tostring(rows[5]) .. ")")
 end
 
 Kit.finish()

@@ -3,7 +3,7 @@ local GS = RavenquillExpedition
 local H = ns.H
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
-H.RAID_LEVEL = GS.RAID_LEVEL
+H.RAID_LEVEL, H.LIST_LEVEL = GS.RAID_LEVEL, 50
 
 local BURNING, REDRIDGE, STORMWIND, WINTERSPRING = 1428, 1433, 1453, 1452
 local BADLANDS, ORGRIMMAR, DESOLACE, WPL, DUSTWALLOW = 1418, 1454, 1443, 1422, 1445
@@ -269,21 +269,20 @@ local function LevelOf(key, member)
   return member.level
 end
 
-local function Listing(key, member, facts)
-  if (LevelOf(key, member) or 0) < H.RAID_LEVEL then return "low" end
-  if not (facts[key] or GS:IsPeer(key)) then return "away" end
-  return "rows"
+local function Row(key, member, facts, raids)
+  local known = (facts[key] or GS:IsPeer(key)) and true or false
+  return { who = key, class = member.class, level = LevelOf(key, member), known = known,
+    raids = H.Readiness(known and facts[key] or nil, raids) }
 end
 
 function H:ReadinessModel()
   local raids, facts = H.RaidsFor(H.MyFaction()), self:AttunementFacts()
-  local model = { raids = raids, rows = {}, low = 0, away = 0, mine = H.Readiness(facts[GS:PlayerKey() or ""], raids) }
+  local model = { raids = raids, rows = {}, low = 0, mine = H.Readiness(facts[GS:PlayerKey() or ""], raids) }
   for key, member in GS:EachMember() do
-    local list = Listing(key, member, facts)
-    if list == "rows" then
-      model.rows[#model.rows + 1] = { who = key, class = member.class, level = LevelOf(key, member), raids = H.Readiness(facts[key], raids) }
+    if (LevelOf(key, member) or 0) >= H.LIST_LEVEL then
+      model.rows[#model.rows + 1] = Row(key, member, facts, raids)
     else
-      model[list] = model[list] + 1
+      model.low = model.low + 1
     end
   end
   return model

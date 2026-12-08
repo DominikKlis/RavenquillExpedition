@@ -5,6 +5,7 @@ local P = ns.RaidParts
 local OL = GS.OverviewL
 local Text, Cell, Tip = P.Text, P.Cell, P.Tip
 local GOLD, CHECK = P.GOLD, P.CHECK
+local UNKNOWN = "–"
 
 local V = { listW = 632, pageH = 480, rowH = 20, gap = 6, colH = 20,
   card = { gap = 6, pad = 8, top = 6, bottom = 6 }, next = { h = 58, pad = 10, boxW = 118 },
@@ -95,6 +96,12 @@ local function BuildTrack(view)
   view.track = t
 end
 
+local function RowLines(r)
+  local row = r.row
+  if not row or row.known then return nil end
+  return { H.ClassColorName(row.who, row.class), L.RAID_UNKNOWN_TIP }
+end
+
 local function CreateRow(content)
   local r = CreateFrame("Button", nil, content)
   r:SetHeight(V.rowH)
@@ -106,7 +113,13 @@ local function CreateRow(content)
   r.bar = P.Bar(r, c.barW, c.barH)
   r.bar:SetPoint("LEFT", c.barX, 0)
   r.check = Cell(r, "GameFontHighlightSmall", c.barX, c.barW + 10)
+  Tip(r, RowLines)
   return r
+end
+
+local function RowMark(row, done)
+  if not row.known then return "|cff808080" .. UNKNOWN .. "|r" end
+  return done and "|cff1eff00" .. CHECK .. " " .. L.RAID_ATTUNED .. "|r" or ""
 end
 
 local function RenderRow(r, row)
@@ -115,8 +128,8 @@ local function RenderRow(r, row)
   r.row = row
   r.name:SetText(H.ClassColorName(row.who, row.class))
   r.level:SetText(tostring(row.level or ""))
-  P.ShowBar(r.bar, st and st.n or 0, (st and not done) and st.m or 0)
-  r.check:SetText(done and "|cff1eff00" .. CHECK .. " " .. L.RAID_ATTUNED .. "|r" or "")
+  P.ShowBar(r.bar, st and st.n or 0, (row.known and st and not done) and st.m or 0)
+  r.check:SetText(RowMark(row, done))
   r.own:SetShown(row.own)
 end
 
@@ -135,7 +148,7 @@ local function BuildGuild(view)
     { default = { create = CreateRow, update = RenderRow, height = V.rowH } })
   view.empty = Text(view.body, "GameFontDisable")
   view.empty:SetPoint("TOPLEFT", view.list, "TOPLEFT", c.nameX, -6)
-  view.empty:SetText(L.RAID_EMPTY:format(H.RAID_LEVEL))
+  view.empty:SetText(L.RAID_EMPTY:format(H.LIST_LEVEL))
 end
 
 local function Picking(view, on, raid)
