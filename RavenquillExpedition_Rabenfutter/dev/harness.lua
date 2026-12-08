@@ -40,6 +40,12 @@ local function World(env, c)
   env.RaidWarningFrame = {}
   env.RaidNotice_AddMessage = function(_, text) c.banners[#c.banners + 1] = text end
   env.GetRealZoneText = function() return c.zone end
+  function c.frameMethods.SetAttribute(f, k, v)
+    if c.combat then error("SetAttribute on a secure frame in combat") end
+    f._attributes = f._attributes or {}
+    f._attributes[k] = v
+  end
+  function c.frameMethods.GetAttribute(f, k) return f._attributes and f._attributes[k] end
   c.recaps = {}
   local function LatestId() return #c.recaps > 0 and 29 + #c.recaps or nil end
   env.C_DeathRecap = {
@@ -213,6 +219,59 @@ check(#a.printed == printedBefore + 1 and a.printed[#a.printed].text:find("your 
 ka:Option("banner").set(true)
 ka:Option("sound").set(true)
 
+section("A focus button for a listed player")
+local function Spot(who)
+  sched:advance(301)
+  a.units.target = { name = who }
+  a.fire("PLAYER_TARGET_CHANGED")
+end
+local function FocusButton() return a.env.RavenquillRabenfutterFocusButton end
+check(ka.settings.focusButton == true and ka:Option("focusButton"), "on by default, with an option in /rq")
+Spot("Evil Guy")
+local fb = FocusButton()
+check(fb and fb:IsShown() and fb:GetText():find("Evil Guy", 1, true), "a sighting shows a button naming the player")
+local macro = fb and fb:GetAttribute("macrotext") or ""
+check(fb:GetAttribute("type") == "macro" and macro:find("/targetexact Evil Guy", 1, true) and macro:find("/focus", 1, true),
+  "a click focuses that player through a secure macro")
+sched:advance(9)
+check(fb:IsShown(), "still there after 9 seconds")
+sched:advance(2)
+check(not fb:IsShown(), "gone after 10 seconds")
+a.units.target = { name = "Evil Guy" }
+a.fire("PLAYER_TARGET_CHANGED")
+check(not fb:IsShown(), "no new button inside the warning gap")
+Spot("Friendly Fred")
+check(not fb:IsShown(), "unlisted players get no button")
+a.combat = true
+Spot("Evil Guy")
+check(not fb:IsShown() and #a.errors == 0, "in combat the button waits (secure frames can't change)")
+sched:advance(20)
+a.combat = false
+a.fire("PLAYER_REGEN_ENABLED")
+check(fb:IsShown(), "and shows once combat ends")
+a.combat = true
+sched:advance(11)
+check(fb:IsShown(), "combat starting while it shows keeps it up")
+a.combat = false
+a.fire("PLAYER_REGEN_ENABLED")
+check(not fb:IsShown(), "and it goes when combat ends")
+a.combat = true
+Spot("Evil Guy")
+sched:advance(61)
+a.combat = false
+a.fire("PLAYER_REGEN_ENABLED")
+check(not fb:IsShown(), "a sighting from more than a minute ago brings no button after combat")
+Spot("Evil Guy")
+local postClick = fb:GetScript("PostClick")
+if postClick then postClick(fb, "LeftButton", false) end
+check(postClick and not fb:IsShown(), "a click closes it")
+ka:Option("focusButton").set(false)
+Spot("Evil Guy")
+check(not fb:IsShown(), "with the option off there is no button")
+ka:Option("focusButton").set(true)
+check(ka.L.SETTING_FOCUS and kb.L.SETTING_FOCUS and kb.L.SETTING_FOCUS ~= ka.L.SETTING_FOCUS and ka.L.TT_FOCUS and kb.L.TT_FOCUS
+  and kb.L.FOCUS_BUTTON ~= ka.L.FOCUS_BUTTON, "texts in English and German")
+check(#a.errors == 0, "no Lua errors")
 section("A skull over listed players")
 local skull = ka.skull
 local evilPlate, fredPlate = NewPlate(a), NewPlate(a)
