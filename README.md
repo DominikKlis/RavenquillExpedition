@@ -30,4 +30,5 @@ WowUp then updates the suite like any other addon.
   removes the links and moves them back. Close the game first, and pause CurseForge updates for the suite while `dev`
   is active, or the app writes through the links into the clone. `WOW_DIR` or `-AddOns` overrides the game folder.
 - `scripts/package.ps1` builds the release zip (`dist/`), stamping one suite version into every `.toc`.
-- `.github/workflows/` runs the tests on every push and pull request, and releases on version tags.
+- `.github/workflows/` runs the tests on every push and pull request, and releases every merged pull request
+  by its conventional-commit title (`feat:` minor, `fix:` patch, others no release).

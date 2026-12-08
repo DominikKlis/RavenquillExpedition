@@ -1,0 +1,17 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+jobs:
+  conventional:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Title is a conventional commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if printf '%s\n' "$TITLE" | grep -qE '^(feat|fix|perf|refactor|chore|docs|ci|test|build|style|revert)(\([^)]*\))?!?: .+'; then exit 0; fi
+          echo "::error::Start the title with feat:, fix:, perf: (these release) or refactor:, chore:, docs:, ci:, test:, build:, style:, revert: (these do not), e.g. 'feat(workshop): profession side tabs'"
+          exit 1
