@@ -13,10 +13,10 @@ end
 GCA.RQ:ReadRoster()
 GCA.RequestCrafters = function() end
 
-GCA:StoreCrafter("Alice Wren", 100, { Leatherworking = { rank = 300, ids = { 3762, 2160 } }, Enchanting = { rank = 225, ids = { 7779 } } })
+GCA:StoreCrafter("Alice Wren", 100, { Leatherworking = { rank = 300, ids = { 3762, 2160, 10656 } }, Enchanting = { rank = 225, ids = { 7779 } } })
 GCA:StoreCrafter("Bob Marsh", 100, { Leatherworking = { rank = 250, ids = { 3762, 2153 } } })
 GCA:StoreCrafter("Cora Vale", 100, { Tailoring = { rank = 120, ids = { 9999999 } }, Engineering = { rank = 200, ids = { 9999998 } } })
-GCA:StoreCrafter("Dan Reed", 100, { Leatherworking = { rank = 280, ids = { 3762 } }, Engineering = { rank = 275, ids = { 9999998 } } })
+GCA:StoreCrafter("Dan Reed", 100, { Leatherworking = { rank = 280, ids = { 3762 } }, Engineering = { rank = 275, ids = { 20222, 9999998 } } })
 GCA:StoreCrafter("Eve Lark", 100, { Leatherworking = { rank = 150, ids = { 3762 } }, Engineering = { rank = 100, ids = { 9999998 } } })
 GCA:StoreCrafter("Finn Moss", 100, { Leatherworking = { rank = 200, ids = { 3762 } }, Engineering = { rank = 50, ids = { 9999998 } } })
 advance(1)
@@ -110,7 +110,9 @@ check(lw.rows[3].name._alpha == UIx.OVERVIEW.OFFLINE_ALPHA and lw.rows[1].name._
   "offline crafters are dimmed with the offline status icon")
 check(bs.empty._shown and plain(bs.empty._text) == "Nobody in the guild has this profession" and rowNames(bs) == ""
   and plain(bs.bar.text._text) == "Blacksmithing 0/300" and not bs:IsEnabled(), "a profession nobody has: its card says so")
-check(lw.rows[1].spec._text == "", "no specialization known yet: the column stays empty")
+check(lw.rows[1].spec._text == "Dragonscale" and lw.rows[2].spec._text == "" and eng.rows[1].spec._text == "Goblin",
+  "the specialization column: Alice Dragonscale, Dan none in Leatherworking but Goblin in Engineering: "
+    .. tostring(lw.rows[1].spec._text) .. " / " .. tostring(lw.rows[2].spec._text) .. " / " .. tostring(eng.rows[1].spec._text))
 local cw, ch = lw._w, lw._h
 local sameSize = true
 for _, c in ipairs(UIx.overviewPage.cards) do sameSize = sameSize and c._w == cw and c._h == ch end

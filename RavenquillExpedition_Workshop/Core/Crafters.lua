@@ -90,12 +90,14 @@ end
 
 local function IndexProfession(byProf, key, prof, p)
   local known = { rank = tonumber(p.rank) or 0, ids = GCA.DecodeIDs(p.ids) or EMPTY }
-  local bySpell = byProf[prof] or {}
+  local bySpell, idSet = byProf[prof] or {}, {}
   byProf[prof] = bySpell
   for _, id in ipairs(known.ids) do
+    idSet[id] = true
     bySpell[id] = bySpell[id] or {}
     table.insert(bySpell[id], { key = key, rank = known.rank })
   end
+  known.specialization = GCA.SpecializationIn(prof, idSet)
   return known
 end
 
@@ -151,7 +153,8 @@ function GCA:OwnRecipeSet()
     if mine then
       local ids = {}
       for id in pairs(self.knownNow[p.key] or EMPTY) do ids[#ids + 1] = id end
-      table.sort(ids)
+      for _, id in ipairs(self:OwnSpecializationSpells(p.key)) do ids[#ids + 1] = id end
+      ids = SortedUnique(ids)
       set[#set + 1] = { prof = p.key, line = p.skillLine, rank = tonumber(mine.rank) or 0, ids = ids }
     end
   end
