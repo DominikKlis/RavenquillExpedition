@@ -3,8 +3,9 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local Plain = GS.Plain
 
-local C = { CLAIM_WINDOW = 120, SEND_AFTER = 60, LOGIN_DELAY = 40, LOGIN_JITTER = 20, ALIVE_FRESH = 300 }
-local H = { due = false, sentT = nil, alive = {} }
+local C = { CLAIM_WINDOW = 120, SEND_AFTER = 60, LOGIN_DELAY = 40, LOGIN_JITTER = 20, ALIVE_FRESH = 300,
+  RETRY_EVERY = 1, RETRY_FOR = 16, FRESHEN_EVERY = 10, AURA_MAX = 40 }
+local H = { due = false, sentT = nil, alive = {}, pending = {}, looping = false, freshening = false }
 K.hunt = H
 K.RANKS = { { 50, "RANK_RAVEN" }, { 10, "RANK_HUNTER" }, { 1, "RANK_TRACKER" } }
 
@@ -15,7 +16,35 @@ function K.HunterTitle(hunts)
   end
 end
 
-local function Dead(unit) return GS.Bool(GS.SafeCall(UnitIsDeadOrGhost, unit)) end
+K.SPIRIT = { [27827] = true }
+
+local function Why(msg) GS:Trace("rf.hunt", msg) end
+
+local function Field(t, k) return t[k] end
+
+local function BuffSpell(unit, i)
+  local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+  if get then
+    local aura = GS.SafeCall(get, unit, i, "HELPFUL")
+    if aura == nil then return false end
+    if type(aura) ~= "table" or GS.IsSecret(aura) then return 0 end
+    return GS.Plain(GS.SafeCall(Field, aura, "spellId"), "number") or 0
+  end
+  local name, _, _, _, _, _, _, _, _, id = GS.SafeCall(UnitBuff, unit, i)
+  if name == nil then return false end
+  return GS.Plain(id, "number") or 0
+end
+
+local function InSpirit(unit)
+  for i = 1, C.AURA_MAX do
+    local id = BuffSpell(unit, i)
+    if not id then return false end
+    if K.SPIRIT[id] then return true end
+  end
+  return false
+end
+
+local function Dead(unit) return GS.Bool(GS.SafeCall(UnitIsDeadOrGhost, unit)) or InSpirit(unit) end
 
 function K:SawAlive(key, unit)
   if not Dead(unit) then H.alive[key] = GetTime() end
@@ -88,25 +117,90 @@ local function Claim(key, e, purse, old)
   K:SharePurse(key)
 end
 
-local function JustFell(key, unit)
+local function Miss(key, unit)
   local alive = H.alive[key]
-  return alive and GetTime() - alive <= C.ALIVE_FRESH and Dead(unit)
+  if not alive then return "never seen alive" end
+  local ago = GetTime() - alive
+  if ago > C.ALIVE_FRESH then return ("last seen alive %d s ago"):format(math.floor(ago)) end
+  if not Dead(unit) then return "not dead" end
 end
 
-local function FallenBountyTarget()
+local function BountyUnit(unit)
+  local key = GS.Bool(GS.SafeCall(UnitIsPlayer, unit)) and GS:UnitKey(unit)
+  if key and not GS:IsMe(key) then return key end
+end
+
+local function FallenBountyTarget(trace)
+  local seen = false
   for _, unit in ipairs(K.IN_SIGHT) do
-    local key = GS.Bool(GS.SafeCall(UnitIsPlayer, unit)) and GS:UnitKey(unit)
-    if key and not GS:IsMe(key) and Claimable(key, K:Entry(key)) and JustFell(key, unit) then return key end
+    local key = BountyUnit(unit)
+    if key and Claimable(key, K:Entry(key)) then
+      local miss = Miss(key, unit)
+      if not miss then return key end
+      seen = true
+      if trace then Why(("%s as %s: %s"):format(key, unit, miss)) end
+    end
   end
+  if trace and not seen then Why("no bounty target in sight") end
+end
+
+local function LateClaim(since)
+  local key = FallenBountyTarget(false)
+  if not key then return false end
+  Why(("claim %d s after the honor message: %s"):format(math.floor(GetTime() - since), key))
+  local purse, old = Earn(K.C.BOUNTY_REWARD, 1)
+  Claim(key, K:Entry(key), purse, old)
+  return true
+end
+
+local Loop
+
+local function Retry()
+  H.looping = false
+  local open = H.pending
+  if GS:InInstance() then
+    H.pending = {}
+    return
+  end
+  while open[1] and GetTime() - open[1] >= C.RETRY_FOR do
+    table.remove(open, 1)
+    Why("no bounty for a kill, after looking again for " .. C.RETRY_FOR .. " s:")
+    FallenBountyTarget(true)
+  end
+  while open[1] and LateClaim(open[1]) do table.remove(open, 1) end
+  if open[1] then Loop() end
+end
+
+Loop = function()
+  if H.looping then return end
+  H.looping = true
+  K:After(C.RETRY_EVERY, Retry)
+end
+
+local function LookAgain()
+  H.pending[#H.pending + 1] = GetTime()
+  Loop()
 end
 
 function K:HonorKill(text)
   if GS:InInstance() or K.HonorAmount(text) <= 0 then return end
-  local key = FallenBountyTarget()
+  Why("honor message, looking for a fallen bounty target:")
+  local key = FallenBountyTarget(true)
   local purse, old = Earn(1 + (key and self.C.BOUNTY_REWARD or 0), key and 1 or 0)
   self:Print(L.PENNY_KILL:format(K.Pennies(1), K.Pennies(purse.pennies)))
-  if key then return Claim(key, self:Entry(key), purse, old) end
+  if key then
+    Why("claim at the honor message: " .. key)
+    return Claim(key, self:Entry(key), purse, old)
+  end
   SendLater()
+  LookAgain()
+end
+
+local function Freshen()
+  for _, unit in ipairs(K.IN_SIGHT) do
+    local key = BountyUnit(unit)
+    if key and K:Bounty(key) then K:SawAlive(key, unit) end
+  end
 end
 
 function K:HeardPurse(m)
@@ -187,6 +281,10 @@ end
 HookTooltips()
 
 function K:HuntLogin()
+  if not H.freshening then
+    H.freshening = true
+    self:Every(C.FRESHEN_EVERY, Freshen)
+  end
   self:After(C.LOGIN_DELAY + math.random(0, C.LOGIN_JITTER), function()
     H.sentT = nil
     self:SharePurse()

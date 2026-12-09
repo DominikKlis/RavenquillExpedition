@@ -37,6 +37,10 @@ local function World(env, c)
     if c.units[u] then return c.units[u].dead == true end
     return playerDead and playerDead(u)
   end
+  env.C_UnitAuras = { GetAuraDataByIndex = function(u, i, filter)
+    local buffs = filter == "HELPFUL" and c.units[u] and c.units[u].buffs
+    if buffs and buffs[i] then return { spellId = buffs[i] } end
+  end }
   env.UnitGUID = function(u)
     if u == "player" then return "Player-1-" .. c.name end
     if c.units[u] then return c.units[u].guid end
@@ -747,6 +751,233 @@ end
 check(ka.PageView.Ago(a.env.time() - 3 * 86400) == "3 d ago" and kb.PageView.Ago(b.env.time() - 7200) == "vor 2 Std.", "ages in both languages")
 check(ka:OverviewStatus() == ("%d on the list · %d blood pennies"):format(ka:Count(), Pennies(ka, "Anna Stone"))
   and kb:OverviewStatus() == ("%d auf der Liste · 2 Blut-Groschen"):format(kb:Count()), "status line for the overview, with your purse")
+
+section("Bounty targets that don't fall at once")
+local hunts0, pennies0 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
+local huntLines, rqTrace = {}, a.RQ.Trace
+a.RQ.Trace = function(_, cat, msg) if cat == "rf.hunt" then huntLines[#huntLines + 1] = msg end end
+local function Traced(text)
+  for _, line in ipairs(huntLines) do if line:find(text, 1, true) then return true end end
+end
+ka:SetBounty("Holy Hans", "")
+a.units.target = { name = "Holy Hans" }
+a.fire("PLAYER_TARGET_CHANGED")
+a.units.target.buffs = { 1234, 27827 }
+HK(a, 60)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == hunts0 + 1 and not ka:Bounty("Holy Hans") and Pennies(ka, "Anna Stone") == pennies0 + 2,
+  "a priest in the Spirit of Redemption counts as fallen, though the game says they are alive")
+ka:SetBounty("Slow Sam", "")
+a.units.target = { name = "Slow Sam" }
+a.fire("PLAYER_TARGET_CHANGED")
+HK(a, 60)
+check(Hunts(ka, "Anna Stone") == hunts0 + 1 and ka:Bounty("Slow Sam"), "honor while the bounty target still stands: no claim yet")
+check(Traced("Slow Sam as target: not dead"), "the dev log says why")
+sched:advance(8)
+a.units.target.dead = true
+sched:advance(2)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == hunts0 + 2 and not ka:Bounty("Slow Sam") and Pennies(ka, "Anna Stone") == pennies0 + 4
+  and a.printedMatch("Anna Stone claimed the bounty on Slow Sam: 1 blood penny."),
+  "but when they fall a few seconds later the bounty is claimed, and the kill isn't paid twice")
+check(Traced("after the honor message: Slow Sam"), "the dev log says it was a late claim")
+ka:SetBounty("Later Lou", "")
+a.units.target = { name = "Later Lou" }
+a.fire("PLAYER_TARGET_CHANGED")
+HK(a, 60)
+sched:advance(20)
+a.units.target.dead = true
+sched:advance(2)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == hunts0 + 2 and ka:Bounty("Later Lou"), "one falling long after the honor message is not claimed")
+check(Traced("no bounty for a kill"), "and the dev log says so")
+ka:SetBounty("Long Fight Liv", "")
+a.units.target = { name = "Long Fight Liv" }
+a.fire("PLAYER_TARGET_CHANGED")
+sched:advance(400)
+a.units.target.dead = true
+HK(a, 60)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == hunts0 + 3 and not ka:Bounty("Long Fight Liv"),
+  "a bounty target kept in sight for a long fight still counts as seen alive")
+huntLines = {}
+HK(a, 60)
+check(Traced("no bounty target in sight"), "honor with no bounty target around: the dev log says so")
+local function CountScans(fn)
+  local calls, isPlayer = 0, a.env.UnitIsPlayer
+  a.env.UnitIsPlayer = function(u) calls = calls + 1 return isPlayer(u) end
+  fn()
+  a.env.UnitIsPlayer = isPlayer
+  return calls
+end
+local function Spot(who, unit)
+  unit = unit or "target"
+  a.units[unit] = { name = who }
+  a.fire(unit == "target" and "PLAYER_TARGET_CHANGED" or "NAME_PLATE_UNIT_ADDED", unit)
+  return a.units[unit]
+end
+sched:advance(30)
+local h1, p1 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
+ka:SetBounty("Twice Tom", "")
+local tom = Spot("Twice Tom")
+HK(a, 60)
+local timers = #sched.timers
+HK(a, 60)
+check(#sched.timers == timers, "a second honor message while looking again starts no second loop")
+sched:advance(3)
+tom.dead = true
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h1 + 1 and Pennies(ka, "Anna Stone") == p1 + 3 and not ka:Bounty("Twice Tom"),
+  "two kills and a late bounty: two kill pennies and one bounty penny")
+check(CountScans(function() sched:advance(5) end) <= #ka.IN_SIGHT, "and the loop stops after the window")
+
+local h2, p2 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
+ka:SetBounty("Quick Quinn", "")
+local quinn = Spot("Quick Quinn")
+HK(a, 60)
+sched:advance(2)
+quinn.dead = true
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h2 + 1 and Pennies(ka, "Anna Stone") == p2 + 3,
+  "a bounty claimed at its own honor message while still looking again is not claimed a second time")
+
+local h3, p3 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
+ka:SetBounty("Early Ed", "")
+local ed = Spot("Early Ed")
+HK(a, 60)
+sched:advance(2)
+ed.dead = true
+sched:advance(1)
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h3 + 1 and Pennies(ka, "Anna Stone") == p3 + 3,
+  "a late claim before the target's own honor message: that message pays only the kill")
+
+local h4 = Hunts(ka, "Anna Stone")
+ka:SetBounty("Pair Pia", "")
+ka:SetBounty("Pair Pete", "")
+local pia, pete = Spot("Pair Pia", "nameplate1"), Spot("Pair Pete", "nameplate2")
+HK(a, 60)
+HK(a, 60)
+sched:advance(3)
+pia.dead = true
+sched:advance(2)
+pete.dead = true
+sched:advance(20)
+a.units.nameplate1, a.units.nameplate2 = nil, nil
+check(Hunts(ka, "Anna Stone") == h4 + 2 and not ka:Bounty("Pair Pia") and not ka:Bounty("Pair Pete"),
+  "two honor messages and two bounty targets falling late: both are claimed")
+
+local h5 = Hunts(ka, "Anna Stone")
+ka:SetBounty("Spirit Sue", "")
+local sue = Spot("Spirit Sue")
+sched:advance(100)
+sue.buffs = { 27827 }
+sched:advance(310)
+huntLines = {}
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h5 and ka:Bounty("Spirit Sue") and Traced("Spirit Sue as target: last seen alive"),
+  "a priest in the spirit is not seen alive by the ticker")
+
+ka:SetBounty("Ghost Gil", "")
+local gil = Spot("Ghost Gil")
+gil.buffs = { 27827 }
+huntLines = {}
+a.fire("PLAYER_TARGET_CHANGED")
+sched:advance(20)
+HK(a, 60)
+sched:advance(20)
+check(not Traced("Ghost Gil as target: not dead"), "a priest in the spirit never shows as not dead")
+gil.buffs = nil
+a.units.target = nil
+
+local SECRET = {}
+a.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+local getAura = a.env.C_UnitAuras.GetAuraDataByIndex
+a.env.C_UnitAuras.GetAuraDataByIndex = function(u, i, f)
+  if a.units[u] and i <= 2 then return { spellId = SECRET } end
+  return getAura(u, i, f)
+end
+local h6, errors6 = Hunts(ka, "Anna Stone"), #a.errors
+ka:SetBounty("Hidden Hal", "")
+local hal = Spot("Hidden Hal")
+hal.buffs = { 1, 2, 27827 }
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h6 + 1 and #a.errors == errors6, "secret spell ids are skipped, the spirit after them still counts")
+a.env.C_UnitAuras.GetAuraDataByIndex = function() return SECRET end
+ka:SetBounty("Secret Sid", "")
+local sid = Spot("Secret Sid")
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(ka:Bounty("Secret Sid") and #a.errors == errors6, "a secret aura table counts as no spirit, without an error")
+a.env.C_UnitAuras.GetAuraDataByIndex = getAura
+a.env.issecretvalue = nil
+
+local throwing = setmetatable({}, { __index = function() error("secret table") end })
+local function Throwing() return throwing end
+local errors7 = #a.errors
+ka:SetBounty("Throwing Theo", "")
+local theo = Spot("Throwing Theo")
+local p7 = Pennies(ka, "Anna Stone")
+a.env.C_UnitAuras.GetAuraDataByIndex = Throwing
+HK(a, 60)
+a.env.C_UnitAuras.GetAuraDataByIndex = getAura
+check(Pennies(ka, "Anna Stone") == p7 + 1 and #a.errors == errors7,
+  "an aura table that can't be read costs no kill penny and raises no error")
+a.units.target = nil
+sched:advance(20)
+for i = #a.errors, errors7 + 1, -1 do a.errors[i] = nil end
+ka:SetBounty("Stuck Stan", "")
+local stan = Spot("Stuck Stan")
+HK(a, 60)
+a.env.C_UnitAuras.GetAuraDataByIndex = Throwing
+sched:advance(2)
+a.env.C_UnitAuras.GetAuraDataByIndex = getAura
+a.units.target = nil
+sched:advance(30)
+for i = #a.errors, errors7 + 1, -1 do a.errors[i] = nil end
+local h8 = Hunts(ka, "Anna Stone")
+ka:SetBounty("After Error Al", "")
+local al = Spot("After Error Al")
+HK(a, 60)
+sched:advance(2)
+al.dead = true
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h8 + 1, "after an error in the loop late claims still work")
+
+a.env.C_UnitAuras = nil
+a.env.UnitBuff = function(u, i)
+  local buffs = a.units[u] and a.units[u].buffs
+  if buffs and buffs[i] then return "Buff", nil, 0, nil, 0, 0, nil, false, false, buffs[i] end
+end
+local h9 = Hunts(ka, "Anna Stone")
+ka:SetBounty("Old Client Olga", "")
+local olga = Spot("Old Client Olga")
+olga.buffs = { 5, 27827 }
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h9 + 1, "without C_UnitAuras the spirit is found with UnitBuff")
+a.env.C_UnitAuras = { GetAuraDataByIndex = getAura }
+a.env.UnitBuff = nil
+
+local before = CountScans(function() sched:advance(30) end)
+ka:HuntLogin()
+local after = CountScans(function() sched:advance(30) end)
+check(after == before, "logging in again starts no second ticker (" .. before .. " vs " .. after .. ")")
+check(#a.errors == 0, "no Lua errors in the extra checks")
+a.RQ.Trace = rqTrace
+check(#a.errors == 0, "no Lua errors")
 
 section("A store that stays small")
 local store = ka:Store()
