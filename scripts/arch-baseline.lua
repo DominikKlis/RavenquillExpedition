@@ -11,7 +11,7 @@ return {
     foreign_prefixes = 0,
     global_writes = 0,
     goal_module_lines = 37,
-    health_clean_pct = 98.0,
+    health_clean_pct = 98.1,
     health_debt = 135.6,
     luacheck_warnings = 0,
     main_slots = 61,

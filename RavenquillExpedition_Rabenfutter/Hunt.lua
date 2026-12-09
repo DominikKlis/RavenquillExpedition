@@ -134,6 +134,18 @@ function K:Hunters()
   return out
 end
 
+function K:OpenBounties()
+  local out = {}
+  for _, e in ipairs(self:Entries()) do
+    if self:Bounty(e.key) then out[#out + 1] = e end
+  end
+  table.sort(out, function(a, b)
+    if a.bounty ~= b.bounty then return a.bounty > b.bounty end
+    return a.key < b.key
+  end)
+  return out
+end
+
 local function Hunts(n)
   if n == 1 then return L.HUNTS_ONE end
   return L.HUNTS:format(n)

@@ -51,6 +51,8 @@ local function World(env, c)
     f._attributes[k] = v
   end
   function c.frameMethods.GetAttribute(f, k) return f._attributes and f._attributes[k] end
+  function c.frameMethods.SetEnabled(f, v) f._enabled = v and true or false end
+  function c.frameMethods.IsEnabled(f) return f._enabled ~= false end
   c.recaps = {}
   local function LatestId() return #c.recaps > 0 and 29 + #c.recaps or nil end
   env.C_DeathRecap = {
@@ -663,7 +665,8 @@ local function Root()
 end
 local root = Root()
 ka.FillMenu(root, "Red Rex", info)
-check(#root.buttons == 1 and root.buttons[1].text == "Put on the Raven Food list", "unlisted: one entry to add")
+check(#root.buttons == 2 and root.buttons[1].text == "Put on the Raven Food list" and root.buttons[2].text == "Put a bounty on them",
+  "unlisted: add, or put a bounty on them")
 local popupsBefore = #a.popups
 root.buttons[1].fn()
 local rex = ka:Entry("Red Rex")
@@ -674,7 +677,8 @@ local bRex = kb:Entry("Red Rex")
 check(bRex and bRex.class == "WARRIOR" and bRex.race == 2 and bRex.level == 58, "and shared with the guild")
 root = Root()
 ka.FillMenu(root, "Red Rex")
-check(#root.buttons == 2 and root.buttons[2].text == "Take off the Raven Food list", "listed: edit and remove")
+check(#root.buttons == 3 and root.buttons[2].text == "Take off the Raven Food list" and root.buttons[3].text == "Put a bounty on them",
+  "listed: edit, remove, or put a bounty on them")
 root.buttons[1].fn()
 local shown = a.popups[#a.popups]
 check(shown and shown.which == "RAVENQUILL_RABENFUTTER_NOTE" and shown.arg1 == "Red Rex", "edit asks for the note")
@@ -691,6 +695,19 @@ check(ka.PageView.Who(ka:Entry("Red Rex")) == "Ork Krieger" and ka.PageView.Leve
   and ka.PageView.Level({}) == "?", "the page shows race, class and level")
 root.buttons[2].fn()
 check(not ka:IsListed("Red Rex"), "remove works")
+local bountyRoot = Root()
+ka.FillMenu(bountyRoot, "Menu Mike", { class = "ROGUE", level = 55 })
+local menuPopups = #a.popups
+bountyRoot.buttons[2].fn()
+check(ka:Bounty("Menu Mike") and ka:Entry("Menu Mike").class == "ROGUE" and ka:Entry("Menu Mike").level == 55
+  and a.printedMatch("Anna Stone put a bounty on Menu Mike: 1 blood penny.") and #a.popups == menuPopups,
+  "the menu puts a bounty on a player right away, listing them too")
+sched:advance(30)
+check(kb:Bounty("Menu Mike"), "and the guild gets it")
+bountyRoot = Root()
+ka.FillMenu(bountyRoot, "Menu Mike")
+check(#bountyRoot.buttons == 2 and bountyRoot.buttons[2].text == "Take off the Raven Food list",
+  "with a bounty open the menu offers no second one")
 box.text = "Name From Box"
 ka.popups.AcceptName({ editBox = box })
 check(a.popups[#a.popups].arg1 == "Name From Box", "the add button asks for a name, then for the note")
@@ -702,14 +719,28 @@ if okBuild and parent.list then
   parent:Show()
   check(parent.list.data and parent.list.data[1] and parent.list.data[1].t >= parent.list.data[#parent.list.data].t, "newest entries first")
   check(parent.note:GetText() == ka.L.PAGE_HINT, "hint under a non-empty list")
-  check(parent.toggle and parent.toggle:GetText() == "Bounty hunters" and not parent.hunters:IsShown(),
-    "a button switches to the bounty hunters")
-  parent.toggle:GetScript("OnClick")(parent.toggle)
-  check(parent.hunters:IsShown() and not parent.list:IsShown() and not parent.add:IsShown()
-    and parent.hunters.data[1].key == "Anna Stone" and parent.toggle:GetText() == "Raven Food list"
-    and parent.note:GetText() == ka.L.HUNTERS_HINT, "the hunters view: ranking, hint, and a button back to the list")
-  parent.toggle:GetScript("OnClick")(parent.toggle)
-  check(parent.list:IsShown() and not parent.hunters:IsShown() and parent.add:IsShown(), "and back")
+  local tabs = parent.tabs or {}
+  local function Press(tab) tab:GetScript("OnClick")(tab) end
+  check(tabs.list and tabs.bounties and tabs.hunters and tabs.list:GetText() == "Raven Food list"
+    and tabs.bounties:GetText() == "Open bounties" and tabs.hunters:GetText() == "Bounty hunters",
+    "three buttons switch between the list, the open bounties and the bounty hunters")
+  check(not tabs.list:IsEnabled() and tabs.bounties:IsEnabled() and tabs.hunters:IsEnabled()
+    and not parent.hunters:IsShown() and not parent.bounties:IsShown(), "the list shows first, its button pressed")
+  Press(tabs.hunters)
+  check(parent.hunters:IsShown() and not parent.list:IsShown() and not parent.add:IsShown() and not tabs.hunters:IsEnabled()
+    and parent.hunters.data[1].key == "Anna Stone" and parent.note:GetText() == ka.L.HUNTERS_HINT,
+    "the hunters view: ranking and hint")
+  Press(tabs.bounties)
+  local open = parent.bounties.data or {}
+  local allOpen = #open > 0
+  for _, row in ipairs(open) do allOpen = allOpen and ka:Bounty(row.key) ~= nil end
+  check(parent.bounties:IsShown() and not parent.hunters:IsShown() and not parent.list:IsShown() and not tabs.bounties:IsEnabled()
+    and allOpen and open[1].key == "Menu Mike" and parent.note:GetText() == ka.L.BOUNTIES_HINT,
+    "the open bounties view: only open bounties, newest first, with a hint how to claim them")
+  local cells = ka.PageView.BountyCells(open[1])
+  check(cells[1] == "Menu Mike" and cells[4] == "Anna Stone" and cells[5] == "30 d", "a row: name, level, race and class, set by, days left")
+  Press(tabs.list)
+  check(parent.list:IsShown() and not parent.hunters:IsShown() and not parent.bounties:IsShown() and parent.add:IsShown(), "and back")
 else
   Kit.skip("page", "the testkit frames can't build the scroll list")
 end
