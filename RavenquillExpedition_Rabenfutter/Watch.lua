@@ -47,6 +47,7 @@ local function SeenUnit(unit, how)
   if not GS.Bool(SafeCall(UnitIsPlayer, unit)) then return end
   local key = GS:UnitKey(unit)
   if not (key and K:IsListed(key)) then return end
+  K:SawAlive(key, unit)
   K:Learn(key, K.UnitInfo(unit))
   if K:Seen(key, how) then K:OfferFocus(key, unit) end
 end
@@ -114,6 +115,10 @@ function K.GUIDInfo(guid)
 end
 
 local VISIBLE = { "target", "focus", "mouseover", "targettarget" }
+local IN_SIGHT = { "target", "focus", "mouseover", "targettarget", "party1target", "party2target", "party3target",
+  "party4target" }
+for i = 1, C.NAMEPLATES do IN_SIGHT[#IN_SIGHT + 1] = "nameplate" .. i end
+K.IN_SIGHT = IN_SIGHT
 
 function K.UnitByGUID(guid)
   for _, unit in ipairs(VISIBLE) do

@@ -32,6 +32,11 @@ local function World(env, c)
   end
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Krieger", PRIEST = "Priester" }
   env.UnitIsPlayer = function(u) return u == "player" or c.units[u] ~= nil end
+  local playerDead = env.UnitIsDeadOrGhost
+  env.UnitIsDeadOrGhost = function(u)
+    if c.units[u] then return c.units[u].dead == true end
+    return playerDead and playerDead(u)
+  end
   env.UnitGUID = function(u)
     if u == "player" then return "Player-1-" .. c.name end
     if c.units[u] then return c.units[u].guid end
@@ -511,22 +516,16 @@ check(not late.printedMatch("bounty"), "caught-up bounties are not announced")
 check(#a.errors == 0 and #b.errors == 0 and #late.errors == 0, "no Lua errors")
 
 section("Hunting bounties and earning blood pennies")
-for _, cl in ipairs({ a, late }) do
-  cl.env.COMBATLOG_HONORGAIN = "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)"
-  cl.env.COMBATLOG_HONORGAIN_NO_RANK = "%s dies, honorable kill (Estimated Honor Points: %d)"
-end
-b.env.COMBATLOG_HONORGAIN = "%s stirbt (Ehrenhafter Sieg: %s). Ihr erhaltet %d Ehre."
-b.env.COMBATLOG_HONORGAIN_NO_RANK = "%s stirbt (Ehrenhafter Sieg). Ihr erhaltet %d Ehre."
-local function HK(cl, who, honor, ranked)
-  local text
-  if cl == b then
-    text = ranked == false and ("%s stirbt (Ehrenhafter Sieg). Ihr erhaltet %d Ehre."):format(who, honor)
-      or ("%s stirbt (Ehrenhafter Sieg: Späher). Ihr erhaltet %d Ehre."):format(who, honor)
-  else
-    text = ranked == false and ("%s dies, honorable kill (Estimated Honor Points: %d)"):format(who, honor)
-      or ("%s dies, honorable kill Rank: Scout (Estimated Honor Points: %d)"):format(who, honor)
-  end
+local function HK(cl, honor)
+  local text = cl == b and ("Ihr werdet mit %d Ehre belohnt."):format(honor) or ("You have been awarded %d honor points."):format(honor)
   cl.fire("CHAT_MSG_COMBAT_HONOR_GAIN", text)
+end
+local function Kill(cl, who, honor)
+  cl.units.target = { name = who }
+  cl.fire("PLAYER_TARGET_CHANGED")
+  cl.units.target.dead = true
+  HK(cl, honor)
+  cl.units.target = nil
 end
 local function Pennies(k, who) return (k:Hunter(who) or {}).pennies or 0 end
 local function Hunts(k, who) return (k:Hunter(who) or {}).hunts or 0 end
@@ -534,32 +533,34 @@ check(ka.HunterTitle(0) == nil and ka.HunterTitle(1) == "Tracker" and ka.HunterT
   and ka.HunterTitle(10) == "Bounty Hunter" and ka.HunterTitle(50) == "Raven of Retribution"
   and kb.HunterTitle(1) == "Spurenleser" and kb.HunterTitle(10) == "Kopfgeldjäger" and kb.HunterTitle(50) == "Rabe der Vergeltung",
   "titles after 1, 10 and 50 hunts, in English and German")
-HK(a, "Random Rick", 198)
-check(Pennies(ka, "Anna Stone") == 1 and Hunts(ka, "Anna Stone") == 0 and a.printedMatch("+1 blood penny for killing Random Rick. You have 1 blood penny."),
-  "an honorable kill in the open world earns 1 blood penny")
+HK(a, 198)
+check(Pennies(ka, "Anna Stone") == 1 and Hunts(ka, "Anna Stone") == 0
+  and a.printedMatch("+1 blood penny for an honorable kill. You have 1 blood penny."),
+  "honor from a kill in the open world earns 1 blood penny, though the game doesn't say who died")
 local purseSends = SentAbout("Anna Stone", "h", "Anna Stone")
-HK(a, "Random Rita", 150)
+HK(a, 150)
 check(SentAbout("Anna Stone", "h", "Anna Stone") == purseSends, "pennies from kills are not sent one by one")
 sched:advance(71)
 check(SentAbout("Anna Stone", "h", "Anna Stone") == purseSends + 1 and Pennies(kb, "Anna Stone") == 2,
   "but together a minute later, and the guild knows Anna's purse")
-HK(a, "Grey Greg", 0)
-check(Pennies(ka, "Anna Stone") == 2, "a kill worth no honor earns nothing")
+HK(a, 0)
+a.fire("CHAT_MSG_COMBAT_HONOR_GAIN", "something without a number")
+check(Pennies(ka, "Anna Stone") == 2, "no honor, no penny")
 a.instance = true
-HK(a, "Arena Ann", 200)
+HK(a, 200)
 a.instance = false
-check(Pennies(ka, "Anna Stone") == 2, "kills in battlegrounds and dungeons earn nothing")
-HK(a, "Rankless Ron", 120, false)
-check(Pennies(ka, "Anna Stone") == 3, "a player without a PvP rank counts too")
-HK(b, "Rankless Rolf", 80, false)
-check(Pennies(kb, "Bert Hill") == 1 and b.printedMatch("+1 Blut-Groschen für den Sieg über Rankless Rolf. Du hast 1 Blut-Groschen."),
+check(Pennies(ka, "Anna Stone") == 2, "honor in battlegrounds and dungeons earns nothing")
+HK(b, 80)
+check(Pennies(kb, "Bert Hill") == 1 and b.printedMatch("+1 Blut-Groschen für einen ehrenhaften Sieg. Du hast 1 Blut-Groschen."),
   "the German honor message works too")
 kb:SetBounty("Prey Paul", "ganks at the mine")
 sched:advance(30)
 check(ka:Bounty("Prey Paul") and kl:Bounty("Prey Paul"), "Anna and Dana know Bert's bounty")
-HK(a, "Prey Paul", 180)
-HK(late, "Prey Paul", 180)
-check(Pennies(ka, "Anna Stone") == 5 and Hunts(ka, "Anna Stone") == 1, "killing a bounty target: 1 penny for the kill and 1 for the bounty")
+local annaBefore = Pennies(ka, "Anna Stone")
+Kill(a, "Prey Paul", 180)
+Kill(late, "Prey Paul", 180)
+check(Pennies(ka, "Anna Stone") == annaBefore + 2 and Hunts(ka, "Anna Stone") == 1,
+  "honor while the bounty target lies dead in sight: 1 penny for the kill and 1 for the bounty")
 check(a.printedMatch("Anna Stone claimed the bounty on Prey Paul: 1 blood penny.") and a.printedMatch("Anna Stone earned the title Tracker."),
   "Anna hears about her claim and her new title")
 sched:advance(30)
@@ -569,20 +570,47 @@ check(Hunts(kl, "Dana Late") == 1 and Hunts(kb, "Dana Late") == 1 and Hunts(kb, 
   "everyone in the group who got honor for the kill gets the bounty, and the guild knows both hunts")
 check(not ka:Bounty("Prey Paul") and not kb:Bounty("Prey Paul") and kb:IsListed("Prey Paul") and kb:Entry("Prey Paul").hunted,
   "the bounty is done for everyone, the player stays on the list")
-HK(a, "Prey Paul", 90)
-check(Hunts(ka, "Anna Stone") == 1 and Pennies(ka, "Anna Stone") == 6, "killing them again: only the penny for the kill")
+annaBefore = Pennies(ka, "Anna Stone")
+Kill(a, "Prey Paul", 90)
+check(Hunts(ka, "Anna Stone") == 1 and Pennies(ka, "Anna Stone") == annaBefore + 1, "killing them again: only the penny for the kill")
 sched:advance(200)
-HK(b, "Prey Paul", 100)
+Kill(b, "Prey Paul", 100)
 check(Hunts(kb, "Bert Hill") == 0 and Pennies(kb, "Bert Hill") == 2, "minutes after the hunt the bounty can't be claimed any more")
 ka:SetBounty("Old Otto", "")
 ka:Store()["Old Otto"].bounty = a.env.time() - 31 * 86400
-HK(a, "Old Otto", 100)
+Kill(a, "Old Otto", 100)
 check(Hunts(ka, "Anna Stone") == 1, "a bounty that ran out can't be claimed")
+ka:SetBounty("Corpse Carl", "")
+sched:advance(400)
+a.units.target = { name = "Corpse Carl", dead = true }
+a.fire("PLAYER_TARGET_CHANGED")
+HK(a, 50)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == 1 and ka:Bounty("Corpse Carl"), "a bounty target only seen dead doesn't count")
+a.units.target = { name = "Corpse Carl" }
+a.fire("PLAYER_TARGET_CHANGED")
+HK(a, 50)
+check(Hunts(ka, "Anna Stone") == 1 and ka:Bounty("Corpse Carl"), "nor one still alive")
+a.units.target = nil
+sched:advance(301)
+a.units.target = { name = "Corpse Carl" }
+a.fire("PLAYER_TARGET_CHANGED")
+a.units.target.dead = true
+sched:advance(301)
+HK(a, 50)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == 1 and ka:Bounty("Corpse Carl"), "nor one last seen alive more than five minutes ago")
+a.units.nameplate4 = { name = "Corpse Carl" }
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
+a.units.nameplate4.dead = true
+HK(a, 50)
+a.units.nameplate4 = nil
+check(Hunts(ka, "Anna Stone") == 2 and not ka:Bounty("Corpse Carl"), "a bounty target dying on a nameplate counts")
 Die(a, "Prey Paul")
 check(BountyAsked(a), "after a hunt the next death can put a new bounty on them")
-for i = 1, 9 do
+for i = 1, 8 do
   ka:SetBounty("Prey" .. i, "")
-  HK(a, "Prey" .. i, 50)
+  Kill(a, "Prey" .. i, 50)
 end
 check(Hunts(ka, "Anna Stone") == 10 and a.printedMatch("Anna Stone earned the title Bounty Hunter."), "ten hunts: Bounty Hunter")
 check(ka:GuildStore("hunters")["Anna Stone"].hunts == 10, "the purse is kept in the saved variables")

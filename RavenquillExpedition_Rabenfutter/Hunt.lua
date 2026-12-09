@@ -3,8 +3,8 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local Plain = GS.Plain
 
-local C = { CLAIM_WINDOW = 120, SEND_AFTER = 60, LOGIN_DELAY = 40, LOGIN_JITTER = 20 }
-local H = { patterns = nil, due = false, sentT = nil }
+local C = { CLAIM_WINDOW = 120, SEND_AFTER = 60, LOGIN_DELAY = 40, LOGIN_JITTER = 20, ALIVE_FRESH = 300 }
+local H = { due = false, sentT = nil, alive = {} }
 K.hunt = H
 K.RANKS = { { 50, "RANK_RAVEN" }, { 10, "RANK_HUNTER" }, { 1, "RANK_TRACKER" } }
 
@@ -15,32 +15,15 @@ function K.HunterTitle(hunts)
   end
 end
 
-local function Pattern(format)
-  format = Plain(format, "string")
-  if not format or format == "" then return end
-  local escaped = format:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0")
-  local captures = escaped:gsub("%%s", "(.-)"):gsub("%%d", "(%%d+)")
-  return "^" .. captures .. "$"
+local function Dead(unit) return GS.Bool(GS.SafeCall(UnitIsDeadOrGhost, unit)) end
+
+function K:SawAlive(key, unit)
+  if not Dead(unit) then H.alive[key] = GetTime() end
 end
 
-local function Patterns()
-  if H.patterns then return H.patterns end
-  local list = {}
-  for _, format in ipairs({ COMBATLOG_HONORGAIN or false, COMBATLOG_HONORGAIN_NO_RANK or false }) do
-    local pattern = format and Pattern(format)
-    if pattern then list[#list + 1] = pattern end
-  end
-  if list[1] then H.patterns = list end
-  return list
-end
-
-function K.ParseHonor(text)
+function K.HonorAmount(text)
   text = Plain(text, "string")
-  if not text then return end
-  for _, pattern in ipairs(Patterns()) do
-    local found = { text:match(pattern) }
-    if found[1] then return GS:NormName(found[1]), tonumber(found[#found]) or 0 end
-  end
+  return text and tonumber(text:match("(%d+)")) or 0
 end
 
 local function Purses() return K:GuildStore("hunters") end
@@ -105,29 +88,24 @@ local function Claim(key, e, purse, old)
   K:SharePurse(key)
 end
 
-local function OpenWorldKill(text)
-  if GS:InInstance() then return end
-  local key, honor = K.ParseHonor(text)
-  if key and not GS:IsMe(key) then return key, honor > 0 end
+local function JustFell(key, unit)
+  local alive = H.alive[key]
+  return alive and GetTime() - alive <= C.ALIVE_FRESH and Dead(unit)
 end
 
-local function Reward(worthHonor, claim)
-  local pennies, hunts = 0, 0
-  if worthHonor then pennies = 1 end
-  if claim then pennies, hunts = pennies + K.C.BOUNTY_REWARD, 1 end
-  return pennies, hunts
+local function FallenBountyTarget()
+  for _, unit in ipairs(K.IN_SIGHT) do
+    local key = GS.Bool(GS.SafeCall(UnitIsPlayer, unit)) and GS:UnitKey(unit)
+    if key and not GS:IsMe(key) and Claimable(key, K:Entry(key)) and JustFell(key, unit) then return key end
+  end
 end
 
 function K:HonorKill(text)
-  local key, worthHonor = OpenWorldKill(text)
-  if not key then return end
-  local e = self:Entry(key)
-  local claim = Claimable(key, e)
-  local pennies, hunts = Reward(worthHonor, claim)
-  if pennies == 0 then return end
-  local purse, old = Earn(pennies, hunts)
-  if worthHonor then self:Print(L.PENNY_KILL:format(K.Pennies(1), key, K.Pennies(purse.pennies))) end
-  if claim then return Claim(key, e, purse, old) end
+  if GS:InInstance() or K.HonorAmount(text) <= 0 then return end
+  local key = FallenBountyTarget()
+  local purse, old = Earn(1 + (key and self.C.BOUNTY_REWARD or 0), key and 1 or 0)
+  self:Print(L.PENNY_KILL:format(K.Pennies(1), K.Pennies(purse.pennies)))
+  if key then return Claim(key, self:Entry(key), purse, old) end
   SendLater()
 end
 
