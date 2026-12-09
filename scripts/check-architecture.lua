@@ -383,6 +383,35 @@ if opts.update or not next(base.metrics) then
   print("baseline written: scripts/arch-baseline.lua")
 end
 
+local summaryPath = os.getenv("RQ_ARCH_SUMMARY")
+if summaryPath and summaryPath ~= "" then
+  local summaryLines = { "### Architecture scorecard", "" }
+  if worse[1] then
+    summaryLines[#summaryLines + 1] = "Worse than the baseline in `scripts/arch-baseline.lua`:"
+    summaryLines[#summaryLines + 1] = ""
+    summaryLines[#summaryLines + 1] = "| Metric | Baseline | Now | What it measures |"
+    summaryLines[#summaryLines + 1] = "|---|---:|---:|---|"
+    for _, name in ipairs(worse) do
+      local m = M[name]
+      summaryLines[#summaryLines + 1] = ("| `%s` | %s | %s | %s |"):format(name, fmt(base.metrics[name]), fmt(m.now), m.note)
+    end
+    for _, name in ipairs(worse) do
+      local where = M[name].where
+      if where and where[1] then
+        summaryLines[#summaryLines + 1] = ""
+        summaryLines[#summaryLines + 1] = ("`%s`:"):format(name)
+        for i = 1, math.min(#where, 10) do summaryLines[#summaryLines + 1] = "- `" .. where[i] .. "`" end
+      end
+    end
+  else
+    summaryLines[#summaryLines + 1] = ("All metrics at or better than the baseline%s."):format(improved[1] and " (improved: " .. table.concat(improved, ", ") .. ")" or "")
+  end
+  summaryLines[#summaryLines + 1] = ""
+  local summary = assert(io.open(summaryPath, "a"))
+  summary:write(table.concat(summaryLines, "\n"), "\n")
+  summary:close()
+end
+
 if worse[1] then
   print("ARCHITECTURE CHECK FAILED: worse than baseline: " .. table.concat(worse, ", "))
   if os.getenv("GITHUB_ACTIONS") then
