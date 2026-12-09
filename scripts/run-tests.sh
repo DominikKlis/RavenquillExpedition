@@ -40,6 +40,7 @@ if command -v luacheck >/dev/null 2>&1; then
   warnings="$(printf '%s\n' "$lc_out" | grep -cE ':[0-9]+:[0-9]+: \(W')"
   errors="$(printf '%s\n' "$lc_out" | grep -cE ':[0-9]+:[0-9]+: \((E[0-9]+|W0[0-9][0-9]|W1[0-9][0-9])\)')"
   echo "luacheck: $warnings warnings, $errors errors (syntax / undefined globals)"
+  printf '%s\n' "$lc_out" | grep -E ':[0-9]+:[0-9]+: \(W' | grep -vE ': \((W0[0-9][0-9]|W1[0-9][0-9])\)' | head -n 30
   if [ "$errors" -ne 0 ]; then
     printf '%s\n' "$lc_out" | grep -E ':[0-9]+:[0-9]+: \((E[0-9]+|W0[0-9][0-9]|W1[0-9][0-9])\)' | head -n 30
     status=1
