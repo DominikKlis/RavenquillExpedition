@@ -45,6 +45,12 @@ if command -v luacheck >/dev/null 2>&1; then
     printf '%s\n' "$lc_out" | grep -E ':[0-9]+:[0-9]+: \((E[0-9]+|W0[0-9][0-9]|W1[0-9][0-9])\)' | head -n 30
     status=1
   fi
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    printf '%s\n' "$lc_out" | sed -nE \
+      -e 's/^([^:]+):([0-9]+):([0-9]+): \(((E[0-9]+|W0[0-9][0-9]|W1[0-9][0-9]))\) (.*)$/::error file=\1,line=\2,col=\3,title=luacheck \4::\6/p' \
+      -e 't' \
+      -e 's/^([^:]+):([0-9]+):([0-9]+): \((W[0-9]+)\) (.*)$/::warning file=\1,line=\2,col=\3,title=luacheck \4::\5/p'
+  fi
   lc_args=(--luacheck "$warnings")
 else
   echo "luacheck: not installed (n/a)"

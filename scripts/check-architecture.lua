@@ -385,6 +385,9 @@ end
 
 if worse[1] then
   print("ARCHITECTURE CHECK FAILED: worse than baseline: " .. table.concat(worse, ", "))
+  if os.getenv("GITHUB_ACTIONS") then
+    print("::error title=Architecture check::worse than baseline: " .. table.concat(worse, ", "))
+  end
   os.exit(1)
 end
 print(("architecture check ok (%d improved%s)"):format(#improved, improved[1] and ": " .. table.concat(improved, ", ") or ""))
