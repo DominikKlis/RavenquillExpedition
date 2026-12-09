@@ -33,6 +33,7 @@ jobs:
           ref: refs/pull/${{ env.PR }}/head
           fetch-depth: 0
           persist-credentials: false
+          allow-unsafe-pr-checkout: true
       - name: Fetch main for the diff base
         run: git fetch --no-tags https://github.com/${{ github.repository }}.git main:refs/remotes/origin/main
       - name: Changed files
