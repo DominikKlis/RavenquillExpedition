@@ -159,7 +159,31 @@ Page.VIEWS = {
     update = Page.RenderBountyRow, rows = function() return K:OpenBounties() end, hint = "BOUNTIES_HINT", empty = "BOUNTIES_EMPTY" },
   { key = "hunters", label = "SHOW_HUNTERS", columns = Page.HUNTER_COLUMNS, create = Page.CreateHunterRow,
     update = Page.RenderHunterRow, rows = RankedHunters, hint = "HUNTERS_HINT", empty = "HUNTERS_EMPTY" },
+  { key = "info", label = "SHOW_INFO", info = true },
 }
+
+Page.INFO = { { "INFO_LIST_HEAD", "INFO_LIST" }, { "INFO_BOUNTY_HEAD", "INFO_BOUNTY" },
+  { "INFO_PENNIES_HEAD", "INFO_PENNIES" }, { "INFO_DEATH_HEAD", "INFO_DEATH" } }
+
+function Page.BuildInfo(parent)
+  local info = CreateFrame("Frame", nil, parent)
+  info:SetPoint("TOPLEFT", 8, -8)
+  info:SetPoint("RIGHT", parent, "RIGHT", -8, 0)
+  info:SetHeight(1)
+  local above
+  for _, part in ipairs(Page.INFO) do
+    local head = info:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    if above then head:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -16) else head:SetPoint("TOPLEFT") end
+    head:SetText(L[part[1]])
+    local body = info:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -6)
+    body:SetPoint("RIGHT", info, "RIGHT")
+    body:SetJustifyH("LEFT")
+    body:SetText(L[part[2]])
+    above = body
+  end
+  return info
+end
 
 local function Header(parent, columns)
   local head = CreateFrame("Frame", nil, parent)
@@ -243,14 +267,16 @@ function Page.FitLists(page)
   if type(h) ~= "number" or h <= 0 then return end
   local room = Page.BOTTOM_ROW + (page.tabsTemplated and 0 or Page.PLAIN_TABS_ROOM)
   local rows = math.max(1, math.floor((h - Page.LIST_TOP - room) / Page.ROW_H))
-  for _, view in ipairs(Page.VIEWS) do page[view.key]:Resize(Page.LIST_W, rows * Page.ROW_H) end
+  for _, view in ipairs(Page.VIEWS) do
+    if not view.info then page[view.key]:Resize(Page.LIST_W, rows * Page.ROW_H) end
+  end
 end
 
 function K:BuildPage(parent)
   parent.heads, parent.tabs = {}, {}
   for _, view in ipairs(Page.VIEWS) do
-    parent.heads[view.key] = Header(parent, view.columns)
-    parent[view.key] = List(parent, view)
+    parent.heads[view.key] = Header(parent, view.columns or {})
+    parent[view.key] = view.info and Page.BuildInfo(parent) or List(parent, view)
   end
   CreateTabs(parent)
   parent.note = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -286,6 +312,7 @@ function K:RenderPage()
     if on then current = view end
   end
   page.add:SetShown(current.key == "list")
+  if current.info then return page.note:SetText("") end
   local rows = current.rows()
   page[current.key]:SetData(rows)
   page.note:SetText(L[rows[1] and current.hint or current.empty])

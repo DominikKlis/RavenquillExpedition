@@ -800,6 +800,16 @@ if okBuild and parent.list then
   Press(tabs.list)
   check(parent.list:IsShown() and not parent.hunters:IsShown() and not parent.bounties:IsShown() and parent.add:IsShown()
     and SelectedTab(tabs) == "list", "and back")
+  Press(tabs.info)
+  check(tabs.info:GetText() == "How it works" and parent.info:IsShown() and not parent.list:IsShown()
+    and not parent.add:IsShown() and parent.note:GetText() == "" and tabs.info.selected and not tabs.list.selected,
+    "a fourth tab explains how it works")
+  local explained = true
+  for _, part in ipairs(ka.PageView.INFO) do
+    for _, k in ipairs(part) do explained = explained and type(ka.L[k]) == "string" and type(kb.L[k]) == "string" and ka.L[k] ~= kb.L[k] end
+  end
+  check(explained, "in English and German")
+  Press(tabs.list)
   local createFrame = a.env.CreateFrame
   a.env.CreateFrame = function(kind, name, at, template)
     if template == "PanelTabButtonTemplate" then error("no such template") end
