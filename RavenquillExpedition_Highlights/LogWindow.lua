@@ -8,8 +8,7 @@ local win, refreshArmed
 local views = {}
 local WINDOW_NAV, PAGE_LOG = { 34, 14, reserve = 57, rule = 41, size = 13 }, { 4, -2, -4, 30 }
 local SHADOW_RINGS, SHADOW_ALPHA = 10, 0.4
-local INK_DARK, INK_FADED = { 0.04, 0.03, 0.02 }, { 0.663, 0.58, 0.455 }
-local GRAIN_ALPHA = 0.5
+local INK_DARK, INK_FADED = { 0.04, 0.03, 0.02 }, { 0.50, 0.36, 0.24 }
 local BOX = { outer = 2, inner = 1, gap = 3, hover = 0.08 }
 local BOX_EDGES = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT", tall = true },
   { "TOPRIGHT", "BOTTOMRIGHT", tall = true } }
@@ -97,29 +96,53 @@ function H.InkLayer(f, paper)
   return layer
 end
 
-local function FileOK(path)
-  if type(GetFileIDFromPath) ~= "function" then return true end
-  local ok, id = pcall(GetFileIDFromPath, path)
-  return ok and GS.Plain(id) ~= nil
-end
-
-function H.PaperSheet(paper)
-  local base = paper:CreateTexture(nil, "BACKGROUND", nil, -8)
-  base:SetAllPoints()
-  base:SetColorTexture(H.PAPER[1], H.PAPER[2], H.PAPER[3], 1)
-  local grain = paper:CreateTexture(nil, "BACKGROUND", nil, -7)
-  grain:SetAllPoints()
-  local loaded = FileOK(H.PARCHMENT) and grain:SetTexture(H.PARCHMENT) ~= false
-  local crop = H.PARCHMENT_CROP
-  if loaded then
-    grain:SetTexCoord(crop[1], crop[2], crop[3], crop[4])
-    grain:SetAlpha(GRAIN_ALPHA)
+do
+  local function AddonPresent(name)
+    local api = C_AddOns or {}
+    if GS.Plain(GS.SafeCall(api.IsAddOnLoaded or IsAddOnLoaded, name)) then return true end
+    local ok, _, title, _, _, reason = pcall(api.GetAddOnInfo or GetAddOnInfo, name)
+    return ok and GS.Plain(title) ~= nil and GS.Plain(reason) ~= "MISSING"
   end
-  grain:SetShown(loaded)
-  local vignette = paper:CreateTexture(nil, "BACKGROUND", nil, -6)
-  vignette:SetAllPoints()
-  vignette:SetShown(vignette:SetTexture(H.VIGNETTE) ~= false)
-  paper.parchment = { base = base, texture = grain, vignette = vignette, source = loaded and "texture" or "color" }
+
+  local function SliceScale()
+    local ok, _, h = pcall(GetPhysicalScreenSize)
+    h = ok and GS.Plain(h, "number")
+    return h and h > 0 and (768 / h) or 1
+  end
+
+  local function ApplySlice(tex, owner, slice)
+    if not (slice and tex.SetTextureSliceMargins and tex.SetTextureSliceMode) then return end
+    local m = slice.margin
+    tex:SetTextureSliceMargins(m, m, m, m)
+    tex:SetTextureSliceMode(1)
+    local px = SliceScale()
+    if tex.SetScale then tex:SetScale(px) end
+    local eff = tex.GetEffectiveScale and GS.Plain(tex:GetEffectiveScale(), "number")
+    local o = eff and eff > 0 and (slice.offset * px / eff) or slice.offset
+    tex:ClearAllPoints()
+    tex:SetPoint("TOPLEFT", owner, "TOPLEFT", -o, o)
+    tex:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", o, -o)
+  end
+
+  function H.PaperSheet(paper)
+    local base = paper:CreateTexture(nil, "BACKGROUND", nil, -8)
+    base:SetAllPoints()
+    base:SetColorTexture(H.PAPER[1], H.PAPER[2], H.PAPER[3], 1)
+    local grain = paper:CreateTexture(nil, "BACKGROUND", nil, -7)
+    grain:SetAllPoints()
+    local loaded, update = AddonPresent(H.PARCHMENT_ADDON) and grain:SetTexture(H.PARCHMENT) ~= false, nil
+    if loaded then
+      grain:SetTexCoord(0, 1, 0, 1)
+      update = function() ApplySlice(grain, paper, H.PARCHMENT_SLICE) end
+      update()
+    end
+    base:SetShown(not loaded)
+    grain:SetShown(loaded)
+    local vignette = paper:CreateTexture(nil, "BACKGROUND", nil, -6)
+    vignette:SetAllPoints()
+    vignette:SetShown(not loaded and vignette:SetTexture(H.VIGNETTE) ~= false)
+    paper.parchment = { base = base, texture = grain, vignette = vignette, update = update, source = loaded and "texture" or "color" }
+  end
 end
 
 local function FooterRule(host, nav)
@@ -194,8 +217,8 @@ local function Chrome(f)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  Shadow(f)
   H.PaperSheet(f)
+  if f.parchment.source ~= "texture" then Shadow(f) end
   tinsert(UISpecialFrames, "RavenquillExpeditionHighlightsFrame")
 end
 
@@ -216,7 +239,7 @@ end
 
 local function CloseMark(f)
   local close = H.InkButton(f.inkLayer, "×", 22)
-  close:SetPoint("TOPRIGHT", -12, -6)
+  close:SetPoint("TOPRIGHT", -16, -8)
   close:SetScript("OnClick", function() f:Hide() end)
   f.close = close
 end
@@ -357,6 +380,7 @@ function H:OpenLog(view)
 end
 
 local function OpenPaper(view)
+  if view.parchment and view.parchment.update then view.parchment.update() end
   view.issueDay = nil
   H:Refresh()
 end

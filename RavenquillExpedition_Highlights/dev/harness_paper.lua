@@ -3,7 +3,6 @@ local NK = dofile(DEV .. "newskit.lua")
 local Kit, Layout, At, E = NK.Kit, NK.Layout, NK.At, NK.E
 local check = Kit.check
 
-local ART = { left = 0.02, right = 0.58, top = 0.02, bottom = 0.65 }
 local SPEC = { side = 34, mainW = 560, col = 269, gap = 22, sideW = 250, sidePad = 18, icon = 110, colGap = 18, mastW = 232,
   mastH = 58, small = 0.75 }
 
@@ -11,10 +10,15 @@ local function LayoutClient(name, locale, extra)
   return NK.Client(name, locale, function(env, c)
     Layout.Install(c)
     Layout.Pin(env.UIParent, 0, 0, 1920, 1080)
+    env.GetPhysicalScreenSize = function() return 1920, 1080 end
     c.frameMethods.SetDesaturated = function(s, on) s._desaturated = on end
     c.frameMethods.SetVertexColor = function(s, r, g, b) s._tint = { r, g, b } end
     c.frameMethods.SetTextColor = function(s, r, g, b) s._ink = { r, g, b } end
     c.frameMethods.SetJustifyH = function(s, j) s._justify = j end
+    c.frameMethods.SetTextureSliceMargins = function(s, l, t, r, b) s._margins = { l, t, r, b } end
+    c.frameMethods.SetTextureSliceMode = function(s, m) s._sliceMode = m end
+    c.frameMethods.SetScale = function(s, v) s._scale = v end
+    c.frameMethods.GetEffectiveScale = function(s) return s._scale or 1 end
     if extra then extra(env, c) end
   end)
 end
@@ -77,34 +81,55 @@ local function TextsOff(c, paper, rect)
   return off
 end
 
-local function CropInsideArt(tc)
-  return tc and tc[1] >= ART.left and tc[2] <= ART.right and tc[3] >= ART.top and tc[4] <= ART.bottom and tc[1] < tc[2]
-    and tc[3] < tc[4]
+local function BleedsOutside(outer, inner)
+  return outer and inner and outer.left < inner.left and outer.right > inner.right and outer.top > inner.top
+    and outer.bottom < inner.bottom
 end
 
-Kit.section("Paper: an opaque paper-coloured base covers the whole page, under every text, with a light vignette over the grain")
+local function ShadowSides(c, f)
+  local fr, sides = R(f), {}
+  for _, r in ipairs(c.regions) do
+    local col, rect = r._color, r._type == "Texture" and r._parent == f and R(r)
+    if rect and col and col[1] == 0 and col[2] == 0 and col[3] == 0 and col[4] < 1 then
+      if rect.right <= fr.left then sides.left = true end
+      if rect.left >= fr.right then sides.right = true end
+      if rect.bottom >= fr.top then sides.top = true end
+      if rect.top <= fr.bottom then sides.bottom = true end
+    end
+  end
+  return sides.left and sides.right and sides.top and sides.bottom
+end
+
+Kit.section("Paper: DialogueUI parchment fills the sheet as a tiled 9-slice under every text")
 do
-  local c, _, paper = Busy()
-  local base, rect = OpaqueBase(c, paper)
-  check(base ~= nil and Same(base._color, c.H.PAPER), "the page has an opaque base in the paper colour, the size of the whole page")
+  local c, f, paper = Busy()
+  local grain = Grain(c, f, c.H.PARCHMENT)
+  local rect = grain and R(grain)
+  local slice = c.H.PARCHMENT_SLICE
+  check(grain ~= nil and grain._margins and grain._margins[1] == slice.margin and grain._sliceMode == 1,
+    "the sheet uses DialogueUI's parchment texture as a tiled 9-slice")
+  check(BleedsOutside(rect, R(f)), "the 9-sliced parchment extends outside the frame for its drop shadow")
   local texts = Layout.Texts(c, paper)
-  local off = base and TextsOff(c, paper, rect) or { "no base" }
-  check(#texts >= 16 and #off == 0, "all " .. #texts .. " text regions sit on that base (" .. (off[1] or "none off") .. ")")
-  local grain = Grain(c, paper, c.H.PARCHMENT)
-  check(grain and CropInsideArt(grain._tc) and (grain._alpha or 1) < 1 and grain._sublevel > base._sublevel,
-    "the parchment art is cropped to its clean middle, translucent, drawn over the base")
-  local vignette = Grain(c, paper, c.H.VIGNETTE)
-  check(vignette and vignette._sublevel > grain._sublevel and Layout.Inside(R(vignette), R(paper))
-    and Layout.Inside(R(paper), R(vignette)), "the vignette lies over the grain and covers the whole page")
+  local off = rect and TextsOff(c, paper, rect) or { "no parchment" }
+  check(#texts >= 16 and #off == 0, "all " .. #texts .. " text regions sit on the parchment (" .. (off[1] or "none off") .. ")")
+  check(paper.parchment == f.parchment and #PaperTextures(c, paper) == 0 and not f.parchment.base:IsShown()
+    and not f.parchment.vignette:IsShown(), "no duplicate clipped background, solid beige base or rectangular vignette covers the parchment")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
-Kit.section("Paper: without the parchment file the page is still fully paper-coloured")
+Kit.section("Paper: without DialogueUI the sheet falls back to the paper-coloured base, vignette and shadow")
 do
-  local c, _, paper = Busy("Tamo Eichengrund", "deDE", function(env) env.GetFileIDFromPath = function() return nil end end)
-  local base, rect = OpaqueBase(c, paper)
-  check(base ~= nil and #TextsOff(c, paper, rect) == 0 and not Grain(c, paper, c.H.PARCHMENT),
-    "a missing parchment file leaves the plain paper base, no grain")
+  local c, f, paper = Busy("Tamo Eichengrund", "deDE", function(env)
+    env.C_AddOns.IsAddOnLoaded = function() return false end
+    env.C_AddOns.GetAddOnInfo = function() return nil, nil, nil, nil, "MISSING" end
+  end)
+  local base, rect = OpaqueBase(c, f)
+  check(base ~= nil and Same(base._color, c.H.PAPER) and #TextsOff(c, paper, rect) == 0 and not Grain(c, f, c.H.PARCHMENT),
+    "without DialogueUI the plain paper base covers all texts, no parchment grain")
+  local vignette = Grain(c, f, c.H.VIGNETTE)
+  check(vignette ~= nil and vignette._sublevel > base._sublevel and Layout.Inside(R(vignette), R(f))
+    and Layout.Inside(R(f), R(vignette)), "the fallback draws the vignette over the paper base")
+  check(ShadowSides(c, f), "the fallback draws translucent black shadow strips outside all four sides")
   check(paper.parchment.source == "color", "the smoke test sees the colour source")
 end
 
@@ -561,20 +586,6 @@ local function InkClient()
   return c, templates
 end
 
-local function ShadowSides(c, f)
-  local fr, sides = R(f), {}
-  for _, r in ipairs(c.regions) do
-    local col, rect = r._color, r._type == "Texture" and r._parent == f and R(r)
-    if rect and col and col[1] == 0 and col[2] == 0 and col[3] == 0 and col[4] < 1 then
-      if rect.right <= fr.left then sides.left = true end
-      if rect.left >= fr.right then sides.right = true end
-      if rect.bottom >= fr.top then sides.top = true end
-      if rect.top <= fr.bottom then sides.bottom = true end
-    end
-  end
-  return sides.left and sides.right and sides.top and sides.bottom
-end
-
 local function Darker(a, b) return a[1] + a[2] + a[3] < b[1] + b[2] + b[3] end
 
 local function InkFooter(f)
@@ -604,9 +615,10 @@ do
   local fr, pr = R(f), R(f.paper)
   check(templates[f] == false and not rawget(f, "NineSlice") and not rawget(f, "CloseButton") and not rawget(f, "portrait"),
     "the window is a plain frame: no template, no portrait, no title bar")
-  check(OpaqueBase(c, f) ~= nil and pr.left == fr.left and pr.right == fr.right and pr.top == fr.top and pr.bottom == fr.bottom,
-    "the whole window is paper: its own paper base and the newspaper cover it edge to edge")
-  check(ShadowSides(c, f), "translucent black shadow strips lie outside the sheet on all four sides")
+  local grain = Grain(c, f, c.H.PARCHMENT)
+  check(grain ~= nil and pr.left == fr.left and pr.right == fr.right and pr.top == fr.top and pr.bottom == fr.bottom,
+    "the whole window is paper: its parchment background and the newspaper cover it edge to edge")
+  check(BleedsOutside(R(grain), fr), "the parchment drop shadow extends outside the sheet on all four sides")
   local inUI = false
   for _, name in ipairs(c.env.UISpecialFrames) do inUI = inUI or name == "RavenquillExpeditionHighlightsFrame" end
   check(inUI and rawget(f, "_scripts").OnDragStart ~= nil, "Esc closes the sheet and it can be dragged")
