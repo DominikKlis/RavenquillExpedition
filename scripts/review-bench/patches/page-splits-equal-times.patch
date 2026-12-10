@@ -1,0 +1,12 @@
+diff --git a/RavenquillExpedition_Rabenfutter/Rabenfutter.lua b/RavenquillExpedition_Rabenfutter/Rabenfutter.lua
+index 8060a7b..30cb297 100644
+--- a/RavenquillExpedition_Rabenfutter/Rabenfutter.lua
++++ b/RavenquillExpedition_Rabenfutter/Rabenfutter.lua
+@@ -166,7 +166,6 @@ function K:Since(since, limit)
+     return a.key < b.key
+   end)
+   local keep = math.min(#out, limit)
+-  while out[keep + 1] and out[keep + 1].e.t == out[keep].e.t do keep = keep + 1 end
+   local more = #out > keep
+   for i = #out, keep + 1, -1 do out[i] = nil end
+   return out, more

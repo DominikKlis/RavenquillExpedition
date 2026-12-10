@@ -1,0 +1,22 @@
+diff --git a/RavenquillExpedition_Rabenfutter/Sync.lua b/RavenquillExpedition_Rabenfutter/Sync.lua
+index a59a348..6f0afd0 100644
+--- a/RavenquillExpedition_Rabenfutter/Sync.lua
++++ b/RavenquillExpedition_Rabenfutter/Sync.lua
+@@ -3,7 +3,7 @@ local K = ns.K
+ local GS = RavenquillExpedition
+ 
+ local C = { ASK_DELAY = 15, ASK_JITTER = 20, ASK_WAIT = 180, NEXT_PAGE = 5, ANSWER_MIN = 3, ANSWER_JITTER = 20,
+-  MARGIN = 300, PAGE = 40, RETRY = 60 }
++  PAGE = 40, RETRY = 60 }
+ K.SyncC = C
+ local MAX_T = 2147483647
+ 
+@@ -66,7 +66,7 @@ local function Ask(since)
+   S.wantAsk = nil
+   local ask = { at = GS:Now(), heard = GetTime() }
+   S.ask = ask
+-  if not since then since = math.max(0, (tonumber(State().upto) or 0) - C.MARGIN) end
++  if not since then since = tonumber(State().upto) or 0 end
+   ch:Send("ask", { since = since }, { onResult = function(status)
+     if S.ask ~= ask then return end
+     if status == "dropped" then S.ask, S.wantAsk = nil, true return end

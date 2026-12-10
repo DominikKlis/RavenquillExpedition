@@ -1,0 +1,48 @@
+name: Review bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: Case ids separated by spaces (empty runs all)
+        required: false
+        default: ""
+
+concurrency:
+  group: review-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch pull request heads, the cases point at some of them
+        run: git fetch --no-tags https://github.com/${{ github.repository }}.git '+refs/pull/*/head:refs/remotes/pull/*'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Run the review workflow's prompt on every case
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CASES: ${{ inputs.cases }}
+        run: |
+          python3 scripts/review-bench/run.py $CASES \
+            --source "$GITHUB_WORKSPACE" \
+            --work "$RUNNER_TEMP/bench" \
+            --out "$RUNNER_TEMP/bench-out" \
+            --label "${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-bench-${{ github.run_id }}
+          path: ${{ runner.temp }}/bench-out
