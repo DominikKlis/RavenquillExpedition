@@ -18,7 +18,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.draft == false &&
-       contains(fromJSON('["DominikKlis", "kevsasse"]'), github.event.pull_request.user.login))
+       contains(fromJSON('["DominikKlis", "kevsasse", "PaleoPietn"]'), github.event.pull_request.user.login))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
