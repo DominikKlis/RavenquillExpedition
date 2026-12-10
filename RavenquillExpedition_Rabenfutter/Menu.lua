@@ -87,10 +87,11 @@ function K.FillMenu(root, key, info)
   root:CreateDivider()
   if not K:IsListed(key) then
     root:CreateButton(L.MENU_ADD, function() K:Mark(key, "", info) end)
-    return
+  else
+    root:CreateButton(L.MENU_EDIT, function() K:AskNote(key, info) end)
+    root:CreateButton(L.MENU_REMOVE, function() K:Unmark(key) end)
   end
-  root:CreateButton(L.MENU_EDIT, function() K:AskNote(key, info) end)
-  root:CreateButton(L.MENU_REMOVE, function() K:Unmark(key) end)
+  if not K:Bounty(key) then root:CreateButton(L.LINK_BOUNTY, function() K:SetBounty(key, "", info) end) end
 end
 
 local function ExtendMenu(_, root, context)

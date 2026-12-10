@@ -12,6 +12,8 @@ K.channel = ch
 ch:Define("e", { fields = { { "who", "key" }, { "by", "key" }, { "t", "time" }, { "on", "flag" },
   { "class", "class", opt = true }, { "race", "int", 1, K.C.RACE_MAX, opt = true },
   { "level", "int", 1, K.C.LEVEL_MAX, opt = true }, { "re", "key", opt = true }, { "note", "text", K.C.NOTE_MAX } } })
+ch:Define("b", { fields = { { "who", "key" }, { "setter", "key" }, { "at", "time" }, { "hunted", "time", opt = true },
+  { "re", "key", opt = true } } })
 ch:Define("ask", { fields = { { "since", "int", 0, MAX_T } } })
 ch:Define("done", { fields = { { "re", "key" }, { "n", "int", 0, 1000 }, { "upto", "int", 0, MAX_T } } })
 
@@ -23,6 +25,13 @@ local function State() return K:GuildStore("sync") end
 local function Message(key, e, re)
   return { who = key, by = e.by, t = e.t, on = e.on, class = e.class, race = e.race, level = e.level, re = re,
     note = e.note or "" }
+end
+
+local function SendEntry(key, e, re, onResult)
+  ch:Send("e", Message(key, e, re), { onResult = function(status)
+    if status ~= "delivered" or not (e.bounty and e.bountyBy) then return onResult(status) end
+    ch:Send("b", { who = key, setter = e.bountyBy, at = e.bounty, hunted = e.hunted, re = re }, { onResult = onResult })
+  end })
 end
 
 local function NextPending()
@@ -38,12 +47,12 @@ local function Flush()
   local key, e = NextPending()
   if not key then return end
   S.sending = true
-  ch:Send("e", Message(key, e), { onResult = function(status)
+  SendEntry(key, e, nil, function(status)
     S.sending = false
     if status ~= "delivered" then return end
     if K:Store()[key] == e then S.pending[key] = nil end
     Flush()
-  end })
+  end)
 end
 
 function K:Share(key)
@@ -99,9 +108,9 @@ Step = function(target, a)
   a.i = a.i + 1
   local item = a.list[a.i]
   if not item then return Finish(target, a) end
-  ch:Send("e", Message(item.key, item.e, target), { onResult = function(status)
+  SendEntry(item.key, item.e, target, function(status)
     if status == "dropped" then S.answers[target] = nil else Step(target, a) end
-  end })
+  end)
 end
 
 local function Answer(target, a)
@@ -126,6 +135,12 @@ ch:On("e", function(sender, m)
   if m.re then HeardAnswer(m.re, sender) elseif m.by ~= sender then return end
   local _, added = K:Apply(m.who, m)
   if added and not m.re then Announce(sender, m) end
+end)
+
+ch:On("b", function(sender, m)
+  if m.re then HeardAnswer(m.re, sender) end
+  local kind = K:ApplyBounty(m.who, m.at, m.setter, m.hunted)
+  if kind == "new" and not (m.hunted or m.re) and K.settings.announce then K:GuildBounty(m.setter, m.who) end
 end)
 
 ch:On("done", function(sender, m)
