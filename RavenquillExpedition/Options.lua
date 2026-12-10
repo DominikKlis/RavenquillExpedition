@@ -27,10 +27,10 @@ function ns.Fill(parent, layer, r, g, b, a)
   return t
 end
 
-function ns.Rule(parent, anchor, y)
+function ns.Rule(parent, x, y)
   local t = parent:CreateTexture(nil, "ARTWORK")
   t:SetHeight(1)
-  t:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, y)
+  t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
   t:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
   t:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.25)
   return t
