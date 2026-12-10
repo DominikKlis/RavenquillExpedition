@@ -72,6 +72,9 @@ local function World(env, c)
   env.Enum = env.Enum or {}
   env.Enum.TooltipDataType = { Item = 0, Unit = 2 }
   env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) c.tipHooks[#c.tipHooks + 1] = { kind = kind, fn = fn } end }
+  env.PanelTemplates_TabResize = function(tab) tab._resized = true end
+  env.PanelTemplates_SelectTab = function(tab) tab._look = "selected" end
+  env.PanelTemplates_DeselectTab = function(tab) tab._look = "open" end
 end
 
 local function Opts(locale, seed)
@@ -750,8 +753,19 @@ ka.popups.AcceptName({ editBox = box })
 check(a.popups[#a.popups].arg1 == "Name From Box", "the add button asks for a name, then for the note")
 
 section("Page in /rq")
-local parent = a.env.CreateFrame("Frame")
+local overviewWindow = a.env.CreateFrame("Frame", nil, a.env.UIParent)
+local parent = a.env.CreateFrame("Frame", nil, a.env.CreateFrame("Frame", nil, overviewWindow))
+a.frameMethods.SetPoint = function(f, point, rel, relPoint, x, y) f._anchor = { point, rel, relPoint, x, y } end
 local okBuild = pcall(ka.BuildPage, ka, parent)
+a.frameMethods.SetPoint = nil
+local function SelectedTab(tabs)
+  local on, looks = {}, {}
+  for _, view in ipairs({ "list", "bounties", "hunters" }) do
+    if tabs[view].selected then on[#on + 1] = view end
+    looks[#looks + 1] = view .. "=" .. tostring(tabs[view]._look)
+  end
+  return #on == 1 and tabs[on[1]]._look == "selected" and on[1] or nil, table.concat(looks, " ")
+end
 if okBuild and parent.list then
   parent:Show()
   check(parent.list.data and parent.list.data[1] and parent.list.data[1].t >= parent.list.data[#parent.list.data].t, "newest entries first")
@@ -760,24 +774,48 @@ if okBuild and parent.list then
   local function Press(tab) tab:GetScript("OnClick")(tab) end
   check(tabs.list and tabs.bounties and tabs.hunters and tabs.list:GetText() == "Raven Food list"
     and tabs.bounties:GetText() == "Open bounties" and tabs.hunters:GetText() == "Bounty hunters",
-    "three buttons switch between the list, the open bounties and the bounty hunters")
-  check(not tabs.list:IsEnabled() and tabs.bounties:IsEnabled() and tabs.hunters:IsEnabled()
-    and not parent.hunters:IsShown() and not parent.bounties:IsShown(), "the list shows first, its button pressed")
+    "three tabs switch between the list, the open bounties and the bounty hunters")
+  check(parent.tabsTemplated and tabs.list._resized and tabs.hunters._resized and tabs.list._name == "RavenquillExpeditionRabenfutterTab1",
+    "they are Blizzard's panel tabs, sized to their labels")
+  local anchor = tabs.list._anchor or {}
+  local second = tabs.bounties._anchor or {}
+  check(anchor[1] == "TOPLEFT" and anchor[2] == overviewWindow and anchor[3] == "BOTTOMLEFT"
+    and second[1] == "LEFT" and second[2] == tabs.list and second[3] == "RIGHT",
+    "they hang under the /rq window's bottom edge, side by side, like a Blizzard window's tabs")
+  local look, looks = SelectedTab(tabs)
+  check(look == "list" and tabs.bounties._look == "open" and tabs.hunters._look == "open"
+    and not parent.hunters:IsShown() and not parent.bounties:IsShown(), "the list shows first, its tab selected (" .. looks .. ")")
   Press(tabs.hunters)
-  check(parent.hunters:IsShown() and not parent.list:IsShown() and not parent.add:IsShown() and not tabs.hunters:IsEnabled()
+  check(parent.hunters:IsShown() and not parent.list:IsShown() and not parent.add:IsShown() and SelectedTab(tabs) == "hunters"
     and parent.hunters.data[1].key == "Anna Stone" and parent.note:GetText() == ka.L.HUNTERS_HINT,
     "the hunters view: ranking and hint")
   Press(tabs.bounties)
   local open = parent.bounties.data or {}
   local allOpen = #open > 0
   for _, row in ipairs(open) do allOpen = allOpen and ka:Bounty(row.key) ~= nil end
-  check(parent.bounties:IsShown() and not parent.hunters:IsShown() and not parent.list:IsShown() and not tabs.bounties:IsEnabled()
+  check(parent.bounties:IsShown() and not parent.hunters:IsShown() and not parent.list:IsShown() and SelectedTab(tabs) == "bounties"
     and allOpen and open[1].key == "Menu Mike" and parent.note:GetText() == ka.L.BOUNTIES_HINT,
     "the open bounties view: only open bounties, newest first, with a hint how to claim them")
   local cells = ka.PageView.BountyCells(open[1])
   check(cells[1] == "Menu Mike" and cells[4] == "Anna Stone" and cells[5] == "30 d", "a row: name, level, race and class, set by, days left")
   Press(tabs.list)
-  check(parent.list:IsShown() and not parent.hunters:IsShown() and not parent.bounties:IsShown() and parent.add:IsShown(), "and back")
+  check(parent.list:IsShown() and not parent.hunters:IsShown() and not parent.bounties:IsShown() and parent.add:IsShown()
+    and SelectedTab(tabs) == "list", "and back")
+  local createFrame = a.env.CreateFrame
+  a.env.CreateFrame = function(kind, name, at, template)
+    if template == "PanelTabButtonTemplate" then error("no such template") end
+    return createFrame(kind, name, at, template)
+  end
+  local plain = createFrame("Frame")
+  local okPlain = pcall(ka.BuildPage, ka, plain)
+  a.env.CreateFrame = createFrame
+  plain:Show()
+  local plainTabs = plain.tabs or {}
+  check(okPlain and not plain.tabsTemplated and plainTabs.list and plainTabs.list:GetText() == "Raven Food list"
+    and plainTabs.list.selected and not plainTabs.hunters.selected, "without the tab template: plain buttons, the list's lit")
+  if plainTabs.hunters then Press(plainTabs.hunters) end
+  check(plain.hunters:IsShown() and plainTabs.hunters.selected and not plainTabs.list.selected, "and they switch views too")
+  ka.page = parent
 else
   Kit.skip("page", "the testkit frames can't build the scroll list")
 end

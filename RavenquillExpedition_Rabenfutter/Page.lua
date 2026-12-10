@@ -177,27 +177,74 @@ local function List(parent, view)
   return list
 end
 
-local function Tab(parent, view, previous)
-  local tab = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  tab:SetSize(Page.TAB_W, 22)
-  if previous then tab:SetPoint("LEFT", previous, "RIGHT", 4, 0) else tab:SetPoint("BOTTOMLEFT", 8, 4) end
-  tab:SetText(L[view.label])
-  tab:SetScript("OnClick", function()
-    parent.view = view.key
-    GS:Call(K.RenderPage, K)
-  end)
-  return tab
+local function OverviewWindow(page)
+  local frame, up = page, page:GetParent()
+  while up and up ~= UIParent do frame, up = up, up:GetParent() end
+  return frame
+end
+
+local function CreateTemplatedTabs(page)
+  local tabs = {}
+  for i, view in ipairs(Page.VIEWS) do
+    local ok, tab = pcall(CreateFrame, "Button", "RavenquillExpeditionRabenfutterTab" .. i, page, "PanelTabButtonTemplate")
+    if not (ok and tab) then
+      for _, made in ipairs(tabs) do made:Hide() end
+      return nil
+    end
+    if tab.SetID then tab:SetID(i) end
+    tab:SetText(L[view.label])
+    if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tab, 0) end
+    if i == 1 then tab:SetPoint("TOPLEFT", OverviewWindow(page), "BOTTOMLEFT", 12, 2) else tab:SetPoint("LEFT", tabs[i - 1], "RIGHT", 3, 0) end
+    tabs[i] = tab
+  end
+  return tabs
+end
+
+local function CreatePlainTabs(page)
+  local tabs = {}
+  for i, view in ipairs(Page.VIEWS) do
+    local tab = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    tab:SetSize(Page.TAB_W, 22)
+    tab:SetText(L[view.label])
+    if i == 1 then tab:SetPoint("BOTTOMLEFT", 8, 4) else tab:SetPoint("LEFT", tabs[i - 1], "RIGHT", 4, 0) end
+    tabs[i] = tab
+  end
+  return tabs
+end
+
+local function CreateTabs(page)
+  local tabs = CreateTemplatedTabs(page)
+  page.tabsTemplated = tabs ~= nil
+  tabs = tabs or CreatePlainTabs(page)
+  for i, tab in ipairs(tabs) do
+    tab.view = Page.VIEWS[i].key
+    tab:SetScript("OnClick", function(self)
+      page.view = self.view
+      GS:Call(K.RenderPage, K)
+    end)
+    page.tabs[tab.view] = tab
+  end
+end
+
+local function PaintTab(page, tab, on)
+  tab.selected = on
+  if page.tabsTemplated then
+    local look = on and PanelTemplates_SelectTab or PanelTemplates_DeselectTab
+    if type(look) == "function" then pcall(look, tab) end
+  elseif on then
+    tab:LockHighlight()
+  else
+    tab:UnlockHighlight()
+  end
 end
 
 function K:BuildPage(parent)
   parent.heads, parent.tabs = {}, {}
-  local previous
   for _, view in ipairs(Page.VIEWS) do
     parent.heads[view.key] = Header(parent, view.columns)
     parent[view.key] = List(parent, view)
-    previous = Tab(parent, view, previous)
-    parent.tabs[view.key] = previous
   end
+  CreateTabs(parent)
   parent.note = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   parent.note:SetPoint("TOPLEFT", 8, -(28 + Page.VISIBLE_ROWS * Page.ROW_H))
   parent.add = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -218,7 +265,7 @@ function K:RenderPage()
     local on = page.view == view.key
     page.heads[view.key]:SetShown(on)
     page[view.key]:SetShown(on)
-    page.tabs[view.key]:SetEnabled(not on)
+    PaintTab(page, page.tabs[view.key], on)
     if on then current = view end
   end
   page.add:SetShown(current.key == "list")
