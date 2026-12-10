@@ -10,6 +10,7 @@ A WoW Forever (interface 16001) addon suite for the Ravenquill Expedition guild.
 | `RavenquillExpedition_Workshop` | Guild Workshop: which of your crafts would be upgrades for guildmates, which guildmates can craft yours, and a guild work order board where anyone requests a craft and any crafter takes it on | yes |
 | `RavenquillExpedition_CraftAdvisor` | No code: loads the SavedVariables of the Workshop's old folder name so the Workshop can take them over | yes |
 | `RavenquillExpedition_Rabenfutter` | Raven Food, the guild's kill-on-sight list: mark players with a note, get warned when one shows up | yes |
+| `RavenquillExpedition_Bank` | Bank Account: guild loan ledger and top lenders ranking, with inbox loan prompts and automatic mail repayment tracking | yes |
 | `RavenquillExpedition_Dev` | Developer tools: a log in SavedVariables and in-game tests | never |
 
 CurseForge: project 1806854 (unlisted, alpha).

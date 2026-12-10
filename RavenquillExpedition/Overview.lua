@@ -10,7 +10,7 @@ local KNOWN_ADDONS = {
     icon = "Interface\\Icons\\Trade_BlackSmithing" },
   { module = "Rabenfutter", addon = "RavenquillExpedition_Rabenfutter", slash = "futter", icon = "Interface\\Icons\\Ability_Rogue_FeignDeath" },
 }
-local TAB_ORDER = { "home", "Readiness", "Highlights", "Map", "Craft", "Rabenfutter" }
+local TAB_ORDER = { "home", "Readiness", "Highlights", "Map", "Craft", "Rabenfutter", "Bank" }
 
 local function AddonState(name)
   local api = C_AddOns or {}
@@ -95,7 +95,7 @@ function GS:OverviewPeersLine() return L.PEERS:format(ns.PeersOnRoster()) end
 
 
 local win
-local WIDTH, HEIGHT, MAX_TABS = 673, 594, 7
+local WIDTH, HEIGHT, MAX_TABS = 673, 594, 8
 local SUITE_ICON = "Interface\\Icons\\INV_Misc_Book_09"
 local GEAR_ICON = "Interface\\Icons\\INV_Misc_Gear_01"
 local WIDE_CARD = "Profession-overview-Card"
