@@ -3,7 +3,7 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local SafeCall = GS.SafeCall
 
-local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130 }
+local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 24, BOTTOM_ROOM = 48 }
 K.PageView = Page
 Page.COLUMNS = { { "COL_NAME", 8, 130 }, { "COL_LEVEL", 142, 28 }, { "COL_WHO", 174, 124 }, { "COL_NOTE", 302, 162 },
   { "COL_BY", 468, 84 }, { "COL_WHEN", 556, 50 } }
@@ -173,7 +173,7 @@ end
 local function List(parent, view)
   local list = GS.CreateScrollList(parent, Page.LIST_W, Page.VISIBLE_ROWS * Page.ROW_H,
     { default = { create = view.create, update = view.update, height = Page.ROW_H } })
-  list:SetPoint("TOPLEFT", 0, -24)
+  list:SetPoint("TOPLEFT", 0, -Page.LIST_TOP)
   return list
 end
 
@@ -238,6 +238,13 @@ local function PaintTab(page, tab, on)
   end
 end
 
+function Page.FitLists(page)
+  local h = page:GetHeight()
+  if type(h) ~= "number" or h <= 0 then return end
+  local rows = math.max(1, math.floor((h - Page.LIST_TOP - Page.BOTTOM_ROOM) / Page.ROW_H))
+  for _, view in ipairs(Page.VIEWS) do page[view.key]:Resize(Page.LIST_W, rows * Page.ROW_H) end
+end
+
 function K:BuildPage(parent)
   parent.heads, parent.tabs = {}, {}
   for _, view in ipairs(Page.VIEWS) do
@@ -246,14 +253,18 @@ function K:BuildPage(parent)
   end
   CreateTabs(parent)
   parent.note = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  parent.note:SetPoint("TOPLEFT", 8, -(28 + Page.VISIBLE_ROWS * Page.ROW_H))
+  parent.note:SetPoint("TOPLEFT", parent.list, "BOTTOMLEFT", 8, -4)
   parent.add = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   parent.add:SetSize(140, 22)
   parent.add:SetPoint("BOTTOMRIGHT", -8, 4)
   parent.add:SetText(L.ADD_BUTTON)
   parent.add:SetScript("OnClick", function() K:AskName() end)
   parent.view = "list"
-  parent:SetScript("OnShow", function() GS:Call(K.RenderPage, K) end)
+  parent:SetScript("OnShow", function(self)
+    GS:Call(Page.FitLists, self)
+    GS:Call(K.RenderPage, K)
+  end)
+  parent:SetScript("OnSizeChanged", function(self) GS:Call(Page.FitLists, self) end)
   self.page = parent
 end
 

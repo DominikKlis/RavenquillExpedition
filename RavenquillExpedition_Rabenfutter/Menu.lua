@@ -90,6 +90,7 @@ function K.FillMenu(root, key, info)
     root:CreateButton(L.MENU_REMOVE, function() K:Unmark(key) end)
   end
   if not K:Bounty(key) then root:CreateButton(L.LINK_BOUNTY, function() K:SetBounty(key, "", info) end) end
+  if K:CanWithdraw(key) then root:CreateButton(L.MENU_WITHDRAW, function() K:WithdrawBounty(key) end) end
 end
 
 local function ExtendMenu(_, root, context)
