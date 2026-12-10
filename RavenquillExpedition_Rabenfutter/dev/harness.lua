@@ -817,11 +817,11 @@ if okBuild and parent.list then
   check(plain.hunters:IsShown() and plainTabs.hunters.selected and not plainTabs.list.selected, "and they switch views too")
   parent:SetHeight(482)
   parent:GetScript("OnSizeChanged")(parent)
-  check(parent.list.viewH == 18 * 22 and parent.bounties.viewH == 18 * 22 and parent.hunters.viewH == 18 * 22,
+  check(parent.list.viewH == 19 * 22 and parent.bounties.viewH == 19 * 22 and parent.hunters.viewH == 19 * 22,
     "the lists fill the page down to the hint and the add button")
   parent:SetHeight(560)
   parent:GetScript("OnSizeChanged")(parent)
-  check(parent.list.viewH == 22 * 22, "and grow with it")
+  check(parent.list.viewH == 23 * 22, "and grow with it")
   ka.page = parent
 else
   Kit.skip("page", "the testkit frames can't build the scroll list")

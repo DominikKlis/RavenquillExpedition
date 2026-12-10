@@ -3,7 +3,7 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local SafeCall = GS.SafeCall
 
-local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 24, BOTTOM_ROOM = 48 }
+local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 24, BOTTOM_ROW = 30, PLAIN_TABS_ROOM = 30 }
 K.PageView = Page
 Page.COLUMNS = { { "COL_NAME", 8, 130 }, { "COL_LEVEL", 142, 28 }, { "COL_WHO", 174, 124 }, { "COL_NOTE", 302, 162 },
   { "COL_BY", 468, 84 }, { "COL_WHEN", 556, 50 } }
@@ -241,7 +241,8 @@ end
 function Page.FitLists(page)
   local h = page:GetHeight()
   if type(h) ~= "number" or h <= 0 then return end
-  local rows = math.max(1, math.floor((h - Page.LIST_TOP - Page.BOTTOM_ROOM) / Page.ROW_H))
+  local room = Page.BOTTOM_ROW + (page.tabsTemplated and 0 or Page.PLAIN_TABS_ROOM)
+  local rows = math.max(1, math.floor((h - Page.LIST_TOP - room) / Page.ROW_H))
   for _, view in ipairs(Page.VIEWS) do page[view.key]:Resize(Page.LIST_W, rows * Page.ROW_H) end
 end
 
@@ -252,12 +253,17 @@ function K:BuildPage(parent)
     parent[view.key] = List(parent, view)
   end
   CreateTabs(parent)
-  parent.note = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  parent.note:SetPoint("TOPLEFT", parent.list, "BOTTOMLEFT", 8, -4)
+  parent.note = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   parent.add = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   parent.add:SetSize(140, 22)
   parent.add:SetPoint("BOTTOMRIGHT", -8, 4)
   parent.add:SetText(L.ADD_BUTTON)
+  local above = parent.tabsTemplated and 0 or Page.PLAIN_TABS_ROOM
+  parent.note:SetPoint("BOTTOMLEFT", 8, 4 + above)
+  parent.note:SetPoint("BOTTOMRIGHT", parent.add, "BOTTOMLEFT", -12, above)
+  parent.note:SetHeight(Page.BOTTOM_ROW - 4)
+  parent.note:SetJustifyH("LEFT")
+  parent.note:SetJustifyV("MIDDLE")
   parent.add:SetScript("OnClick", function() K:AskName() end)
   parent.view = "list"
   parent:SetScript("OnShow", function(self)
