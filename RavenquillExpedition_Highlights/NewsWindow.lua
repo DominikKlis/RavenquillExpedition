@@ -6,8 +6,7 @@ local T = GS.NewLocale(ns.NewsLocales)
 
 local MEDIA = "Interface\\AddOns\\RavenquillExpedition_Highlights\\Media\\"
 H.MASTHEAD, H.VIGNETTE = MEDIA .. "masthead", MEDIA .. "vignette"
-H.PARCHMENT_ATLAS = "spellbook-Page-Right-C60"
-H.PARCHMENT_ATLAS_CROP = { 0.05, 0.93, 0.13, 0.94 }
+H.PARCHMENT_ATLAS = "QuestBG-Parchment"
 H.PARCHMENT = "Interface\\QuestFrame\\QuestBG"
 H.PARCHMENT_CROP = { 0.03, 0.54, 0.03, 0.6 }
 H.FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"

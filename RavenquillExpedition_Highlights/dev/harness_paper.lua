@@ -6,13 +6,13 @@ local check = Kit.check
 local SPEC = { side = 34, mainW = 560, col = 269, gap = 22, sideW = 250, sidePad = 18, icon = 110, colGap = 18, mastW = 232,
   mastH = 58, small = 0.75 }
 
-local ATLAS_UV = { leftTexCoord = 0, rightTexCoord = 0.791, topTexCoord = 0, bottomTexCoord = 0.666 }
+local ATLAS_UV = { leftTexCoord = 0, rightTexCoord = 0.292, topTexCoord = 0, bottomTexCoord = 0.397 }
 
 local function LayoutClient(name, locale, extra)
   return NK.Client(name, locale, function(env, c)
     Layout.Install(c)
     Layout.Pin(env.UIParent, 0, 0, 1920, 1080)
-    env.C_Texture = { GetAtlasInfo = function(a) if a == "spellbook-Page-Right-C60" then return ATLAS_UV end end }
+    env.C_Texture = { GetAtlasInfo = function(a) if a == "QuestBG-Parchment" then return ATLAS_UV end end }
     c.frameMethods.SetAtlas = function(s, a) s._atlas, s._file, s._color = a, nil, nil; return true end
     c.frameMethods.SetDesaturated = function(s, on) s._desaturated = on end
     c.frameMethods.SetVertexColor = function(s, r, g, b) s._tint = { r, g, b } end
@@ -98,7 +98,7 @@ local function ShadowSides(c, f)
   return sides.left and sides.right and sides.top and sides.bottom
 end
 
-Kit.section("Paper: Blizzard's -c60 spellbook parchment fills the sheet over the paper base with a soft vignette")
+Kit.section("Paper: Blizzard's QuestBG-Parchment fills the sheet over the paper base with a soft vignette")
 do
   local c, f, paper = Busy()
   local base, rect = OpaqueBase(c, f)
@@ -107,10 +107,8 @@ do
   local off = base and TextsOff(c, paper, rect) or { "no base" }
   check(#texts >= 16 and #off == 0, "all " .. #texts .. " text regions sit on that base (" .. (off[1] or "none off") .. ")")
   local grain = AtlasGrain(c, f, c.H.PARCHMENT_ATLAS)
-  local tc = grain and grain._tc
-  check(grain ~= nil and grain._sublevel > base._sublevel and tc and tc[1] > 0 and tc[2] < ATLAS_UV.rightTexCoord
-    and tc[3] > 0.05 and tc[4] < ATLAS_UV.bottomTexCoord,
-    "the parchment uses Blizzard's -c60 spellbook atlas cropped inside its clean middle, drawn over the base")
+  check(grain ~= nil and grain._sublevel > base._sublevel and Layout.Inside(R(grain), R(f)) and Layout.Inside(R(f), R(grain)),
+    "the parchment uses Blizzard's QuestBG-Parchment atlas drawn over the base covering the whole page")
   local vignette = Grain(c, f, c.H.VIGNETTE)
   check(vignette ~= nil and vignette._sublevel > grain._sublevel and (vignette._alpha or 1) < 1
     and Layout.Inside(R(vignette), R(f)) and Layout.Inside(R(f), R(vignette))
@@ -119,14 +117,14 @@ do
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
-Kit.section("Paper: without the -c60 atlas it falls back to QuestBG, and without either to the paper-coloured base")
+Kit.section("Paper: without QuestBG-Parchment it falls back to QuestBG, and without either to the paper-coloured base")
 do
   local c, f, paper = Busy("Tamo Eichengrund", "deDE", function(env)
     env.C_Texture = { GetAtlasInfo = function() return nil end }
   end)
   local grain = Grain(c, f, c.H.PARCHMENT)
   check(grain ~= nil and paper.parchment.source == "texture" and paper.parchment.vignette:IsShown(),
-    "without the -c60 atlas the sheet falls back to Blizzard's QuestBG texture with the vignette shown")
+    "without QuestBG-Parchment the sheet falls back to Blizzard's QuestBG texture with the vignette shown")
   local plain, pf, ppaper = Busy("Tamo Eichengrund", "deDE", function(env)
     env.C_Texture = { GetAtlasInfo = function() return nil end }
     env.GetFileIDFromPath = function() return nil end

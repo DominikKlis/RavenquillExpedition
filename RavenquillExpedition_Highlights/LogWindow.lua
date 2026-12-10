@@ -104,18 +104,8 @@ do
     return ok and GS.Plain(id) ~= nil
   end
 
-  local function CropAtlas(tex, info, crop)
-    local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-    if not (crop and l and r and t and b) then return end
-    tex:SetTexCoord(l + (r - l) * crop[1], l + (r - l) * crop[2], t + (b - t) * crop[3], t + (b - t) * crop[4])
-  end
-
   local function ApplyAtlasParchment(tex)
-    local atlas = H.PARCHMENT_ATLAS
-    local info = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
-    if type(info) ~= "table" or not GS.SetAtlas(tex, atlas) then return false end
-    CropAtlas(tex, info, H.PARCHMENT_ATLAS_CROP)
-    return true
+    return H.PARCHMENT_ATLAS ~= nil and GS.SetAtlas(tex, H.PARCHMENT_ATLAS)
   end
 
   local function ApplyFileParchment(tex)
