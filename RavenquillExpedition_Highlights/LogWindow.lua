@@ -6,7 +6,7 @@ local T = GS.NewLocale(ns.NewsLocales)
 
 local win, refreshArmed
 local views = {}
-local WINDOW_NAV, PAGE_LOG = { 34, 14, reserve = 57, rule = 41, size = 13 }, { 4, -2, -4, 30 }
+local WINDOW_NAV, PAGE_LOG = { 34, 14, reserve = 57, rule = 41, size = 13 }, { 4, -2, -18, 30 }
 local SHADOW_RINGS, SHADOW_ALPHA = 10, 0.4
 local INK_DARK, INK_FADED = { 0.04, 0.03, 0.02 }, { 0.50, 0.36, 0.24 }
 local BOX = { outer = 2, inner = 1, gap = 3, hover = 0.08 }
@@ -309,14 +309,7 @@ local function MessageArea(f, insets)
     end
   end)
   msg:SetScript("OnHyperlinkLeave", function() GameTooltip:Hide() end)
-  msg:EnableMouseWheel(true)
-  msg:SetScript("OnMouseWheel", function(self, delta)
-    if delta > 0 then
-      if IsShiftKeyDown() then self:ScrollToTop() else for _ = 1, 3 do self:ScrollUp() end end
-    else
-      if IsShiftKeyDown() then self:ScrollToBottom() else for _ = 1, 3 do self:ScrollDown() end end
-    end
-  end)
+  GS.MessageScroll(msg, f, host)
   f.msg = msg
 end
 
@@ -500,6 +493,7 @@ local function RenderLog(self, view, list, hidden)
   else
     KeepReadingPosition(m, offset, LinesAfter(messages, view.newest))
   end
+  if m.RefreshScroll then m:RefreshScroll() end
   view.opening = nil
   view.newest = list[#list]
   view.footer:SetText(HiddenText(hidden))

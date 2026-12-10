@@ -946,6 +946,61 @@ do
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 
+section("Chronik scroll: a scrollbar tracks position in a long log and a bottom button jumps back to the newest lines")
+do
+  local w = World()
+  local lyra = w.join("Lyra Distelbach", { level = 40, screen = true })
+  w.bus:member("Bodo Kesselring", "PALADIN", 40)
+  w.start()
+  lyra.RQ:ShowModulePage("Highlights")
+  local page = lyra.env.RavenquillExpeditionOverview.optView.pages.Highlights
+  local msg = page.msg
+  local bar, btn = msg.scrollBar, msg.toBottom
+  Layout.Pin(page, 0, 0, 632, 300)
+  SMF.Tick(msg)
+  check(bar ~= nil and btn ~= nil and not bar:IsShown() and not btn:IsShown(),
+    "an empty or short log shows neither scrollbar nor jump-to-bottom button")
+  for i = 1, 40 do
+    local t = lyra.env.time() - 3600 + i * 30
+    lyra.H:Add({ k = "level", t = t, who = "Bodo Kesselring", lvl = 10 + (i % 50), id = ("Bodo Kesselring#%d#%d"):format(t, i) }, "wire")
+  end
+  lyra.H:Refresh()
+  SMF.Tick(msg)
+  local viewH = Layout.Rect(bar).height
+  local function ThumbTop() return -(bar.thumb._points.TOP.y) end
+  local function ThumbBottom() return ThumbTop() + bar.thumb._h end
+  check(bar:IsShown() and not btn:IsShown() and msg:GetScrollOffset() == 0 and math.abs(ThumbBottom() - viewH) < 0.5,
+    "at the bottom of a long log the scrollbar is shown with its thumb at the bottom and the jump button stays hidden")
+  local wheel = msg:GetScript("OnMouseWheel")
+  lyra.env.IsShiftKeyDown = function() return false end
+  wheel(msg, 1); wheel(msg, 1)
+  SMF.Tick(msg)
+  check(msg:GetScrollOffset() == 6 and btn:IsShown() and ThumbBottom() < viewH,
+    "scrolling up moves the thumb up and reveals the jump-to-bottom button")
+  btn:GetScript("OnClick")(btn)
+  SMF.Tick(msg)
+  check(msg:GetScrollOffset() == 0 and not btn:IsShown() and math.abs(ThumbBottom() - viewH) < 0.5,
+    "clicking the jump-to-bottom button snaps back to the newest lines and hides itself")
+  local cursorY = 0
+  lyra.env.GetCursorPosition = function() return 0, cursorY end
+  bar.GetTop = function() return 1000 end
+  bar.GetEffectiveScale = function() return 1 end
+  cursorY = 999
+  bar:GetScript("OnMouseDown")(bar, "LeftButton")
+  bar:GetScript("OnMouseUp")(bar, "LeftButton")
+  SMF.Tick(msg)
+  local topSpan = msg:GetNumMessages() - msg:GetNumVisibleLines()
+  check(msg:GetScrollOffset() == topSpan and btn:IsShown() and ThumbTop() == 0,
+    "clicking the top of the track scrolls to the oldest lines with the thumb at the top (" .. msg:GetScrollOffset() .. "/" .. topSpan .. ")")
+  cursorY = 1000 - viewH + 1
+  bar:GetScript("OnMouseDown")(bar, "LeftButton")
+  bar:GetScript("OnMouseUp")(bar, "LeftButton")
+  SMF.Tick(msg)
+  check(msg:GetScrollOffset() == 0 and not btn:IsShown() and math.abs(ThumbBottom() - viewH) < 0.5,
+    "clicking the bottom of the track returns to the newest lines and hides the button")
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
 section("Erster in der Gilde: a raid's first kill of a boss is one gold line; a late claim for a known boss is refused")
 do
   local w = World()

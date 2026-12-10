@@ -135,3 +135,116 @@ function ns.PageScroll(sf)
     sf:HookScript(event, OnChange)
   end
 end
+
+do
+  local WHEEL_LINES, BOTTOM_SIZE = 3, 22
+  local BOTTOM_UP = "Interface\\ChatFrame\\UI-ChatIcon-ScrollEnd-Up"
+  local BOTTOM_DOWN = "Interface\\ChatFrame\\UI-ChatIcon-ScrollEnd-Down"
+  local BOTTOM_HL = "Interface\\Buttons\\UI-Common-MouseHilight"
+
+  local function MsgSpan(m)
+    local total = m:GetNumMessages() or 0
+    local visible = m:GetNumVisibleLines() or 0
+    local maxRange = m:GetMaxScrollRange() or 0
+    if visible > 0 then return math.max(0, total - visible), visible, total end
+    return maxRange, 0, total
+  end
+
+  local function MsgThumb(viewH, visible, total, span, offset)
+    local share = total > 0 and visible > 0 and (visible / total) or 0
+    local h = math.min(viewH, math.max(MIN_THUMB, viewH * share))
+    local clamped = math.min(offset, span)
+    local top = span > 0 and (viewH - h) * (span - clamped) / span or 0
+    return h, top
+  end
+
+  local function RefreshMsg(m)
+    local bar, btn = m.scrollBar, m.toBottom
+    if not bar then return end
+    local offset = m:GetScrollOffset() or 0
+    local span, visible, total = MsgSpan(m)
+    local scrollable = span > 0 or offset > 0
+    bar:SetShown(scrollable)
+    if btn then btn:SetShown(offset > 0) end
+    local viewH = Height(bar)
+    if not scrollable or viewH <= 0 then return end
+    local h, top = MsgThumb(viewH, visible, total, span, offset)
+    bar.thumb:SetHeight(h)
+    bar.thumb:SetPoint("TOP", bar, "TOP", 0, -top)
+  end
+
+  local function WheelMsg(m, delta)
+    if delta > 0 then
+      if IsShiftKeyDown() then m:ScrollToTop() else for _ = 1, WHEEL_LINES do m:ScrollUp() end end
+    else
+      if IsShiftKeyDown() then m:ScrollToBottom() else for _ = 1, WHEEL_LINES do m:ScrollDown() end end
+    end
+    RefreshMsg(m)
+  end
+
+  local function DragMsg(m, bar)
+    local viewH = Height(bar)
+    local span, visible, total = MsgSpan(m)
+    local h = MsgThumb(viewH, visible, total, span, 0)
+    if viewH <= h or span <= 0 then return end
+    local frac = math.max(0, math.min(1, (CursorFromTop(bar) - bar.grab) / (viewH - h)))
+    m:SetScrollOffset(math.floor((1 - frac) * span + 0.5))
+    RefreshMsg(m)
+  end
+
+  local function StartDragMsg(m, bar)
+    local span, visible, total = MsgSpan(m)
+    local h, top = MsgThumb(Height(bar), visible, total, span, m:GetScrollOffset() or 0)
+    local at = CursorFromTop(bar)
+    bar.grab = (at >= top and at <= top + h) and at - top or h / 2
+    DragMsg(m, bar)
+    bar:SetScript("OnUpdate", function() DragMsg(m, bar) end)
+  end
+
+  local function MsgScrollBar(m, parent, anchor)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetWidth(BAR_WIDTH)
+    bar:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 2, 0)
+    bar:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT", 2, 0)
+    bar:EnableMouse(true)
+    bar:EnableMouseWheel(true)
+    bar:SetScript("OnMouseWheel", function(_, delta) WheelMsg(m, delta) end)
+    Column(bar, "BACKGROUND", TRACK_ART, 0, 0, 0, 0.45)
+    bar.thumb = CreateFrame("Frame", nil, bar)
+    bar.thumb:SetWidth(ART_WIDTH)
+    Column(bar.thumb, "ARTWORK", THUMB_ART, 0.72, 0.56, 0.25, 0.95)
+    bar:SetScript("OnMouseDown", function() StartDragMsg(m, bar) end)
+    bar:SetScript("OnMouseUp", StopDrag)
+    bar:SetScript("OnHide", StopDrag)
+    bar:Hide()
+    return bar
+  end
+
+  local function ToBottomButton(m, parent, anchor)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(BOTTOM_SIZE, BOTTOM_SIZE)
+    btn:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -6, 6)
+    btn:SetFrameLevel((m:GetFrameLevel() or 0) + FADE_LEVEL_ABOVE_CONTENT)
+    btn:SetNormalTexture(BOTTOM_UP)
+    btn:SetPushedTexture(BOTTOM_DOWN)
+    btn:SetHighlightTexture(BOTTOM_HL, "ADD")
+    btn:SetScript("OnClick", function()
+      m:ScrollToBottom()
+      RefreshMsg(m)
+    end)
+    btn:Hide()
+    return btn
+  end
+
+  function ns.GS.MessageScroll(m, parent, anchor)
+    local target = anchor or m
+    m:EnableMouseWheel(true)
+    m:SetScript("OnMouseWheel", WheelMsg)
+    m.scrollBar = MsgScrollBar(m, parent, target)
+    m.toBottom = ToBottomButton(m, parent, target)
+    m.RefreshScroll = RefreshMsg
+    local function OnChange() RefreshMsg(m) end
+    if m.AddOnDisplayRefreshedCallback then m:AddOnDisplayRefreshedCallback(OnChange) end
+    for _, event in ipairs({ "OnShow", "OnHide", "OnSizeChanged" }) do m:HookScript(event, OnChange) end
+  end
+end
