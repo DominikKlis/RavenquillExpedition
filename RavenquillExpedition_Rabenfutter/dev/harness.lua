@@ -757,7 +757,7 @@ local hunts0, pennies0 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
 local huntLines, rqTrace = {}, a.RQ.Trace
 a.RQ.Trace = function(_, cat, msg) if cat == "rf.hunt" then huntLines[#huntLines + 1] = msg end end
 local function Traced(text)
-  for _, line in ipairs(huntLines) do if line:find(text, 1, true) then return true end end
+  for _, traced in ipairs(huntLines) do if traced:find(text, 1, true) then return true end end
 end
 ka:SetBounty("Holy Hans", "")
 a.units.target = { name = "Holy Hans" }
@@ -810,7 +810,7 @@ local function CountScans(fn)
   a.env.UnitIsPlayer = isPlayer
   return calls
 end
-local function Spot(who, unit)
+local function Sight(who, unit)
   unit = unit or "target"
   a.units[unit] = { name = who }
   a.fire(unit == "target" and "PLAYER_TARGET_CHANGED" or "NAME_PLATE_UNIT_ADDED", unit)
@@ -819,13 +819,13 @@ end
 sched:advance(30)
 local h1, p1 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
 ka:SetBounty("Twice Tom", "")
-local tom = Spot("Twice Tom")
+local twice = Sight("Twice Tom")
 HK(a, 60)
 local timers = #sched.timers
 HK(a, 60)
 check(#sched.timers == timers, "a second honor message while looking again starts no second loop")
 sched:advance(3)
-tom.dead = true
+twice.dead = true
 sched:advance(20)
 a.units.target = nil
 check(Hunts(ka, "Anna Stone") == h1 + 1 and Pennies(ka, "Anna Stone") == p1 + 3 and not ka:Bounty("Twice Tom"),
@@ -834,7 +834,7 @@ check(CountScans(function() sched:advance(5) end) <= #ka.IN_SIGHT, "and the loop
 
 local h2, p2 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
 ka:SetBounty("Quick Quinn", "")
-local quinn = Spot("Quick Quinn")
+local quinn = Sight("Quick Quinn")
 HK(a, 60)
 sched:advance(2)
 quinn.dead = true
@@ -846,7 +846,7 @@ check(Hunts(ka, "Anna Stone") == h2 + 1 and Pennies(ka, "Anna Stone") == p2 + 3,
 
 local h3, p3 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
 ka:SetBounty("Early Ed", "")
-local ed = Spot("Early Ed")
+local ed = Sight("Early Ed")
 HK(a, 60)
 sched:advance(2)
 ed.dead = true
@@ -860,7 +860,7 @@ check(Hunts(ka, "Anna Stone") == h3 + 1 and Pennies(ka, "Anna Stone") == p3 + 3,
 local h4 = Hunts(ka, "Anna Stone")
 ka:SetBounty("Pair Pia", "")
 ka:SetBounty("Pair Pete", "")
-local pia, pete = Spot("Pair Pia", "nameplate1"), Spot("Pair Pete", "nameplate2")
+local pia, pete = Sight("Pair Pia", "nameplate1"), Sight("Pair Pete", "nameplate2")
 HK(a, 60)
 HK(a, 60)
 sched:advance(3)
@@ -874,7 +874,7 @@ check(Hunts(ka, "Anna Stone") == h4 + 2 and not ka:Bounty("Pair Pia") and not ka
 
 local h5 = Hunts(ka, "Anna Stone")
 ka:SetBounty("Spirit Sue", "")
-local sue = Spot("Spirit Sue")
+local sue = Sight("Spirit Sue")
 sched:advance(100)
 sue.buffs = { 27827 }
 sched:advance(310)
@@ -886,7 +886,7 @@ check(Hunts(ka, "Anna Stone") == h5 and ka:Bounty("Spirit Sue") and Traced("Spir
   "a priest in the spirit is not seen alive by the ticker")
 
 ka:SetBounty("Ghost Gil", "")
-local gil = Spot("Ghost Gil")
+local gil = Sight("Ghost Gil")
 gil.buffs = { 27827 }
 huntLines = {}
 a.fire("PLAYER_TARGET_CHANGED")
@@ -906,7 +906,7 @@ a.env.C_UnitAuras.GetAuraDataByIndex = function(u, i, f)
 end
 local h6, errors6 = Hunts(ka, "Anna Stone"), #a.errors
 ka:SetBounty("Hidden Hal", "")
-local hal = Spot("Hidden Hal")
+local hal = Sight("Hidden Hal")
 hal.buffs = { 1, 2, 27827 }
 HK(a, 60)
 sched:advance(20)
@@ -914,7 +914,7 @@ a.units.target = nil
 check(Hunts(ka, "Anna Stone") == h6 + 1 and #a.errors == errors6, "secret spell ids are skipped, the spirit after them still counts")
 a.env.C_UnitAuras.GetAuraDataByIndex = function() return SECRET end
 ka:SetBounty("Secret Sid", "")
-local sid = Spot("Secret Sid")
+Sight("Secret Sid")
 HK(a, 60)
 sched:advance(20)
 a.units.target = nil
@@ -926,7 +926,7 @@ local throwing = setmetatable({}, { __index = function() error("secret table") e
 local function Throwing() return throwing end
 local errors7 = #a.errors
 ka:SetBounty("Throwing Theo", "")
-local theo = Spot("Throwing Theo")
+Sight("Throwing Theo")
 local p7 = Pennies(ka, "Anna Stone")
 a.env.C_UnitAuras.GetAuraDataByIndex = Throwing
 HK(a, 60)
@@ -937,7 +937,7 @@ a.units.target = nil
 sched:advance(20)
 for i = #a.errors, errors7 + 1, -1 do a.errors[i] = nil end
 ka:SetBounty("Stuck Stan", "")
-local stan = Spot("Stuck Stan")
+Sight("Stuck Stan")
 HK(a, 60)
 a.env.C_UnitAuras.GetAuraDataByIndex = Throwing
 sched:advance(2)
@@ -947,7 +947,7 @@ sched:advance(30)
 for i = #a.errors, errors7 + 1, -1 do a.errors[i] = nil end
 local h8 = Hunts(ka, "Anna Stone")
 ka:SetBounty("After Error Al", "")
-local al = Spot("After Error Al")
+local al = Sight("After Error Al")
 HK(a, 60)
 sched:advance(2)
 al.dead = true
@@ -962,7 +962,7 @@ a.env.UnitBuff = function(u, i)
 end
 local h9 = Hunts(ka, "Anna Stone")
 ka:SetBounty("Old Client Olga", "")
-local olga = Spot("Old Client Olga")
+local olga = Sight("Old Client Olga")
 olga.buffs = { 5, 27827 }
 HK(a, 60)
 sched:advance(20)
@@ -971,10 +971,10 @@ check(Hunts(ka, "Anna Stone") == h9 + 1, "without C_UnitAuras the spirit is foun
 a.env.C_UnitAuras = { GetAuraDataByIndex = getAura }
 a.env.UnitBuff = nil
 
-local before = CountScans(function() sched:advance(30) end)
+local scansBefore = CountScans(function() sched:advance(30) end)
 ka:HuntLogin()
-local after = CountScans(function() sched:advance(30) end)
-check(after == before, "logging in again starts no second ticker (" .. before .. " vs " .. after .. ")")
+local scansAfter = CountScans(function() sched:advance(30) end)
+check(scansAfter == scansBefore, "logging in again starts no second ticker (" .. scansBefore .. " vs " .. scansAfter .. ")")
 check(#a.errors == 0, "no Lua errors in the extra checks")
 a.RQ.Trace = rqTrace
 check(#a.errors == 0, "no Lua errors")
