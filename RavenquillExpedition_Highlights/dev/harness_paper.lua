@@ -12,7 +12,7 @@ local function LayoutClient(name, locale, extra)
   return NK.Client(name, locale, function(env, c)
     Layout.Install(c)
     Layout.Pin(env.UIParent, 0, 0, 1920, 1080)
-    env.C_Texture = { GetAtlasInfo = function(a) if a == "spellbook-Page-Right-C60" then return ATLAS_UV end end }
+    env.C_Texture = { GetAtlasInfo = function(a) if a == "spellbook-Page-Left-C60-2x" then return ATLAS_UV end end }
     c.frameMethods.SetAtlas = function(s, a) s._atlas, s._file, s._color = a, nil, nil; return true end
     c.frameMethods.SetDesaturated = function(s, on) s._desaturated = on end
     c.frameMethods.SetVertexColor = function(s, r, g, b) s._tint = { r, g, b } end
