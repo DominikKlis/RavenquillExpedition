@@ -17,7 +17,7 @@ local K = GS:NewModule("Rabenfutter", {
   addon = ADDON, api = 2, slash = "futter", title = L.TITLE, icon = "Interface\\Icons\\Ability_Rogue_FeignDeath",
   sv = "RavenquillExpeditionRabenfutterDB", dbVersion = 2, migrations = { [2] = PursesNameTheirHunter }, locale = ns.Locales,
   defaults = { share = true, announce = true, banner = true, sound = true, gapMin = 5, killers = true, focusButton = true,
-    bounties = true },
+    bounties = true, skull = true },
 })
 ns.K = K
 
@@ -291,6 +291,7 @@ K:SetOptions({
   { type = "toggle", key = "banner", label = L.SETTING_BANNER },
   { type = "toggle", key = "sound", label = L.SETTING_SOUND },
   { type = "toggle", key = "focusButton", label = L.SETTING_FOCUS, tooltip = L.TT_FOCUS },
+  { type = "toggle", key = "skull", label = L.SETTING_SKULL, tooltip = L.TT_SKULL },
   { type = "range", key = "gapMin", label = L.SETTING_GAP, tooltip = L.TT_GAP, min = 1, max = 30, step = 1,
     format = L.GAP_FORMAT, valueWidth = 60 },
   { type = "header", label = L.HEADER_DEATH },

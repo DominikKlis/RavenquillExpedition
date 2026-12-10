@@ -14,5 +14,6 @@ Sync.lua
 Watch.lua
 Hunt.lua
 Focus.lua
+Skull.lua
 Menu.lua
 Page.lua
