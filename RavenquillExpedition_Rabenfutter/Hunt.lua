@@ -3,8 +3,8 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local Plain = GS.Plain
 
-local C = { CLAIM_WINDOW = 120, SEND_AFTER = 60, LOGIN_DELAY = 40, LOGIN_JITTER = 20, ALIVE_FRESH = 300,
-  RETRY_EVERY = 1, RETRY_FOR = 16, FRESHEN_EVERY = 10, AURA_MAX = 40 }
+local C = { CLAIM_WINDOW = 120, SEND_AFTER = 60, ALIVE_FRESH = 300, RETRY_EVERY = 1, RETRY_FOR = 16, FRESHEN_EVERY = 10,
+  AURA_MAX = 40 }
 local H = { due = false, sentT = nil, alive = {}, pending = {}, looping = false, freshening = false }
 K.hunt = H
 K.RANKS = { { 50, "RANK_RAVEN" }, { 10, "RANK_HUNTER" }, { 1, "RANK_TRACKER" } }
@@ -55,13 +55,20 @@ function K.HonorAmount(text)
   return text and tonumber(text:match("(%d+)")) or 0
 end
 
-local function Purses() return K:GuildStore("hunters") end
 local function Claims() return K:GuildStore("claims") end
 
-function K:Hunter(key)
-  local purse = key and Purses()[key]
-  if type(purse) == "table" then return purse end
+local function AcceptPurse(key, m)
+  if m.by ~= key then return nil end
+  return { by = key, t = m.t, pennies = tonumber(m.pennies) or 0, hunts = tonumber(m.hunts) or 0, prey = m.prey }
 end
+
+local purses = K:NewSyncedStore({ tag = "RH", version = 1, store = "hunters", key = "who",
+  fields = { { "who", "key" }, { "by", "key" }, { "t", "time" }, { "pennies", "int", 0, K.C.PURSE_MAX },
+    { "hunts", "int", 0, K.C.PURSE_MAX }, { "prey", "key", opt = true }, { "re", "key", opt = true } },
+  accept = AcceptPurse, enabled = function() return K.settings.share end,
+  onChange = function(key, purse, old, _, relayed) K:HeardPurse(key, purse, old, relayed) end })
+
+function K:Hunter(key) return purses:Get(key) end
 
 local function Say(text)
   if K.settings.share and GS:GuildKey() then return K:PrintGuild(text) end
@@ -72,19 +79,20 @@ local function Earn(pennies, hunts)
   local me = GS:PlayerKey()
   local old = K:Hunter(me) or { pennies = 0, hunts = 0, t = 0 }
   local now = GS:Now()
-  local purse = { pennies = math.min(K.C.PURSE_MAX, (old.pennies or 0) + pennies),
+  local purse = { by = me, pennies = math.min(K.C.PURSE_MAX, (old.pennies or 0) + pennies),
     hunts = math.min(K.C.PURSE_MAX, (old.hunts or 0) + hunts), t = (old.t or 0) >= now and old.t + 1 or now }
-  Purses()[me] = purse
+  purses:All()[me] = purse
   return purse, old
 end
 
 function K:SharePurse(prey)
   local me = GS:PlayerKey()
   local purse = self:Hunter(me)
-  if not purse or not self.settings.share or not GS:GuildKey() then return end
+  if not purse or not GS:GuildKey() then return end
   if not prey and H.sentT == purse.t then return end
   H.sentT = purse.t
-  self:SendPurse(me, purse, prey)
+  if prey then purse.prey = prey end
+  purses:Share(me)
 end
 
 local function SendLater()
@@ -203,19 +211,16 @@ local function Freshen()
   end
 end
 
-function K:HeardPurse(m)
-  local old = self:Hunter(m.who)
-  if old and (old.t or 0) >= m.t then return end
-  Purses()[m.who] = { pennies = m.pennies, hunts = m.hunts, t = m.t }
-  if not m.prey or not self.settings.announce then return end
-  self:PrintGuild(L.BOUNTY_CLAIMED:format(m.who, m.prey, K.Pennies(self.C.BOUNTY_REWARD)))
-  local title = AnnounceTitle(m.who, old and old.hunts or m.hunts - 1, m.hunts)
+function K:HeardPurse(who, purse, old, relayed)
+  if relayed or not purse.prey or not self.settings.announce then return end
+  self:PrintGuild(L.BOUNTY_CLAIMED:format(who, purse.prey, K.Pennies(self.C.BOUNTY_REWARD)))
+  local title = AnnounceTitle(who, old and old.hunts or purse.hunts - 1, purse.hunts)
   if title then self:PrintGuild(title) end
 end
 
 function K:Hunters()
   local out = {}
-  for key, purse in pairs(Purses()) do
+  for key, purse in pairs(purses:All()) do
     if type(purse) == "table" then
       out[#out + 1] = { key = key, hunts = tonumber(purse.hunts) or 0, pennies = tonumber(purse.pennies) or 0 }
     end
@@ -285,10 +290,6 @@ function K:HuntLogin()
     H.freshening = true
     self:Every(C.FRESHEN_EVERY, Freshen)
   end
-  self:After(C.LOGIN_DELAY + math.random(0, C.LOGIN_JITTER), function()
-    H.sentT = nil
-    self:SharePurse()
-  end)
 end
 
 ns.On("CHAT_MSG_COMBAT_HONOR_GAIN", function(text) K:HonorKill(text) end)

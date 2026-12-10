@@ -543,11 +543,15 @@ HK(a, 198)
 check(Pennies(ka, "Anna Stone") == 1 and Hunts(ka, "Anna Stone") == 0
   and a.printedMatch("+1 blood penny for an honorable kill. You have 1 blood penny."),
   "honor from a kill in the open world earns 1 blood penny, though the game doesn't say who died")
-local purseSends = SentAbout("Anna Stone", "h", "Anna Stone")
+local function PurseSends(who)
+  local live = "^RH;1;e;" .. who .. ";" .. who .. ";%d+;%d+;%d+;[^;]*;$"
+  return bus:count(function(e) return e.sender == who and e.msg:find(live) ~= nil end)
+end
+local purseSends = PurseSends("Anna Stone")
 HK(a, 150)
-check(SentAbout("Anna Stone", "h", "Anna Stone") == purseSends, "pennies from kills are not sent one by one")
+check(PurseSends("Anna Stone") == purseSends, "pennies from kills are not sent one by one")
 sched:advance(71)
-check(SentAbout("Anna Stone", "h", "Anna Stone") == purseSends + 1 and Pennies(kb, "Anna Stone") == 2,
+check(PurseSends("Anna Stone") == purseSends + 1 and Pennies(kb, "Anna Stone") == 2,
   "but together a minute later, and the guild knows Anna's purse")
 HK(a, 0)
 a.fire("CHAT_MSG_COMBAT_HONOR_GAIN", "something without a number")
@@ -625,14 +629,43 @@ check(Hunts(kb, "Anna Stone") == 10 and b.printedMatch("Anna Stone trägt jetzt 
 check(WithinGameLimits("Anna Stone"), "within the game's send limits")
 check(#a.errors == 0 and #b.errors == 0 and #late.errors == 0, "no Lua errors")
 
+section("A guildmate who was offline learns the hunters' purses on login")
+local away = Kit.Client(sched, bus, "Ella Away", Opts("deDE", 66))
+away.login()
+sched:advance(1500)
+local ke = away.module("Rabenfutter")
+check(Hunts(ke, "Anna Stone") == 10 and Pennies(ke, "Anna Stone") == Pennies(ka, "Anna Stone") and Hunts(ke, "Dana Late") == 1
+  and Pennies(ke, "Bert Hill") == Pennies(kb, "Bert Hill"), "Ella knows every purse earned while she was away")
+check(ke.PurseLine(ke:Hunter("Anna Stone")) == kb.PurseLine(kb:Hunter("Anna Stone")), "and sees the same title and purse as Bert")
+check(not away.printedMatch("hat das Kopfgeld auf") and not away.printedMatch("trägt jetzt den Titel"),
+  "claims and titles she caught up on are not announced")
+check(WithinGameLimits("Anna Stone") and WithinGameLimits("Bert Hill") and WithinGameLimits("Dana Late")
+  and WithinGameLimits("Ella Away"), "within the game's send limits")
+check(#away.errors == 0, "no Lua errors")
+local function OldPurse(env, cl)
+  World(env, cl)
+  env.RavenquillExpeditionRabenfutterDB = { v = 1, guilds = { ["Testgilde@Realm"] = {
+    hunters = { ["Finn Old"] = { pennies = 7, hunts = 3, t = 1763100000 } } } } }
+end
+local finn = Kit.Client(sched, bus, "Finn Old", { locale = "enUS", addons = { ADDON }, setup = OldPurse, random = Kit.Random(77) })
+finn.login()
+sched:advance(120)
+local kf = finn.module("Rabenfutter")
+check(Hunts(kf, "Finn Old") == 3 and Pennies(kf, "Finn Old") == 7 and kf:Hunter("Finn Old").by == "Finn Old",
+  "a purse saved before the purses were synced keeps its hunts and pennies")
+HK(finn, 120)
+sched:advance(71)
+check(Pennies(ka, "Finn Old") == 8 and Hunts(ke, "Finn Old") == 3, "and the guild learns it with the next penny")
+check(#finn.errors == 0, "no Lua errors")
+
 section("Bounty hunters in /rq and in tooltips")
 local hunters = ka:Hunters()
-check(#hunters == 3 and hunters[1].key == "Anna Stone" and hunters[2].key == "Dana Late" and hunters[3].key == "Bert Hill",
-  "the bounty hunters, most hunts first")
+check(#hunters == 4 and hunters[1].key == "Anna Stone" and hunters[2].key == "Finn Old" and hunters[3].key == "Dana Late"
+  and hunters[4].key == "Bert Hill", "the bounty hunters, most hunts first")
 local annaCells = ka.PageView.HunterCells(hunters[1], 1)
 check(annaCells[1] == "1." and annaCells[2] == "Anna Stone" and annaCells[3] == "Bounty Hunter" and annaCells[4] == "10"
   and annaCells[5] == tostring(Pennies(ka, "Anna Stone")), "a row: place, name, title, hunts, blood pennies")
-check(ka.PageView.HunterCells(hunters[3], 3)[3] == "", "no title before the first hunt")
+check(ka.PageView.HunterCells(hunters[4], 4)[3] == "", "no title before the first hunt")
 check(ka.PurseLine(ka:Hunter("Anna Stone")) == ("Bounty Hunter · 10 hunts · %d blood pennies"):format(Pennies(ka, "Anna Stone"))
   and kb.PurseLine(kb:Hunter("Dana Late")) == "Spurenleser · 1 Jagd · 2 Blut-Groschen"
   and ka.PurseLine(ka:Hunter("Bert Hill")) == "2 blood pennies", "the purse in one line, in English and German")

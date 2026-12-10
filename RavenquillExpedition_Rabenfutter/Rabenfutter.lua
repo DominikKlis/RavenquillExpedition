@@ -3,9 +3,19 @@ local L = ns.L
 local GS = RavenquillExpedition
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
+local function TablesIn(t) return pairs(type(t) == "table" and t or {}) end
+
+local function PursesNameTheirHunter(db)
+  for _, guild in TablesIn(db.guilds) do
+    for key, purse in TablesIn(type(guild) == "table" and guild.hunters) do
+      if type(purse) == "table" and purse.by == nil then purse.by = key end
+    end
+  end
+end
+
 local K = GS:NewModule("Rabenfutter", {
   addon = ADDON, api = 2, slash = "futter", title = L.TITLE, icon = "Interface\\Icons\\Ability_Rogue_FeignDeath",
-  sv = "RavenquillExpeditionRabenfutterDB", dbVersion = 1, locale = ns.Locales,
+  sv = "RavenquillExpeditionRabenfutterDB", dbVersion = 2, migrations = { [2] = PursesNameTheirHunter }, locale = ns.Locales,
   defaults = { share = true, announce = true, banner = true, sound = true, gapMin = 5, killers = true, focusButton = true,
     bounties = true },
 })
