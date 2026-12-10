@@ -125,11 +125,11 @@ function Page.RenderBountyRow(r, e)
   r.cells[3]:SetTextColor(ClassColor(e.class))
 end
 
-Page.HUNTER_COLUMNS = { { "COL_PLACE", 8, 30 }, { "COL_NAME", 42, 150 }, { "COL_TITLE", 196, 170 },
-  { "COL_HUNTS", 370, 80 }, { "COL_PENNIES", 454, 140 } }
+Page.HUNTER_COLUMNS = { { "COL_PLACE", 8, 30 }, { "COL_NAME", 42, 200 }, { "COL_HUNTS", 250, 80 },
+  { "COL_PENNIES", 338, 140 } }
 
 function Page.HunterCells(row, place)
-  return { place .. ".", row.key, K.HunterTitle(row.hunts) or "", tostring(row.hunts), tostring(row.pennies) }
+  return { place .. ".", row.key, tostring(row.hunts), tostring(row.pennies) }
 end
 
 function Page.CreateHunterRow(content)

@@ -666,9 +666,8 @@ local hunters = ka:Hunters()
 check(#hunters == 4 and hunters[1].key == "Anna Stone" and hunters[2].key == "Finn Old" and hunters[3].key == "Dana Late"
   and hunters[4].key == "Bert Hill", "the bounty hunters, most hunts first")
 local annaCells = ka.PageView.HunterCells(hunters[1], 1)
-check(annaCells[1] == "1." and annaCells[2] == "Anna Stone" and annaCells[3] == "Bounty Hunter" and annaCells[4] == "10"
-  and annaCells[5] == tostring(Pennies(ka, "Anna Stone")), "a row: place, name, title, hunts, blood pennies")
-check(ka.PageView.HunterCells(hunters[4], 4)[3] == "", "no title before the first hunt")
+check(#annaCells == 4 and annaCells[1] == "1." and annaCells[2] == "Anna Stone" and annaCells[3] == "10"
+  and annaCells[4] == tostring(Pennies(ka, "Anna Stone")), "a row: place, name, hunts, blood pennies; no title column")
 check(ka.PurseLine(ka:Hunter("Anna Stone")) == ("Bounty Hunter · 10 hunts · %d blood pennies"):format(Pennies(ka, "Anna Stone"))
   and kb.PurseLine(kb:Hunter("Dana Late")) == "Spurenleser · 1 Jagd · 2 Blut-Groschen"
   and ka.PurseLine(ka:Hunter("Bert Hill")) == "2 blood pennies", "the purse in one line, in English and German")
