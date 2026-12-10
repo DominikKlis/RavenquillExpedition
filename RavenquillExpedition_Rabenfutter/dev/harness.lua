@@ -708,9 +708,28 @@ ka.FillMenu(root, "Red Rex", info)
 check(#root.buttons == 2 and root.buttons[1].text == "Put on the Raven Food list" and root.buttons[2].text == "Put a bounty on them",
   "unlisted: add, or put a bounty on them")
 local popupsBefore = #a.popups
+a.env.GetSubZoneText = function() return "Goldshire" end
 root.buttons[1].fn()
+local asked = a.popups[#a.popups]
+check(#a.popups == popupsBefore + 1 and asked.which == "RAVENQUILL_RABENFUTTER_NOTE" and asked.arg1 == "Red Rex"
+  and not ka:IsListed("Red Rex"), "adding from the menu asks for a reason first")
+local function EditBox()
+  local eb = { text = "" }
+  function eb.SetText(s, v) s.text = v end
+  function eb.GetText(s) return s.text end
+  function eb.HighlightText(s, from, to) s.selected = not (from == 0 and to == 0) end
+  function eb.SetCursorPosition(s, n) s.cursor = n end
+  return eb
+end
+local reasonBox = EditBox()
+ka.popups.ShowNote({ editBox = reasonBox }, asked.data)
+check(reasonBox.text == "Goldshire, Elwynn Forest: " and not reasonBox.selected and reasonBox.cursor == #reasonBox.text,
+  "the box starts with where it happened, the cursor after it for the reason")
+reasonBox.text = reasonBox.text .. "camps the inn"
+ka.popups.AcceptNote({ editBox = reasonBox }, asked.data)
+a.env.GetSubZoneText = nil
 local rex = ka:Entry("Red Rex")
-check(#a.popups == popupsBefore and rex and rex.note == "", "adding from the menu doesn't ask for a note")
+check(rex and rex.note == "Goldshire, Elwynn Forest: camps the inn", "the reason is stored with the place")
 check(rex and rex.class == "WARRIOR" and rex.race == 2 and rex.level == 58, "class, race and level are stored")
 sched:advance(30)
 local bRex = kb:Entry("Red Rex")

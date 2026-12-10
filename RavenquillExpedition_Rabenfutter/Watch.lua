@@ -60,6 +60,12 @@ local function Zone()
   return Plain(SafeCall(GetRealZoneText), "string") or Plain(SafeCall(GetZoneText), "string") or L.ZONE_UNKNOWN
 end
 
+function K.Place()
+  local zone, spot = Zone(), Plain(SafeCall(GetSubZoneText), "string")
+  if spot and spot ~= "" and spot ~= zone then return spot .. ", " .. zone end
+  return zone
+end
+
 local function Stamp(e) return Plain(e.timestamp, "number") or 0 end
 
 local function Newest(events)

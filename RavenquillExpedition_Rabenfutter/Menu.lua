@@ -43,8 +43,16 @@ end
 
 local function ShowNote(popup, data)
   local box = EditBoxOf(popup)
+  if not box then return end
   local e = data and K:Entry(data.key)
-  if box then box:SetText(e and e.note or ""); box:HighlightText() end
+  if e then
+    box:SetText(e.note or "")
+    return box:HighlightText()
+  end
+  local text = data and data.prefill or ""
+  box:SetText(text)
+  box:HighlightText(0, 0)
+  if box.SetCursorPosition then box:SetCursorPosition(#text) end
 end
 
 local function ShowEmpty(popup)
@@ -56,10 +64,11 @@ if type(StaticPopupDialogs) == "table" then
   StaticPopupDialogs[NOTE_POPUP] = Popup(L.POPUP_NOTE, AcceptNote, function(p) ShowNote(p, p.data) end)
   StaticPopupDialogs[NAME_POPUP] = Popup(L.POPUP_NAME, AcceptName, ShowEmpty)
 end
-K.popups = { note = NOTE_POPUP, name = NAME_POPUP, AcceptNote = AcceptNote, AcceptName = AcceptName }
+K.popups = { note = NOTE_POPUP, name = NAME_POPUP, AcceptNote = AcceptNote, AcceptName = AcceptName, ShowNote = ShowNote }
 
 function K:AskNote(key, info)
-  SafeCall(StaticPopup_Show, NOTE_POPUP, key, nil, { key = key, info = info })
+  local prefill = not K:IsListed(key) and (K.Place() .. ": ") or nil
+  SafeCall(StaticPopup_Show, NOTE_POPUP, key, nil, { key = key, info = info, prefill = prefill })
 end
 
 function K:AskName() SafeCall(StaticPopup_Show, NAME_POPUP) end
@@ -84,7 +93,7 @@ end
 function K.FillMenu(root, key, info)
   root:CreateDivider()
   if not K:IsListed(key) then
-    root:CreateButton(L.MENU_ADD, function() K:Mark(key, "", info) end)
+    root:CreateButton(L.MENU_ADD, function() K:AskNote(key, info) end)
   else
     root:CreateButton(L.MENU_EDIT, function() K:AskNote(key, info) end)
     root:CreateButton(L.MENU_REMOVE, function() K:Unmark(key) end)
