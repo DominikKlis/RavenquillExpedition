@@ -9,7 +9,6 @@ local views = {}
 local WINDOW_NAV, PAGE_LOG = { 34, 14, reserve = 57, rule = 41, size = 13 }, { 4, -2, -18, 30 }
 local SHADOW_RINGS, SHADOW_ALPHA = 10, 0.4
 local INK_DARK, INK_FADED = { 0.04, 0.03, 0.02 }, { 0.40, 0.28, 0.18 }
-local VIGNETTE_ALPHA = 0.45
 local BOX = { outer = 2, inner = 1, gap = 3, hover = 0.08 }
 local BOX_EDGES = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT", tall = true },
   { "TOPRIGHT", "BOTTOMRIGHT", tall = true } }
@@ -97,51 +96,6 @@ function H.InkLayer(f, paper)
   return layer
 end
 
-do
-  local function FileOK(path)
-    if type(GetFileIDFromPath) ~= "function" then return true end
-    local ok, id = pcall(GetFileIDFromPath, path)
-    return ok and GS.Plain(id) ~= nil
-  end
-
-  local function CropAtlas(tex, info, crop)
-    local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-    if not (crop and l and r and t and b) then return end
-    tex:SetTexCoord(l + (r - l) * crop[1], l + (r - l) * crop[2], t + (b - t) * crop[3], t + (b - t) * crop[4])
-  end
-
-  local function ApplyAtlasParchment(tex)
-    local atlas = H.PARCHMENT_ATLAS
-    local info = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
-    if type(info) ~= "table" or not GS.SetAtlas(tex, atlas) then return false end
-    CropAtlas(tex, info, H.PARCHMENT_ATLAS_CROP)
-    return true
-  end
-
-  local function ApplyFileParchment(tex)
-    if not (FileOK(H.PARCHMENT) and tex:SetTexture(H.PARCHMENT) ~= false) then return false end
-    local crop = H.PARCHMENT_CROP
-    tex:SetTexCoord(crop[1], crop[2], crop[3], crop[4])
-    return true
-  end
-
-  function H.PaperSheet(paper)
-    local base = paper:CreateTexture(nil, "BACKGROUND", nil, -8)
-    base:SetAllPoints()
-    base:SetColorTexture(H.PAPER[1], H.PAPER[2], H.PAPER[3], 1)
-    local grain = paper:CreateTexture(nil, "BACKGROUND", nil, -7)
-    grain:SetAllPoints()
-    local loaded = ApplyAtlasParchment(grain) or ApplyFileParchment(grain)
-    grain:SetShown(loaded)
-    local vignette = paper:CreateTexture(nil, "BACKGROUND", nil, -6)
-    vignette:SetAllPoints()
-    local vigLoaded = vignette:SetTexture(H.VIGNETTE) ~= false
-    if vigLoaded then vignette:SetAlpha(VIGNETTE_ALPHA) end
-    vignette:SetShown(vigLoaded)
-    paper.parchment = { base = base, texture = grain, vignette = vignette, source = loaded and "texture" or "color" }
-  end
-end
-
 local function FooterRule(host, nav)
   local rule = host:CreateTexture(nil, "ARTWORK")
   rule:SetColorTexture(H.INK[1], H.INK[2], H.INK[3], 1)
@@ -214,8 +168,8 @@ local function Chrome(f)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  Shadow(f)
   H.PaperSheet(f)
+  if not f.parchment.rim then Shadow(f) end
   tinsert(UISpecialFrames, "RavenquillExpeditionHighlightsFrame")
 end
 
@@ -225,13 +179,15 @@ local function FitSheet(f)
   f.paper.room = full
   local used, shape = H.FlowPaper(f.paper, w, full)
   local h = math.min(full, math.max(H.WINDOW_MIN_H, math.ceil(used)))
-  if h >= full then return end
-  f:SetHeight(h)
-  local _, again = H.FlowPaper(f.paper, w, h)
-  if again ~= shape then
-    f:SetHeight(full)
-    H.FlowPaper(f.paper, w, full)
+  if h < full then
+    f:SetHeight(h)
+    local _, again = H.FlowPaper(f.paper, w, h)
+    if again ~= shape then
+      f:SetHeight(full)
+      H.FlowPaper(f.paper, w, full)
+    end
   end
+  H.LayRim(f)
 end
 
 local function CloseMark(f)

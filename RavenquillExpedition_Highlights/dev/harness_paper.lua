@@ -6,13 +6,23 @@ local check = Kit.check
 local SPEC = { side = 34, mainW = 560, col = 269, gap = 22, sideW = 250, sidePad = 18, icon = 110, colGap = 18, mastW = 232,
   mastH = 58, small = 0.75 }
 
-local ATLAS_UV = { leftTexCoord = 0, rightTexCoord = 0.791, topTexCoord = 0, bottomTexCoord = 0.666 }
+local ATLASES = { ["parchmentpopup-background"] = { 275, 275 }, ["parchmentpopup-topleft"] = { 167, 167 },
+  ["parchmentpopup-topright"] = { 167, 167 }, ["parchmentpopup-bottomleft"] = { 167, 167 },
+  ["parchmentpopup-bottomright"] = { 167, 167 }, ["parchmentpopup-top"] = { 498, 167 },
+  ["parchmentpopup-bottom"] = { 498, 167 }, ["parchmentpopup-left"] = { 167, 221 }, ["parchmentpopup-right"] = { 167, 221 } }
+
+local SPELLBOOK_UV = { leftTexCoord = 0, rightTexCoord = 0.791, topTexCoord = 0, bottomTexCoord = 0.666 }
+
+local function AtlasInfo(a)
+  local size = ATLASES[a]
+  if size then return { width = size[1], height = size[2] } end
+end
 
 local function LayoutClient(name, locale, extra)
   return NK.Client(name, locale, function(env, c)
     Layout.Install(c)
     Layout.Pin(env.UIParent, 0, 0, 1920, 1080)
-    env.C_Texture = { GetAtlasInfo = function(a) if a == "spellbook-Page-Left-C60-2x" then return ATLAS_UV end end }
+    env.C_Texture = { GetAtlasInfo = AtlasInfo }
     c.frameMethods.SetAtlas = function(s, a) s._atlas, s._file, s._color = a, nil, nil; return true end
     c.frameMethods.SetDesaturated = function(s, on) s._desaturated = on end
     c.frameMethods.SetVertexColor = function(s, r, g, b) s._tint = { r, g, b } end
@@ -59,12 +69,58 @@ local function PaperTextures(c, paper)
   return out
 end
 
-local function OpaqueBase(c, paper)
-  local pr = R(paper)
+local function OpaqueBase(c, paper, inset)
+  local pr, i = R(paper), inset or 0
+  local inner = { left = pr.left + i, right = pr.right - i, top = pr.top - i, bottom = pr.bottom + i }
   for _, t in ipairs(PaperTextures(c, paper)) do
     local r = R(t)
-    if t._color and t._color[4] == 1 and (t._alpha or 1) == 1 and r and Layout.Inside(r, pr) then return t, r end
+    if t._color and t._color[4] == 1 and (t._alpha or 1) == 1 and r and Layout.Inside(r, inner) then return t, r end
   end
+end
+
+local RIM_SIDES = { top = "parchmentpopup-top", bottom = "parchmentpopup-bottom", left = "parchmentpopup-left",
+  right = "parchmentpopup-right" }
+local RIM_CORNERS = { "parchmentpopup-topleft", "parchmentpopup-topright", "parchmentpopup-bottomleft",
+  "parchmentpopup-bottomright" }
+
+local function RimPieces(c, f, atlas)
+  local out = {}
+  for _, t in ipairs(PaperTextures(c, f)) do if t._atlas == atlas then out[#out + 1] = R(t) end end
+  return out
+end
+
+local function CornersFlush(c, f)
+  local fr, found = R(f), 0
+  for _, atlas in ipairs(RIM_CORNERS) do
+    local r = RimPieces(c, f, atlas)[1]
+    local x = atlas:find("left") and Near(r and r.left or -1, fr.left) or Near(r and r.right or -1, fr.right)
+    local y = atlas:find("top") and Near(r and r.top or -1, fr.top) or Near(r and r.bottom or -1, fr.bottom)
+    if r and x and y then found = found + 1 end
+  end
+  return found == 4
+end
+
+local function SideCovered(c, f, side)
+  local fr, corner = R(f), RimPieces(c, f, "parchmentpopup-topleft")[1]
+  local tiles, across = RimPieces(c, f, RIM_SIDES[side]), side == "top" or side == "bottom"
+  if not corner or #tiles == 0 then return false end
+  local lo = across and fr.left + corner.width or fr.bottom + corner.height
+  local hi = across and fr.right - corner.width or fr.top - corner.height
+  table.sort(tiles, function(a, b) if across then return a.left < b.left end return a.bottom < b.bottom end)
+  local reach = lo
+  for _, t in ipairs(tiles) do
+    local from, to = across and t.left or t.bottom, across and t.right or t.top
+    local outer = (side == "top" and Near(t.top, fr.top)) or (side == "bottom" and Near(t.bottom, fr.bottom))
+      or (side == "left" and Near(t.left, fr.left)) or (side == "right" and Near(t.right, fr.right))
+    if from > reach + 0.5 or from < lo - 1.5 or not outer then return false end
+    reach = math.max(reach, to)
+  end
+  return reach >= hi - 0.5 and reach <= hi + 1.5
+end
+
+local function RimAround(c, f)
+  return CornersFlush(c, f) and SideCovered(c, f, "top") and SideCovered(c, f, "bottom") and SideCovered(c, f, "left")
+    and SideCovered(c, f, "right")
 end
 
 local function Grain(c, paper, file)
@@ -98,46 +154,71 @@ local function ShadowSides(c, f)
   return sides.left and sides.right and sides.top and sides.bottom
 end
 
-Kit.section("Paper: Blizzard's -c60 spellbook parchment fills the sheet over the paper base with a soft vignette")
+Kit.section("Paper: Blizzard's parchment popup fills the sheet, its torn burnt rim runs around every edge and corner")
 do
   local c, f, paper = Busy()
-  local base, rect = OpaqueBase(c, f)
-  check(base ~= nil and Same(base._color, c.H.PAPER), "the sheet has an opaque paper-coloured base covering the whole page")
+  local base, rect = OpaqueBase(c, f, 30)
+  check(base ~= nil and Same(base._color, c.H.PAPER), "the sheet has an opaque paper-coloured base under the whole text area")
   local texts = Layout.Texts(c, paper)
   local off = base and TextsOff(c, paper, rect) or { "no base" }
   check(#texts >= 16 and #off == 0, "all " .. #texts .. " text regions sit on that base (" .. (off[1] or "none off") .. ")")
-  local grain = AtlasGrain(c, f, c.H.PARCHMENT_ATLAS)
-  local tc = grain and grain._tc
-  check(grain ~= nil and grain._sublevel > base._sublevel and tc and tc[1] > 0 and tc[2] < ATLAS_UV.rightTexCoord
-    and tc[3] > 0.05 and tc[4] < ATLAS_UV.bottomTexCoord,
-    "the parchment uses Blizzard's -c60 spellbook atlas cropped inside its clean middle, drawn over the base")
+  local grain = AtlasGrain(c, f, "parchmentpopup-background")
+  check(grain ~= nil and grain._sublevel > base._sublevel and Layout.Inside(R(grain), rect) and Layout.Inside(rect, R(grain)),
+    "the grain is the parchment popup's own fill, drawn over the base and the same size, so it matches the rim's colour")
   local vignette = Grain(c, f, c.H.VIGNETTE)
   check(vignette ~= nil and vignette._sublevel > grain._sublevel and (vignette._alpha or 1) < 1
-    and Layout.Inside(R(vignette), R(f)) and Layout.Inside(R(f), R(vignette))
+    and Layout.Inside(R(vignette), rect) and Layout.Inside(rect, R(vignette))
     and paper.parchment == f.parchment and #PaperTextures(c, paper) == 0,
     "a soft vignette lies over the parchment, and the paper reuses the frame's sheet with no duplicate background")
-  check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
+  check(RimAround(c, f), "torn rim corners sit flush in all four corners and rim pieces cover every side between them")
+  local tl, fr = RimPieces(c, f, "parchmentpopup-topleft")[1], R(f)
+  local rimTex
+  for _, t in ipairs(PaperTextures(c, f)) do if t._atlas == "parchmentpopup-top" then rimTex = t end end
+  check(rimTex and rimTex._sublevel > vignette._sublevel and rect.left > fr.left and rect.left < fr.left + tl.width
+    and rect.top < fr.top and rect.top > fr.top - tl.height,
+    "the rim lies over the fill and the fill's straight edges end under the rim, never at the window edge")
+  check(tl.width >= 40 and tl.width <= 90, "the rim is scaled to a narrow band (" .. tl.width .. " px corner), not a 167 px border")
+  check(not ShadowSides(c, f), "no rectangular shadow strips box in the torn corners")
+  local empty = LayoutClient("Lyra Distelbach")
+  empty.H:ShowWindow()
+  local ef = empty.env.RavenquillExpeditionHighlightsFrame
+  check(R(ef).height < c.H.WINDOW_H - 100 and RimAround(empty, ef),
+    "when the sheet shrinks to fit an empty issue the rim is laid out again around the shorter sheet")
+  check(#c.errors == 0 and #empty.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or empty.errors[1]) .. ")")
 end
 
-Kit.section("Paper: without the -c60 atlas it falls back to QuestBG, and without either to the paper-coloured base")
+Kit.section("Paper: without the parchment popup atlases the sheet stays straight with its shadow, on QuestBG or plain paper")
 do
   local c, f, paper = Busy("Tamo Eichengrund", "deDE", function(env)
     env.C_Texture = { GetAtlasInfo = function() return nil end }
   end)
+  local book, bf = Busy("Tamo Eichengrund", "deDE", function(env)
+    env.C_Texture = { GetAtlasInfo = function(a) if a == "spellbook-Page-Left-C60-2x" then return SPELLBOOK_UV end end }
+  end)
+  local page, tc = AtlasGrain(book, bf, "spellbook-Page-Left-C60-2x"), nil
+  tc = page and page._tc
+  check(page ~= nil and tc and tc[1] > 0 and tc[2] < SPELLBOOK_UV.rightTexCoord and tc[3] > 0.05
+    and tc[4] < SPELLBOOK_UV.bottomTexCoord and OpaqueBase(book, bf) ~= nil and bf.parchment.rim == nil and ShadowSides(book, bf),
+    "with only the -c60 spellbook atlas the sheet is today's straight page, cropped inside its clean middle, with its shadow")
   local grain = Grain(c, f, c.H.PARCHMENT)
   check(grain ~= nil and paper.parchment.source == "texture" and paper.parchment.vignette:IsShown(),
-    "without the -c60 atlas the sheet falls back to Blizzard's QuestBG texture with the vignette shown")
+    "without any atlas the sheet falls back to Blizzard's QuestBG texture with the vignette shown")
+  check(OpaqueBase(c, f) ~= nil and Layout.Inside(R(grain), R(f)) and Layout.Inside(R(f), R(grain)),
+    "the base and the grain cover the whole window edge to edge, a straight sheet")
+  check(paper.parchment.rim == nil and #RimPieces(c, f, "parchmentpopup-top") == 0 and ShadowSides(c, f),
+    "no rim pieces are drawn and the soft shadow strips lie outside all four sides")
   local plain, pf, ppaper = Busy("Tamo Eichengrund", "deDE", function(env)
     env.C_Texture = { GetAtlasInfo = function() return nil end }
     env.GetFileIDFromPath = function() return nil end
   end)
   local base, rect = OpaqueBase(plain, pf)
   check(base ~= nil and #TextsOff(plain, ppaper, rect) == 0 and not Grain(plain, pf, plain.H.PARCHMENT)
-    and not AtlasGrain(plain, pf, plain.H.PARCHMENT_ATLAS),
+    and not AtlasGrain(plain, pf, "parchmentpopup-background"),
     "without either parchment source the plain paper base covers all texts, no grain")
   check(ppaper.parchment.source == "color" and ppaper.parchment.vignette:IsShown(),
     "the smoke test sees the colour source and the vignette stays shown")
-  check(#c.errors == 0 and #plain.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or plain.errors[1]) .. ")")
+  check(#c.errors == 0 and #plain.errors == 0 and #book.errors == 0,
+    "no Lua errors (" .. tostring(c.errors[1] or plain.errors[1] or book.errors[1]) .. ")")
 end
 
 local function Offenders(c, paper)
@@ -612,7 +693,7 @@ end
 
 local function Live(b) return b:IsEnabled() and not b.underline:IsShown() end
 
-Kit.section("Window: a frameless sheet of paper with a soft shadow, an inked close mark and an inked footer")
+Kit.section("Window: a frameless sheet of torn paper, an inked close mark and an inked footer")
 do
   local c, templates = InkClient()
   Heard(c, BUSY_DAY)
@@ -622,9 +703,8 @@ do
   local fr, pr = R(f), R(f.paper)
   check(templates[f] == false and not rawget(f, "NineSlice") and not rawget(f, "CloseButton") and not rawget(f, "portrait"),
     "the window is a plain frame: no template, no portrait, no title bar")
-  check(OpaqueBase(c, f) ~= nil and pr.left == fr.left and pr.right == fr.right and pr.top == fr.top and pr.bottom == fr.bottom,
-    "the whole window is paper: its own paper base and the newspaper cover it edge to edge")
-  check(ShadowSides(c, f), "translucent black shadow strips lie outside the sheet on all four sides")
+  check(OpaqueBase(c, f, 30) ~= nil and RimAround(c, f) and pr.left == fr.left and pr.right == fr.right and pr.top == fr.top
+    and pr.bottom == fr.bottom, "the whole window is paper: its fill and torn rim and the newspaper cover it edge to edge")
   local inUI = false
   for _, name in ipairs(c.env.UISpecialFrames) do inUI = inUI or name == "RavenquillExpeditionHighlightsFrame" end
   check(inUI and rawget(f, "_scripts").OnDragStart ~= nil, "Esc closes the sheet and it can be dragged")
