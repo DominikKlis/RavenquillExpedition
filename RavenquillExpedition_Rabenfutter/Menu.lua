@@ -69,15 +69,19 @@ local function UnitTarget(unit)
   return GS:UnitKey(unit), K.UnitInfo(unit)
 end
 
+local function ContextName(context)
+  local name, server = Plain(context.name, "string"), Plain(context.server, "string")
+  if name and server and server ~= "" then name = name .. "-" .. server end
+  return GS:NormName(name)
+end
+
 function K.MenuTarget(context)
   if type(context) ~= "table" then return end
   local unit = Plain(context.unit, "string")
   local key, info = UnitTarget(unit)
   if not key then
     if unit and SafeCall(UnitExists, unit) then return end
-    local name, server = Plain(context.name, "string"), Plain(context.server, "string")
-    if name and server and server ~= "" then name = name .. "-" .. server end
-    key = GS:NormName(name)
+    key = ContextName(context)
   end
   if not key or GS:IsMe(key) or GS:IsGuildMember(key) then return end
   return key, info
