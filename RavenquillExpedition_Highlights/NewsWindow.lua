@@ -6,11 +6,13 @@ local T = GS.NewLocale(ns.NewsLocales)
 
 local MEDIA = "Interface\\AddOns\\RavenquillExpedition_Highlights\\Media\\"
 H.MASTHEAD, H.VIGNETTE = MEDIA .. "masthead", MEDIA .. "vignette"
+H.PARCHMENT_ATLAS = "spellbook-Page-Left-C60-2x"
+H.PARCHMENT_ATLAS_CROP = { 0.07, 0.95, 0.13, 0.94 }
 H.PARCHMENT = "Interface\\QuestFrame\\QuestBG"
 H.PARCHMENT_CROP = { 0.03, 0.54, 0.03, 0.6 }
 H.FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 H.TITLE_FONT, H.BASE_FONT = "Fonts\\MORPHEUS.TTF", "Fonts\\FRIZQT__.TTF"
-local INK, INK_SOFT, RULE = { 0.114, 0.078, 0.047 }, { 0.29, 0.227, 0.165 }, { 0.612, 0.525, 0.392 }
+local INK, INK_SOFT, RULE = { 0.114, 0.078, 0.047 }, { 0.29, 0.227, 0.165 }, { 0.44, 0.33, 0.22 }
 local ACCENT, PAPER = { 0.478, 0.165, 0.078 }, { 0.937, 0.886, 0.765 }
 local WOODCUT = { tint = { 0.86, 0.68, 0.46 }, border = 3, crop = { 0.08, 0.92, 0.08, 0.92 } }
 H.INK, H.INK_SOFT, H.RULE, H.ACCENT, H.PAPER = INK, INK_SOFT, RULE, ACCENT, PAPER
@@ -394,7 +396,7 @@ function H:AttachPaper(f, nav)
   paper:SetAllPoints()
   if paper.SetClipsChildren then paper:SetClipsChildren(true) end
   paper.reserve = nav.reserve
-  H.PaperSheet(paper)
+  if f.parchment then paper.parchment = f.parchment else H.PaperSheet(paper) end
   BuildPaper(paper)
   paper:SetScript("OnSizeChanged", function() GS:Call(Flow, paper) end)
   f.paper = paper

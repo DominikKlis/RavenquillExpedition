@@ -444,6 +444,7 @@ do
     c.frameMethods.SetTitle = function(f, title) f._title = title end
     c.frameMethods.SetPortraitToAsset = function(f, icon) f._portrait = icon end
     c.frameMethods.SetTexture = function(s, v) s._texture = v end
+    c.frameMethods.SetPoint = function(s, point, ...) s._points = s._points or {}; s._points[point] = { ... } end
     local built, refreshed = {}, { n = 0 }
     for _, spec in ipairs(modules) do
       local added = c.RQ:NewModule(spec[1], { addon = spec[1] .. "Addon", title = spec[2], icon = spec[3] })
@@ -506,6 +507,9 @@ do
   status = "4 erfasst"
   full.RQ:RefreshOverview()
   check(Hover("Craft") == "4 erfasst", "a status with text still shows under the title: " .. Hover("Craft"))
+  local ruleAnchor = ov.optView.line._points and ov.optView.line._points.TOPLEFT
+  check(ruleAnchor and ruleAnchor[1] == ov.optView.inset and ruleAnchor[4] == -48,
+    "the header divider sits at a fixed y below the buttons so an empty status cannot pull it up")
   craft.OverviewStatus = nil
   check(#full.errors + #lean.errors == 0, "no Lua errors (" .. tostring(full.errors[1] or lean.errors[1]) .. ")")
 end

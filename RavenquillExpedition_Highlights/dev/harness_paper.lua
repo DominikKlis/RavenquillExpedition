@@ -3,14 +3,17 @@ local NK = dofile(DEV .. "newskit.lua")
 local Kit, Layout, At, E = NK.Kit, NK.Layout, NK.At, NK.E
 local check = Kit.check
 
-local ART = { left = 0.02, right = 0.58, top = 0.02, bottom = 0.65 }
 local SPEC = { side = 34, mainW = 560, col = 269, gap = 22, sideW = 250, sidePad = 18, icon = 110, colGap = 18, mastW = 232,
   mastH = 58, small = 0.75 }
+
+local ATLAS_UV = { leftTexCoord = 0, rightTexCoord = 0.791, topTexCoord = 0, bottomTexCoord = 0.666 }
 
 local function LayoutClient(name, locale, extra)
   return NK.Client(name, locale, function(env, c)
     Layout.Install(c)
     Layout.Pin(env.UIParent, 0, 0, 1920, 1080)
+    env.C_Texture = { GetAtlasInfo = function(a) if a == "spellbook-Page-Left-C60-2x" then return ATLAS_UV end end }
+    c.frameMethods.SetAtlas = function(s, a) s._atlas, s._file, s._color = a, nil, nil; return true end
     c.frameMethods.SetDesaturated = function(s, on) s._desaturated = on end
     c.frameMethods.SetVertexColor = function(s, r, g, b) s._tint = { r, g, b } end
     c.frameMethods.SetTextColor = function(s, r, g, b) s._ink = { r, g, b } end
@@ -77,35 +80,64 @@ local function TextsOff(c, paper, rect)
   return off
 end
 
-local function CropInsideArt(tc)
-  return tc and tc[1] >= ART.left and tc[2] <= ART.right and tc[3] >= ART.top and tc[4] <= ART.bottom and tc[1] < tc[2]
-    and tc[3] < tc[4]
+local function AtlasGrain(c, owner, atlas)
+  for _, t in ipairs(PaperTextures(c, owner)) do if t._atlas == atlas then return t end end
 end
 
-Kit.section("Paper: an opaque paper-coloured base covers the whole page, under every text, with a light vignette over the grain")
+local function ShadowSides(c, f)
+  local fr, sides = R(f), {}
+  for _, r in ipairs(c.regions) do
+    local col, rect = r._color, r._type == "Texture" and r._parent == f and R(r)
+    if rect and col and col[1] == 0 and col[2] == 0 and col[3] == 0 and col[4] < 1 then
+      if rect.right <= fr.left then sides.left = true end
+      if rect.left >= fr.right then sides.right = true end
+      if rect.bottom >= fr.top then sides.top = true end
+      if rect.top <= fr.bottom then sides.bottom = true end
+    end
+  end
+  return sides.left and sides.right and sides.top and sides.bottom
+end
+
+Kit.section("Paper: Blizzard's -c60 spellbook parchment fills the sheet over the paper base with a soft vignette")
 do
-  local c, _, paper = Busy()
-  local base, rect = OpaqueBase(c, paper)
-  check(base ~= nil and Same(base._color, c.H.PAPER), "the page has an opaque base in the paper colour, the size of the whole page")
+  local c, f, paper = Busy()
+  local base, rect = OpaqueBase(c, f)
+  check(base ~= nil and Same(base._color, c.H.PAPER), "the sheet has an opaque paper-coloured base covering the whole page")
   local texts = Layout.Texts(c, paper)
   local off = base and TextsOff(c, paper, rect) or { "no base" }
   check(#texts >= 16 and #off == 0, "all " .. #texts .. " text regions sit on that base (" .. (off[1] or "none off") .. ")")
-  local grain = Grain(c, paper, c.H.PARCHMENT)
-  check(grain and CropInsideArt(grain._tc) and (grain._alpha or 1) < 1 and grain._sublevel > base._sublevel,
-    "the parchment art is cropped to its clean middle, translucent, drawn over the base")
-  local vignette = Grain(c, paper, c.H.VIGNETTE)
-  check(vignette and vignette._sublevel > grain._sublevel and Layout.Inside(R(vignette), R(paper))
-    and Layout.Inside(R(paper), R(vignette)), "the vignette lies over the grain and covers the whole page")
+  local grain = AtlasGrain(c, f, c.H.PARCHMENT_ATLAS)
+  local tc = grain and grain._tc
+  check(grain ~= nil and grain._sublevel > base._sublevel and tc and tc[1] > 0 and tc[2] < ATLAS_UV.rightTexCoord
+    and tc[3] > 0.05 and tc[4] < ATLAS_UV.bottomTexCoord,
+    "the parchment uses Blizzard's -c60 spellbook atlas cropped inside its clean middle, drawn over the base")
+  local vignette = Grain(c, f, c.H.VIGNETTE)
+  check(vignette ~= nil and vignette._sublevel > grain._sublevel and (vignette._alpha or 1) < 1
+    and Layout.Inside(R(vignette), R(f)) and Layout.Inside(R(f), R(vignette))
+    and paper.parchment == f.parchment and #PaperTextures(c, paper) == 0,
+    "a soft vignette lies over the parchment, and the paper reuses the frame's sheet with no duplicate background")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
-Kit.section("Paper: without the parchment file the page is still fully paper-coloured")
+Kit.section("Paper: without the -c60 atlas it falls back to QuestBG, and without either to the paper-coloured base")
 do
-  local c, _, paper = Busy("Tamo Eichengrund", "deDE", function(env) env.GetFileIDFromPath = function() return nil end end)
-  local base, rect = OpaqueBase(c, paper)
-  check(base ~= nil and #TextsOff(c, paper, rect) == 0 and not Grain(c, paper, c.H.PARCHMENT),
-    "a missing parchment file leaves the plain paper base, no grain")
-  check(paper.parchment.source == "color", "the smoke test sees the colour source")
+  local c, f, paper = Busy("Tamo Eichengrund", "deDE", function(env)
+    env.C_Texture = { GetAtlasInfo = function() return nil end }
+  end)
+  local grain = Grain(c, f, c.H.PARCHMENT)
+  check(grain ~= nil and paper.parchment.source == "texture" and paper.parchment.vignette:IsShown(),
+    "without the -c60 atlas the sheet falls back to Blizzard's QuestBG texture with the vignette shown")
+  local plain, pf, ppaper = Busy("Tamo Eichengrund", "deDE", function(env)
+    env.C_Texture = { GetAtlasInfo = function() return nil end }
+    env.GetFileIDFromPath = function() return nil end
+  end)
+  local base, rect = OpaqueBase(plain, pf)
+  check(base ~= nil and #TextsOff(plain, ppaper, rect) == 0 and not Grain(plain, pf, plain.H.PARCHMENT)
+    and not AtlasGrain(plain, pf, plain.H.PARCHMENT_ATLAS),
+    "without either parchment source the plain paper base covers all texts, no grain")
+  check(ppaper.parchment.source == "color" and ppaper.parchment.vignette:IsShown(),
+    "the smoke test sees the colour source and the vignette stays shown")
+  check(#c.errors == 0 and #plain.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or plain.errors[1]) .. ")")
 end
 
 local function Offenders(c, paper)
@@ -559,20 +591,6 @@ local function InkClient()
     end
   end)
   return c, templates
-end
-
-local function ShadowSides(c, f)
-  local fr, sides = R(f), {}
-  for _, r in ipairs(c.regions) do
-    local col, rect = r._color, r._type == "Texture" and r._parent == f and R(r)
-    if rect and col and col[1] == 0 and col[2] == 0 and col[3] == 0 and col[4] < 1 then
-      if rect.right <= fr.left then sides.left = true end
-      if rect.left >= fr.right then sides.right = true end
-      if rect.bottom >= fr.top then sides.top = true end
-      if rect.top <= fr.bottom then sides.bottom = true end
-    end
-  end
-  return sides.left and sides.right and sides.top and sides.bottom
 end
 
 local function Darker(a, b) return a[1] + a[2] + a[3] < b[1] + b[2] + b[3] end

@@ -11,7 +11,6 @@ concurrency:
 
 permissions:
   contents: write
-  actions: write
   pull-requests: read
 
 jobs:
@@ -27,6 +26,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       - name: Work out the next version from the conventional commits
         id: next
@@ -76,9 +76,3 @@ jobs:
           if [ "$pushed" != yes ]; then echo "::error::Could not push the release commit to main"; exit 1; fi
           git tag -a "v${VERSION}" -F tag-message.txt
           git push origin "v${VERSION}"
-
-      - name: Start the release
-        if: steps.next.outputs.bump != 'none'
-        env:
-          VERSION: ${{ steps.next.outputs.version }}
-        run: gh workflow run release.yml --ref "v${VERSION}"

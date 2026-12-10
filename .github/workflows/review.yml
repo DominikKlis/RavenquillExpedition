@@ -15,7 +15,10 @@ concurrency:
 
 jobs:
   review:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.draft == false &&
+       contains(fromJSON('["DominikKlis", "kevsasse", "PaleoPietn"]'), github.event.pull_request.user.login))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -30,6 +33,7 @@ jobs:
           ref: refs/pull/${{ env.PR }}/head
           fetch-depth: 0
           persist-credentials: false
+          allow-unsafe-pr-checkout: true
       - name: Fetch main for the diff base
         run: git fetch --no-tags https://github.com/${{ github.repository }}.git main:refs/remotes/origin/main
       - name: Changed files
@@ -38,6 +42,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          allow_fork_prs: "true"
           claude_args: >-
             --model claude-opus-5-5 --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment:*)"
           prompt: |

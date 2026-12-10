@@ -3,7 +3,7 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local SafeCall = GS.SafeCall
 
-local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606 }
+local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130 }
 K.PageView = Page
 Page.COLUMNS = { { "COL_NAME", 8, 130 }, { "COL_LEVEL", 142, 28 }, { "COL_WHO", 174, 124 }, { "COL_NOTE", 302, 162 },
   { "COL_BY", 468, 84 }, { "COL_WHEN", 556, 50 } }
@@ -46,12 +46,23 @@ local function Cell(parent, font, col)
   return fs
 end
 
+function Page.DaysLeft(e)
+  return math.max(0, math.ceil(((tonumber(e.bounty) or 0) + K.C.BOUNTY_DAYS * 86400 - GS:Now()) / 86400))
+end
+
+function Page.BountyLine(e)
+  if not K:Bounty(e.key) then return end
+  return L.TIP_BOUNTY:format(K.Pennies(K.C.BOUNTY_REWARD), tostring(e.bountyBy or "?"), Page.DaysLeft(e))
+end
+
 local function ShowRowTip(r)
   if not (GameTooltip and r.entry) then return end
   GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
   GameTooltip:SetText(r.entry.key, ClassColor(r.entry.class))
   GameTooltip:AddLine(L.TIP_WHO:format(Page.Level(r.entry), Page.Who(r.entry)), 0.85, 0.85, 0.85)
   if r.entry.note ~= "" then GameTooltip:AddLine(r.entry.note, 1, 1, 1, true) end
+  local bounty = Page.BountyLine(r.entry)
+  if bounty then GameTooltip:AddLine(bounty, 1, 0.82, 0, true) end
   GameTooltip:AddLine(L.PAGE_HINT, 0.6, 0.6, 0.6, true)
   GameTooltip:Show()
 end
@@ -69,20 +80,24 @@ function Page.Click(r, button)
   K:Unmark(e.key)
 end
 
-function Page.CreateRow(content)
-  local r = CreateFrame("Button", nil, content)
-  r:SetHeight(Page.ROW_H)
-  local hover = r:CreateTexture(nil, "HIGHLIGHT")
-  hover:SetAllPoints()
-  hover:SetColorTexture(1, 1, 1, 0.08)
-  r.cells = {}
-  for c, col in ipairs(Page.COLUMNS) do r.cells[c] = Cell(r, "GameFontHighlightSmall", col) end
-  if r.RegisterForClicks then r:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-  r:SetScript("OnClick", function(self, button) GS:Call(Page.Click, self, button) end)
-  r:SetScript("OnEnter", function(self) GS:Call(ShowRowTip, self) end)
-  r:SetScript("OnLeave", function() SafeCall(GameTooltip_Hide) end)
-  return r
+local function RowMaker(columns)
+  return function(content)
+    local r = CreateFrame("Button", nil, content)
+    r:SetHeight(Page.ROW_H)
+    local hover = r:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, 0.08)
+    r.cells = {}
+    for c, col in ipairs(columns) do r.cells[c] = Cell(r, "GameFontHighlightSmall", col) end
+    if r.RegisterForClicks then r:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+    r:SetScript("OnClick", function(self, button) GS:Call(Page.Click, self, button) end)
+    r:SetScript("OnEnter", function(self) GS:Call(ShowRowTip, self) end)
+    r:SetScript("OnLeave", function() SafeCall(GameTooltip_Hide) end)
+    return r
+  end
 end
+
+Page.CreateRow = RowMaker(Page.COLUMNS)
 
 function Page.RenderRow(r, e)
   r.entry = e
@@ -96,22 +111,148 @@ function Page.RenderRow(r, e)
   r.cells[6]:SetText(Page.Ago(e.t))
 end
 
-function K:BuildPage(parent)
+Page.BOUNTY_COLUMNS = { { "COL_NAME", 8, 130 }, { "COL_LEVEL", 142, 28 }, { "COL_WHO", 174, 124 },
+  { "COL_SETTER", 302, 110 }, { "COL_LEFT", 416, 56 }, { "COL_NOTE", 476, 130 } }
+
+function Page.BountyCells(e)
+  return { e.key, Page.Level(e), Page.Who(e), tostring(e.bountyBy or "?"), L.DAYS_LEFT:format(Page.DaysLeft(e)), e.note or "" }
+end
+
+function Page.RenderBountyRow(r, e)
+  r.entry = e
+  for c, text in ipairs(Page.BountyCells(e)) do r.cells[c]:SetText(text) end
+  r.cells[1]:SetTextColor(ClassColor(e.class))
+  r.cells[3]:SetTextColor(ClassColor(e.class))
+end
+
+Page.HUNTER_COLUMNS = { { "COL_PLACE", 8, 30 }, { "COL_NAME", 42, 150 }, { "COL_TITLE", 196, 170 },
+  { "COL_HUNTS", 370, 80 }, { "COL_PENNIES", 454, 140 } }
+
+function Page.HunterCells(row, place)
+  return { place .. ".", row.key, K.HunterTitle(row.hunts) or "", tostring(row.hunts), tostring(row.pennies) }
+end
+
+function Page.CreateHunterRow(content)
+  local r = CreateFrame("Frame", nil, content)
+  r:SetHeight(Page.ROW_H)
+  r.cells = {}
+  for c, col in ipairs(Page.HUNTER_COLUMNS) do r.cells[c] = Cell(r, "GameFontHighlightSmall", col) end
+  return r
+end
+
+function Page.RenderHunterRow(r, row)
+  local cells = Page.HunterCells(row, row.place or 1)
+  for c, text in ipairs(cells) do r.cells[c]:SetText(text) end
+  if GS:IsMe(row.key) then r.cells[2]:SetTextColor(0.25, 1, 0.25) else r.cells[2]:SetTextColor(1, 1, 1) end
+end
+
+local function RankedHunters()
+  local rows = K:Hunters()
+  for i, row in ipairs(rows) do row.place = i end
+  return rows
+end
+
+Page.VIEWS = {
+  { key = "list", label = "SHOW_LIST", columns = Page.COLUMNS, create = Page.CreateRow, update = Page.RenderRow,
+    rows = function() return K:Entries() end, hint = "PAGE_HINT", empty = "PAGE_EMPTY" },
+  { key = "bounties", label = "SHOW_BOUNTIES", columns = Page.BOUNTY_COLUMNS, create = RowMaker(Page.BOUNTY_COLUMNS),
+    update = Page.RenderBountyRow, rows = function() return K:OpenBounties() end, hint = "BOUNTIES_HINT", empty = "BOUNTIES_EMPTY" },
+  { key = "hunters", label = "SHOW_HUNTERS", columns = Page.HUNTER_COLUMNS, create = Page.CreateHunterRow,
+    update = Page.RenderHunterRow, rows = RankedHunters, hint = "HUNTERS_HINT", empty = "HUNTERS_EMPTY" },
+}
+
+local function Header(parent, columns)
   local head = CreateFrame("Frame", nil, parent)
   head:SetHeight(20)
   head:SetPoint("TOPLEFT")
   head:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-  for _, col in ipairs(Page.COLUMNS) do Cell(head, "GameFontNormalSmall", col):SetText(L[col[1]]) end
-  parent.list = GS.CreateScrollList(parent, Page.LIST_W, Page.VISIBLE_ROWS * Page.ROW_H,
-    { default = { create = Page.CreateRow, update = Page.RenderRow, height = Page.ROW_H } })
-  parent.list:SetPoint("TOPLEFT", 0, -24)
+  for _, col in ipairs(columns) do Cell(head, "GameFontNormalSmall", col):SetText(L[col[1]]) end
+  return head
+end
+
+local function List(parent, view)
+  local list = GS.CreateScrollList(parent, Page.LIST_W, Page.VISIBLE_ROWS * Page.ROW_H,
+    { default = { create = view.create, update = view.update, height = Page.ROW_H } })
+  list:SetPoint("TOPLEFT", 0, -24)
+  return list
+end
+
+local function OverviewWindow(page)
+  local frame, up = page, page:GetParent()
+  while up and up ~= UIParent do frame, up = up, up:GetParent() end
+  return frame
+end
+
+local function CreateTemplatedTabs(page)
+  local tabs = {}
+  for i, view in ipairs(Page.VIEWS) do
+    local ok, tab = pcall(CreateFrame, "Button", "RavenquillExpeditionRabenfutterTab" .. i, page, "PanelTabButtonTemplate")
+    if not (ok and tab) then
+      for _, made in ipairs(tabs) do made:Hide() end
+      return nil
+    end
+    if tab.SetID then tab:SetID(i) end
+    tab:SetText(L[view.label])
+    if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tab, 0) end
+    if i == 1 then tab:SetPoint("TOPLEFT", OverviewWindow(page), "BOTTOMLEFT", 12, 2) else tab:SetPoint("LEFT", tabs[i - 1], "RIGHT", 3, 0) end
+    tabs[i] = tab
+  end
+  return tabs
+end
+
+local function CreatePlainTabs(page)
+  local tabs = {}
+  for i, view in ipairs(Page.VIEWS) do
+    local tab = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    tab:SetSize(Page.TAB_W, 22)
+    tab:SetText(L[view.label])
+    if i == 1 then tab:SetPoint("BOTTOMLEFT", 8, 4) else tab:SetPoint("LEFT", tabs[i - 1], "RIGHT", 4, 0) end
+    tabs[i] = tab
+  end
+  return tabs
+end
+
+local function CreateTabs(page)
+  local tabs = CreateTemplatedTabs(page)
+  page.tabsTemplated = tabs ~= nil
+  tabs = tabs or CreatePlainTabs(page)
+  for i, tab in ipairs(tabs) do
+    tab.view = Page.VIEWS[i].key
+    tab:SetScript("OnClick", function(self)
+      page.view = self.view
+      GS:Call(K.RenderPage, K)
+    end)
+    page.tabs[tab.view] = tab
+  end
+end
+
+local function PaintTab(page, tab, on)
+  tab.selected = on
+  if page.tabsTemplated then
+    local look = on and PanelTemplates_SelectTab or PanelTemplates_DeselectTab
+    if type(look) == "function" then pcall(look, tab) end
+  elseif on then
+    tab:LockHighlight()
+  else
+    tab:UnlockHighlight()
+  end
+end
+
+function K:BuildPage(parent)
+  parent.heads, parent.tabs = {}, {}
+  for _, view in ipairs(Page.VIEWS) do
+    parent.heads[view.key] = Header(parent, view.columns)
+    parent[view.key] = List(parent, view)
+  end
+  CreateTabs(parent)
   parent.note = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  parent.note:SetPoint("BOTTOMLEFT", 8, 8)
+  parent.note:SetPoint("TOPLEFT", 8, -(28 + Page.VISIBLE_ROWS * Page.ROW_H))
   parent.add = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   parent.add:SetSize(140, 22)
   parent.add:SetPoint("BOTTOMRIGHT", -8, 4)
   parent.add:SetText(L.ADD_BUTTON)
   parent.add:SetScript("OnClick", function() K:AskName() end)
+  parent.view = "list"
   parent:SetScript("OnShow", function() GS:Call(K.RenderPage, K) end)
   self.page = parent
 end
@@ -119,9 +260,18 @@ end
 function K:RenderPage()
   local page = self.page
   if not (page and page:IsVisible()) then return end
-  local rows = self:Entries()
-  page.list:SetData(rows)
-  page.note:SetText(rows[1] and L.PAGE_HINT or L.PAGE_EMPTY)
+  local current = Page.VIEWS[1]
+  for _, view in ipairs(Page.VIEWS) do
+    local on = page.view == view.key
+    page.heads[view.key]:SetShown(on)
+    page[view.key]:SetShown(on)
+    PaintTab(page, page.tabs[view.key], on)
+    if on then current = view end
+  end
+  page.add:SetShown(current.key == "list")
+  local rows = current.rows()
+  page[current.key]:SetData(rows)
+  page.note:SetText(L[rows[1] and current.hint or current.empty])
 end
 
 function K:RefreshPage() self:RenderPage() end

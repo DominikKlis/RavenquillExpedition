@@ -3,14 +3,26 @@ local L = ns.L
 local GS = RavenquillExpedition
 local SafeCall, Plain = GS.SafeCall, GS.Plain
 
+local function TablesIn(t) return pairs(type(t) == "table" and t or {}) end
+
+local function PursesNameTheirHunter(db)
+  for _, guild in TablesIn(db.guilds) do
+    for key, purse in TablesIn(type(guild) == "table" and guild.hunters) do
+      if type(purse) == "table" and purse.by == nil then purse.by = key end
+    end
+  end
+end
+
 local K = GS:NewModule("Rabenfutter", {
   addon = ADDON, api = 2, slash = "futter", title = L.TITLE, icon = "Interface\\Icons\\Ability_Rogue_FeignDeath",
-  sv = "RavenquillExpeditionRabenfutterDB", dbVersion = 1, locale = ns.Locales,
-  defaults = { share = true, announce = true, banner = true, sound = true, gapMin = 5, killers = true, focusButton = true },
+  sv = "RavenquillExpeditionRabenfutterDB", dbVersion = 2, migrations = { [2] = PursesNameTheirHunter }, locale = ns.Locales,
+  defaults = { share = true, announce = true, banner = true, sound = true, gapMin = 5, killers = true, focusButton = true,
+    bounties = true },
 })
 ns.K = K
 
-K.C = { NOTE_MAX = 120, MAX_ENTRIES = 500, TOMBSTONE_DAYS = 90, LEVEL_MAX = 100, RACE_MAX = 255 }
+K.C = { NOTE_MAX = 120, MAX_ENTRIES = 500, TOMBSTONE_DAYS = 90, LEVEL_MAX = 100, RACE_MAX = 255, BOUNTY_DAYS = 30,
+  BOUNTY_REWARD = 1, PURSE_MAX = 1000000 }
 K.INFO = { "class", "race", "level" }
 
 local listeners = {}
@@ -82,12 +94,47 @@ function K.UnitInfo(unit)
   return K.CleanInfo({ class = class, race = race, level = SafeCall(UnitLevel, unit) })
 end
 
-local function NewEntry(t, by, on, note, info, old)
+local function EarlierHunt(a, b)
+  if a and b then return math.min(a, b) end
+  return a or b
+end
+
+local function NewestBounty(...)
+  local best
+  for i = 1, select("#", ...) do
+    local from = select(i, ...)
+    local at = type(from) == "table" and Plain(from.bounty, "number")
+    local hunted = at and Plain(from.hunted, "number")
+    if at and best and at == best.bounty then best.hunted = EarlierHunt(best.hunted, hunted) end
+    if at and (not best or at > best.bounty) then
+      best = { bounty = at, bountyBy = Plain(from.bountyBy, "string"), hunted = hunted }
+    end
+  end
+  return best
+end
+
+local function NewEntry(t, by, on, note, info, old, bounty)
   on = on and true or false
   local e = { t = t, by = by, on = on, note = on and K.CleanNote(note) or "" }
   info = K.CleanInfo(info)
   for _, f in ipairs(K.INFO) do e[f] = info[f] or (old and old[f]) end
+  local kept = on and NewestBounty(bounty, old)
+  if kept then e.bounty, e.bountyBy, e.hunted = kept.bounty, kept.bountyBy, kept.hunted end
   return e
+end
+
+function K:BountyLive(e)
+  return e and e.bounty and GS:Now() - e.bounty < self.C.BOUNTY_DAYS * 86400 or false
+end
+
+function K:Bounty(key)
+  local e = self:Entry(key)
+  if self:BountyLive(e) and not e.hunted then return e end
+end
+
+function K.Pennies(n)
+  if n == 1 then return L.PENNY_ONE end
+  return L.PENNIES:format(n)
 end
 
 function K:Learn(key, info)
@@ -101,10 +148,10 @@ function K:Learn(key, info)
   return changed
 end
 
-function K:Write(key, on, note, info)
+function K:Write(key, on, note, info, bounty)
   local store = self:Store()
   local old = store[key]
-  local e = NewEntry(NextTime(old), GS:PlayerKey(), on, note, info, old)
+  local e = NewEntry(NextTime(old), GS:PlayerKey(), on, note, info, old, bounty)
   store[key] = e
   self:Changed(key)
   if self.Share then self:Share(key) end
@@ -125,6 +172,20 @@ function K:GuildAdded(by, key, note)
   self:PrintGuild(L.GUILD_ADDED_PLAIN:format(by, key))
 end
 
+function K:SetBounty(key, note, info)
+  key = GS:NormName(key)
+  if not key or GS:IsMe(key) then return end
+  if self:Bounty(key) then return self:Print(L.BOUNTY_GONE:format(key)) end
+  local old = self:Entry(key)
+  local me = GS:PlayerKey()
+  local e = self:Write(key, true, old and old.note or note, info, { bounty = GS:Now(), bountyBy = me })
+  local text = L.BOUNTY_SET:format(me, key, K.Pennies(self.C.BOUNTY_REWARD))
+  if self.settings.share and GS:GuildKey() then self:PrintGuild(text) else self:Print(text) end
+  return e
+end
+
+function K:GuildBounty(by, key) self:PrintGuild(L.BOUNTY_SET:format(by, key, K.Pennies(self.C.BOUNTY_REWARD))) end
+
 function K:Unmark(key)
   if not self:IsListed(key) then return end
   self:Write(key, false)
@@ -142,11 +203,26 @@ function K:Apply(key, incoming)
   return true, e.on and not (old and old.on)
 end
 
+function K:ApplyBounty(key, at, setter, hunted)
+  local e = self:Entry(key)
+  if not e or GS:IsMe(key) or (e.bounty and e.bounty > at) then return false end
+  if not e.bounty or at > e.bounty then
+    e.bounty, e.bountyBy, e.hunted = at, setter, hunted
+    self:Changed(key)
+    return "new"
+  end
+  if not hunted or (e.hunted and e.hunted <= hunted) then return false end
+  e.hunted = hunted
+  self:Changed(key)
+  return "hunted"
+end
+
 function K:Entries()
   local out = {}
   for key, e in pairs(self:Store()) do
     if e.on then
-      out[#out + 1] = { key = key, t = e.t, by = e.by, note = e.note, class = e.class, race = e.race, level = e.level }
+      out[#out + 1] = { key = key, t = e.t, by = e.by, note = e.note, class = e.class, race = e.race, level = e.level,
+        bounty = e.bounty, bountyBy = e.bountyBy, hunted = e.hunted }
     end
   end
   table.sort(out, function(a, b)
@@ -193,11 +269,18 @@ end
 
 function K:Count() return #self:Entries() end
 
-function K:OverviewStatus() return L.OV_STATUS:format(self:Count()) end
+function K:OverviewStatus()
+  local status = L.OV_STATUS:format(self:Count())
+  local purse = self.Hunter and self:Hunter(GS:PlayerKey())
+  local pennies = purse and tonumber(purse.pennies) or 0
+  if pennies > 0 then return status .. " · " .. K.Pennies(pennies) end
+  return status
+end
 
 function K:OnLogin()
   self:Prune()
   self:SyncLogin()
+  self:HuntLogin()
 end
 
 K:SetOptions({
@@ -212,4 +295,5 @@ K:SetOptions({
     format = L.GAP_FORMAT, valueWidth = 60 },
   { type = "header", label = L.HEADER_DEATH },
   { type = "toggle", key = "killers", label = L.SETTING_KILLERS, tooltip = L.TT_KILLERS },
+  { type = "toggle", key = "bounties", label = L.SETTING_BOUNTY, tooltip = L.TT_BOUNTY },
 })
