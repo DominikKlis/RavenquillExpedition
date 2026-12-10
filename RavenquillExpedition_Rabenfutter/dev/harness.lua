@@ -32,6 +32,15 @@ local function World(env, c)
   end
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Krieger", PRIEST = "Priester" }
   env.UnitIsPlayer = function(u) return u == "player" or c.units[u] ~= nil end
+  local playerDead = env.UnitIsDeadOrGhost
+  env.UnitIsDeadOrGhost = function(u)
+    if c.units[u] then return c.units[u].dead == true end
+    return playerDead and playerDead(u)
+  end
+  env.C_UnitAuras = { GetAuraDataByIndex = function(u, i, filter)
+    local buffs = filter == "HELPFUL" and c.units[u] and c.units[u].buffs
+    if buffs and buffs[i] then return { spellId = buffs[i] } end
+  end }
   env.UnitGUID = function(u)
     if u == "player" then return "Player-1-" .. c.name end
     if c.units[u] then return c.units[u].guid end
@@ -46,6 +55,8 @@ local function World(env, c)
     f._attributes[k] = v
   end
   function c.frameMethods.GetAttribute(f, k) return f._attributes and f._attributes[k] end
+  function c.frameMethods.SetEnabled(f, v) f._enabled = v and true or false end
+  function c.frameMethods.IsEnabled(f) return f._enabled ~= false end
   c.recaps = {}
   local function LatestId() return #c.recaps > 0 and 29 + #c.recaps or nil end
   env.C_DeathRecap = {
@@ -57,6 +68,13 @@ local function World(env, c)
   env.EventRegistry = { RegisterCallback = function(_, event, fn) if event == "SetItemRef" then c.itemRef = fn end end }
   env.StaticPopupDialogs = {}
   env.StaticPopup_Show = function(which, arg1, _, data) c.popups[#c.popups + 1] = { which = which, arg1 = arg1, data = data } end
+  c.tipHooks = {}
+  env.Enum = env.Enum or {}
+  env.Enum.TooltipDataType = { Item = 0, Unit = 2 }
+  env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) c.tipHooks[#c.tipHooks + 1] = { kind = kind, fn = fn } end }
+  env.PanelTemplates_TabResize = function(tab) tab._resized = true end
+  env.PanelTemplates_SelectTab = function(tab) tab._look = "selected" end
+  env.PanelTemplates_DeselectTab = function(tab) tab._look = "open" end
 end
 
 local function Opts(locale, seed)
@@ -409,6 +427,269 @@ do
   ka:Unmark("Lone Larry")
 end
 
+section("A bounty on whoever killed you")
+local function BountyAsked(cl)
+  for i = (cl.diedAt or 0) + 1, #cl.printed do
+    local text = cl.printed[i].text
+    local id = text:match("|Haddon:RavenquillRabenfutter:(%d+):b|h")
+    if id then return "addon:RavenquillRabenfutter:" .. id .. ":b", text end
+  end
+end
+local function SentAbout(who, typ, key)
+  return bus:count(function(e) return e.sender == who and e.msg:find("^RF;1;" .. typ .. ";" .. key .. ";") end)
+end
+check(ka.settings.bounties == true and ka:Option("bounties"), "a bounty offer is on by default, with an option in /rq")
+check(ka.L.SETTING_BOUNTY == "Offer to put a bounty on whoever killed me" and kb.L.SETTING_BOUNTY == "Anbieten, ein Kopfgeld auszusetzen"
+  and ka.L.TT_BOUNTY and kb.L.TT_BOUNTY and ka.L.TT_BOUNTY ~= kb.L.TT_BOUNTY, "in English and German")
+a.guids["Player-2-97"] = { class = "WARRIOR", race = "Orc" }
+Die(a, "Bounty Bob", { guid = "Player-2-97" })
+local bobList, bobLine = Asked(a)
+local bobBounty = BountyAsked(a)
+check(bobList and bobBounty and bobLine:find("|h[Put on the list]|h", 1, true) and bobLine:find("|h[Put a bounty on them]|h", 1, true),
+  "a player killing you: one chat line offers both links")
+check(not ka:IsListed("Bounty Bob"), "nothing happens before a click")
+Answer(a, bobBounty)
+local bob = ka:Entry("Bounty Bob")
+check(bob and bob.note == "Killed me in Elwynn Forest" and bob.class == "WARRIOR" and bob.race == 2,
+  "a bounty puts the killer on the list with where it happened")
+check(bob and bob.bountyBy == "Anna Stone" and math.abs(bob.bounty - a.env.time()) <= 1 and ka:Bounty("Bounty Bob") == bob,
+  "the bounty is yours, from now")
+local bobRow
+for _, row in ipairs(ka:Entries()) do if row.key == "Bounty Bob" then bobRow = row end end
+check(bobRow and ka.PageView.BountyLine(bobRow) == "Bounty: 1 blood penny, set by Anna Stone, 30 d left",
+  "the list's tooltip names the bounty, who set it and the days left")
+local bobOwn = a.printedMatch("Anna Stone put a bounty on Bounty Bob: 1 blood penny.")
+check(bobOwn and bobOwn.rgb and not a.printedMatch("Anna Stone put Bounty Bob on the list"),
+  "you see the guild line for the bounty, not a second one for the list")
+sched:advance(30)
+check(kb:Bounty("Bounty Bob") and kb:Entry("Bounty Bob").bountyBy == "Anna Stone", "the guild gets the bounty")
+check(b.printedMatch("Anna Stone hat ein Kopfgeld auf Bounty Bob ausgesetzt: 1 Blut-Groschen.")
+  and b.printedMatch("Anna Stone hat Bounty Bob auf die Liste gesetzt: Killed me in"), "and is told, in German, about the entry and the bounty")
+check(SentAbout("Anna Stone", "e", "Bounty Bob") == 1 and SentAbout("Anna Stone", "b", "Bounty Bob") == 1, "one entry and one bounty message")
+local bobAt = ka:Entry("Bounty Bob").t
+Answer(a, bobBounty)
+Answer(a, bobList)
+check(ka:Entry("Bounty Bob").t == bobAt and #a.errors == 0, "clicking the links again changes nothing")
+Die(a, "Bounty Bob", { guid = "Player-2-97" })
+check(a.printedMatch("Bounty Bob killed you (already on the list).") and not BountyAsked(a) and not Asked(a),
+  "killed again while the bounty is open: no links")
+Die(a, "Ganker Gus")
+local gusBounty, gusLine = BountyAsked(a)
+check(gusBounty and not Asked(a) and gusLine:find("Ganker Gus killed you (already on the list).", 1, true),
+  "a listed killer without a bounty: only the bounty link")
+local gusNote = ka:Entry("Ganker Gus").note
+Answer(a, gusBounty)
+check(ka:Bounty("Ganker Gus") and ka:Entry("Ganker Gus").note == gusNote, "a bounty keeps the note already on the list")
+sched:advance(30)
+kb:Mark("Bounty Bob", "camps the mailbox")
+sched:advance(30)
+check(ka:Entry("Bounty Bob").note == "camps the mailbox" and ka:Bounty("Bounty Bob") and ka:Entry("Bounty Bob").bountyBy == "Anna Stone",
+  "a guildmate changing the note keeps the bounty")
+a.fire("CHAT_MSG_ADDON", "RQE1", "RF;1;e;Bounty Bob;Bert Hill;" .. (a.env.time() + 2) .. ";1;;;;;without bounty fields", "GUILD", "Bert Hill-Realm")
+check(ka:Entry("Bounty Bob").note == "without bounty fields" and ka:Bounty("Bounty Bob"),
+  "an entry from a version without bounties keeps the bounty too")
+ka:Store()["Bounty Bob"].bounty = a.env.time() - 31 * 86400
+check(not ka:Bounty("Bounty Bob") and ka:IsListed("Bounty Bob"), "after 30 days the bounty runs out, the player stays on the list")
+Die(a, "Bounty Bob", { guid = "Player-2-97" })
+check(BountyAsked(a), "and the next death offers a new bounty")
+sched:advance(301)
+a.units.target = { name = "Ganker Gus" }
+a.fire("PLAYER_TARGET_CHANGED")
+check(a.banners[#a.banners]:find("Bounty: 1 blood penny", 1, true) and a.printedMatch("Ganker Gus") ~= nil,
+  "spotting a player with a bounty names the bounty in the warning")
+a.units.target = nil
+ka:Unmark("Ganker Gus")
+sched:advance(30)
+check(not ka:Bounty("Ganker Gus") and not kb:Bounty("Ganker Gus"), "taking a player off the list ends the bounty, for the guild too")
+ka:Option("bounties").set(false)
+Die(a, "Quiet Quentin", { guid = "Player-2-96" })
+check(Asked(a) and not BountyAsked(a), "the option turns the bounty link off")
+ka:Option("killers").set(false)
+Die(a, "Silent Sid", { guid = "Player-2-95" })
+check(not Asked(a) and not BountyAsked(a) and not a.printedMatch("Silent Sid"), "with both options off a death says nothing")
+ka:Option("bounties").set(true)
+Die(a, "Lone Wolf", { guid = "Player-2-94" })
+local wolfBounty, wolfLine = BountyAsked(a)
+check(wolfBounty and not Asked(a) and wolfLine:find("Lone Wolf killed you.", 1, true), "bounties on, list offers off: only the bounty link")
+ka:Option("killers").set(true)
+ka:SetBounty("Late Larry", "camps the bridge")
+sched:advance(60)
+c.online = false
+local late = Kit.Client(sched, bus, "Dana Late", Opts("enUS", 55))
+late.login()
+sched:advance(1500)
+local kl = late.module("Rabenfutter")
+check(kl:Bounty("Late Larry") and kl:Entry("Late Larry").bountyBy == "Anna Stone" and kl:Entry("Late Larry").note == "camps the bridge",
+  "a guildmate logging in later catches up on the bounty")
+check(not late.printedMatch("bounty"), "caught-up bounties are not announced")
+check(#a.errors == 0 and #b.errors == 0 and #late.errors == 0, "no Lua errors")
+
+section("Hunting bounties and earning blood pennies")
+local function HK(cl, honor)
+  local text = cl == b and ("Ihr werdet mit %d Ehre belohnt."):format(honor) or ("You have been awarded %d honor points."):format(honor)
+  cl.fire("CHAT_MSG_COMBAT_HONOR_GAIN", text)
+end
+local function Kill(cl, who, honor)
+  cl.units.target = { name = who }
+  cl.fire("PLAYER_TARGET_CHANGED")
+  cl.units.target.dead = true
+  HK(cl, honor)
+  cl.units.target = nil
+end
+local function Pennies(k, who) return (k:Hunter(who) or {}).pennies or 0 end
+local function Hunts(k, who) return (k:Hunter(who) or {}).hunts or 0 end
+check(ka.HunterTitle(0) == nil and ka.HunterTitle(1) == "Tracker" and ka.HunterTitle(9) == "Tracker"
+  and ka.HunterTitle(10) == "Bounty Hunter" and ka.HunterTitle(50) == "Raven of Retribution"
+  and kb.HunterTitle(1) == "Spurenleser" and kb.HunterTitle(10) == "Kopfgeldjäger" and kb.HunterTitle(50) == "Rabe der Vergeltung",
+  "titles after 1, 10 and 50 hunts, in English and German")
+HK(a, 198)
+check(Pennies(ka, "Anna Stone") == 1 and Hunts(ka, "Anna Stone") == 0
+  and a.printedMatch("+1 blood penny for an honorable kill. You have 1 blood penny."),
+  "honor from a kill in the open world earns 1 blood penny, though the game doesn't say who died")
+local function PurseSends(who)
+  local live = "^RH;1;e;" .. who .. ";" .. who .. ";%d+;%d+;%d+;[^;]*;$"
+  return bus:count(function(e) return e.sender == who and e.msg:find(live) ~= nil end)
+end
+local purseSends = PurseSends("Anna Stone")
+HK(a, 150)
+check(PurseSends("Anna Stone") == purseSends, "pennies from kills are not sent one by one")
+sched:advance(71)
+check(PurseSends("Anna Stone") == purseSends + 1 and Pennies(kb, "Anna Stone") == 2,
+  "but together a minute later, and the guild knows Anna's purse")
+HK(a, 0)
+a.fire("CHAT_MSG_COMBAT_HONOR_GAIN", "something without a number")
+check(Pennies(ka, "Anna Stone") == 2, "no honor, no penny")
+a.instance = true
+HK(a, 200)
+a.instance = false
+check(Pennies(ka, "Anna Stone") == 2, "honor in battlegrounds and dungeons earns nothing")
+HK(b, 80)
+check(Pennies(kb, "Bert Hill") == 1 and b.printedMatch("+1 Blut-Groschen für einen ehrenhaften Sieg. Du hast 1 Blut-Groschen."),
+  "the German honor message works too")
+kb:SetBounty("Prey Paul", "ganks at the mine")
+sched:advance(30)
+check(ka:Bounty("Prey Paul") and kl:Bounty("Prey Paul"), "Anna and Dana know Bert's bounty")
+local annaBefore = Pennies(ka, "Anna Stone")
+Kill(a, "Prey Paul", 180)
+Kill(late, "Prey Paul", 180)
+check(Pennies(ka, "Anna Stone") == annaBefore + 2 and Hunts(ka, "Anna Stone") == 1,
+  "honor while the bounty target lies dead in sight: 1 penny for the kill and 1 for the bounty")
+check(a.printedMatch("Anna Stone claimed the bounty on Prey Paul: 1 blood penny.") and a.printedMatch("Anna Stone earned the title Tracker."),
+  "Anna hears about her claim and her new title")
+sched:advance(30)
+check(b.printedMatch("Anna Stone hat das Kopfgeld auf Prey Paul eingelöst: 1 Blut-Groschen.")
+  and b.printedMatch("Anna Stone trägt jetzt den Titel Spurenleser."), "the guild hears it, in German too")
+check(Hunts(kl, "Dana Late") == 1 and Hunts(kb, "Dana Late") == 1 and Hunts(kb, "Anna Stone") == 1,
+  "everyone in the group who got honor for the kill gets the bounty, and the guild knows both hunts")
+check(not ka:Bounty("Prey Paul") and not kb:Bounty("Prey Paul") and kb:IsListed("Prey Paul") and kb:Entry("Prey Paul").hunted,
+  "the bounty is done for everyone, the player stays on the list")
+annaBefore = Pennies(ka, "Anna Stone")
+Kill(a, "Prey Paul", 90)
+check(Hunts(ka, "Anna Stone") == 1 and Pennies(ka, "Anna Stone") == annaBefore + 1, "killing them again: only the penny for the kill")
+sched:advance(200)
+Kill(b, "Prey Paul", 100)
+check(Hunts(kb, "Bert Hill") == 0 and Pennies(kb, "Bert Hill") == 2, "minutes after the hunt the bounty can't be claimed any more")
+ka:SetBounty("Old Otto", "")
+ka:Store()["Old Otto"].bounty = a.env.time() - 31 * 86400
+Kill(a, "Old Otto", 100)
+check(Hunts(ka, "Anna Stone") == 1, "a bounty that ran out can't be claimed")
+ka:SetBounty("Corpse Carl", "")
+sched:advance(400)
+a.units.target = { name = "Corpse Carl", dead = true }
+a.fire("PLAYER_TARGET_CHANGED")
+HK(a, 50)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == 1 and ka:Bounty("Corpse Carl"), "a bounty target only seen dead doesn't count")
+a.units.target = { name = "Corpse Carl" }
+a.fire("PLAYER_TARGET_CHANGED")
+HK(a, 50)
+check(Hunts(ka, "Anna Stone") == 1 and ka:Bounty("Corpse Carl"), "nor one still alive")
+a.units.target = nil
+sched:advance(301)
+a.units.target = { name = "Corpse Carl" }
+a.fire("PLAYER_TARGET_CHANGED")
+a.units.target.dead = true
+sched:advance(301)
+HK(a, 50)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == 1 and ka:Bounty("Corpse Carl"), "nor one last seen alive more than five minutes ago")
+a.units.nameplate4 = { name = "Corpse Carl" }
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
+a.units.nameplate4.dead = true
+HK(a, 50)
+a.units.nameplate4 = nil
+check(Hunts(ka, "Anna Stone") == 2 and not ka:Bounty("Corpse Carl"), "a bounty target dying on a nameplate counts")
+Die(a, "Prey Paul")
+check(BountyAsked(a), "after a hunt the next death can put a new bounty on them")
+for i = 1, 8 do
+  ka:SetBounty("Prey" .. i, "")
+  Kill(a, "Prey" .. i, 50)
+end
+check(Hunts(ka, "Anna Stone") == 10 and a.printedMatch("Anna Stone earned the title Bounty Hunter."), "ten hunts: Bounty Hunter")
+check(ka:GuildStore("hunters")["Anna Stone"].hunts == 10, "the purse is kept in the saved variables")
+sched:advance(120)
+check(Hunts(kb, "Anna Stone") == 10 and b.printedMatch("Anna Stone trägt jetzt den Titel Kopfgeldjäger."), "and the guild hears about it")
+check(WithinGameLimits("Anna Stone"), "within the game's send limits")
+check(#a.errors == 0 and #b.errors == 0 and #late.errors == 0, "no Lua errors")
+
+section("A guildmate who was offline learns the hunters' purses on login")
+local away = Kit.Client(sched, bus, "Ella Away", Opts("deDE", 66))
+away.login()
+sched:advance(1500)
+local ke = away.module("Rabenfutter")
+check(Hunts(ke, "Anna Stone") == 10 and Pennies(ke, "Anna Stone") == Pennies(ka, "Anna Stone") and Hunts(ke, "Dana Late") == 1
+  and Pennies(ke, "Bert Hill") == Pennies(kb, "Bert Hill"), "Ella knows every purse earned while she was away")
+check(ke.PurseLine(ke:Hunter("Anna Stone")) == kb.PurseLine(kb:Hunter("Anna Stone")), "and sees the same title and purse as Bert")
+check(not away.printedMatch("hat das Kopfgeld auf") and not away.printedMatch("trägt jetzt den Titel"),
+  "claims and titles she caught up on are not announced")
+check(WithinGameLimits("Anna Stone") and WithinGameLimits("Bert Hill") and WithinGameLimits("Dana Late")
+  and WithinGameLimits("Ella Away"), "within the game's send limits")
+check(#away.errors == 0, "no Lua errors")
+local function OldPurse(env, cl)
+  World(env, cl)
+  env.RavenquillExpeditionRabenfutterDB = { v = 1, guilds = { ["Testgilde@Realm"] = {
+    hunters = { ["Finn Old"] = { pennies = 7, hunts = 3, t = 1763100000 } } } } }
+end
+local finn = Kit.Client(sched, bus, "Finn Old", { locale = "enUS", addons = { ADDON }, setup = OldPurse, random = Kit.Random(77) })
+finn.login()
+sched:advance(120)
+local kf = finn.module("Rabenfutter")
+check(Hunts(kf, "Finn Old") == 3 and Pennies(kf, "Finn Old") == 7 and kf:Hunter("Finn Old").by == "Finn Old",
+  "a purse saved before the purses were synced keeps its hunts and pennies")
+HK(finn, 120)
+sched:advance(71)
+check(Pennies(ka, "Finn Old") == 8 and Hunts(ke, "Finn Old") == 3, "and the guild learns it with the next penny")
+check(#finn.errors == 0, "no Lua errors")
+
+section("Bounty hunters in /rq and in tooltips")
+local hunters = ka:Hunters()
+check(#hunters == 4 and hunters[1].key == "Anna Stone" and hunters[2].key == "Finn Old" and hunters[3].key == "Dana Late"
+  and hunters[4].key == "Bert Hill", "the bounty hunters, most hunts first")
+local annaCells = ka.PageView.HunterCells(hunters[1], 1)
+check(annaCells[1] == "1." and annaCells[2] == "Anna Stone" and annaCells[3] == "Bounty Hunter" and annaCells[4] == "10"
+  and annaCells[5] == tostring(Pennies(ka, "Anna Stone")), "a row: place, name, title, hunts, blood pennies")
+check(ka.PageView.HunterCells(hunters[4], 4)[3] == "", "no title before the first hunt")
+check(ka.PurseLine(ka:Hunter("Anna Stone")) == ("Bounty Hunter · 10 hunts · %d blood pennies"):format(Pennies(ka, "Anna Stone"))
+  and kb.PurseLine(kb:Hunter("Dana Late")) == "Spurenleser · 1 Jagd · 2 Blut-Groschen"
+  and ka.PurseLine(ka:Hunter("Bert Hill")) == "2 blood pennies", "the purse in one line, in English and German")
+check(#a.tipHooks == 1 and a.tipHooks[1].kind == 2, "unit tooltips are hooked once")
+local function Hover(name)
+  a.units.mouseover = { name = name }
+  a.tip.lines = {}
+  a.tip.GetUnit = function() return name, "mouseover" end
+  a.tipHooks[1].fn(a.tip)
+  a.units.mouseover = nil
+  return a.tip.lines
+end
+check(Hover("Dana Late")[1] == "Tracker · 1 hunt · 2 blood pennies", "a guildmate's tooltip shows title, hunts and purse")
+ka:SetBounty("Tip Tim", "")
+check(Hover("Tip Tim")[1] == "Bounty: 1 blood penny", "an enemy with a bounty shows it in the tooltip")
+check(#Hover("Nobody Known") == 0, "other players get no line")
+a.tip.GetUnit = function() return nil, nil end
+a.tip.lines = {}
+a.tipHooks[1].fn(a.tip)
+check(#a.tip.lines == 0 and #a.errors == 0, "a tooltip without a unit is left alone")
+
 section("Right-click menu and note popup")
 check(ka.MenuTarget({ name = "Evil Guy" }) == "Evil Guy", "a chat name becomes a menu target")
 a.units.target = { name = "Red Rex", class = "WARRIOR", race = 2, level = 58 }
@@ -424,7 +705,8 @@ local function Root()
 end
 local root = Root()
 ka.FillMenu(root, "Red Rex", info)
-check(#root.buttons == 1 and root.buttons[1].text == "Put on the Raven Food list", "unlisted: one entry to add")
+check(#root.buttons == 2 and root.buttons[1].text == "Put on the Raven Food list" and root.buttons[2].text == "Put a bounty on them",
+  "unlisted: add, or put a bounty on them")
 local popupsBefore = #a.popups
 root.buttons[1].fn()
 local rex = ka:Entry("Red Rex")
@@ -435,7 +717,8 @@ local bRex = kb:Entry("Red Rex")
 check(bRex and bRex.class == "WARRIOR" and bRex.race == 2 and bRex.level == 58, "and shared with the guild")
 root = Root()
 ka.FillMenu(root, "Red Rex")
-check(#root.buttons == 2 and root.buttons[2].text == "Take off the Raven Food list", "listed: edit and remove")
+check(#root.buttons == 3 and root.buttons[2].text == "Take off the Raven Food list" and root.buttons[3].text == "Put a bounty on them",
+  "listed: edit, remove, or put a bounty on them")
 root.buttons[1].fn()
 local shown = a.popups[#a.popups]
 check(shown and shown.which == "RAVENQUILL_RABENFUTTER_NOTE" and shown.arg1 == "Red Rex", "edit asks for the note")
@@ -452,22 +735,320 @@ check(ka.PageView.Who(ka:Entry("Red Rex")) == "Ork Krieger" and ka.PageView.Leve
   and ka.PageView.Level({}) == "?", "the page shows race, class and level")
 root.buttons[2].fn()
 check(not ka:IsListed("Red Rex"), "remove works")
+local bountyRoot = Root()
+ka.FillMenu(bountyRoot, "Menu Mike", { class = "ROGUE", level = 55 })
+local menuPopups = #a.popups
+bountyRoot.buttons[2].fn()
+check(ka:Bounty("Menu Mike") and ka:Entry("Menu Mike").class == "ROGUE" and ka:Entry("Menu Mike").level == 55
+  and a.printedMatch("Anna Stone put a bounty on Menu Mike: 1 blood penny.") and #a.popups == menuPopups,
+  "the menu puts a bounty on a player right away, listing them too")
+sched:advance(30)
+check(kb:Bounty("Menu Mike"), "and the guild gets it")
+bountyRoot = Root()
+ka.FillMenu(bountyRoot, "Menu Mike")
+check(#bountyRoot.buttons == 2 and bountyRoot.buttons[2].text == "Take off the Raven Food list",
+  "with a bounty open the menu offers no second one")
 box.text = "Name From Box"
 ka.popups.AcceptName({ editBox = box })
 check(a.popups[#a.popups].arg1 == "Name From Box", "the add button asks for a name, then for the note")
 
 section("Page in /rq")
-local parent = a.env.CreateFrame("Frame")
+local overviewWindow = a.env.CreateFrame("Frame", nil, a.env.UIParent)
+local parent = a.env.CreateFrame("Frame", nil, a.env.CreateFrame("Frame", nil, overviewWindow))
+a.frameMethods.SetPoint = function(f, point, rel, relPoint, x, y) f._anchor = { point, rel, relPoint, x, y } end
 local okBuild = pcall(ka.BuildPage, ka, parent)
+a.frameMethods.SetPoint = nil
+local function SelectedTab(tabs)
+  local on, looks = {}, {}
+  for _, view in ipairs({ "list", "bounties", "hunters" }) do
+    if tabs[view].selected then on[#on + 1] = view end
+    looks[#looks + 1] = view .. "=" .. tostring(tabs[view]._look)
+  end
+  return #on == 1 and tabs[on[1]]._look == "selected" and on[1] or nil, table.concat(looks, " ")
+end
 if okBuild and parent.list then
   parent:Show()
   check(parent.list.data and parent.list.data[1] and parent.list.data[1].t >= parent.list.data[#parent.list.data].t, "newest entries first")
   check(parent.note:GetText() == ka.L.PAGE_HINT, "hint under a non-empty list")
+  local tabs = parent.tabs or {}
+  local function Press(tab) tab:GetScript("OnClick")(tab) end
+  check(tabs.list and tabs.bounties and tabs.hunters and tabs.list:GetText() == "Raven Food list"
+    and tabs.bounties:GetText() == "Open bounties" and tabs.hunters:GetText() == "Bounty hunters",
+    "three tabs switch between the list, the open bounties and the bounty hunters")
+  check(parent.tabsTemplated and tabs.list._resized and tabs.hunters._resized and tabs.list._name == "RavenquillExpeditionRabenfutterTab1",
+    "they are Blizzard's panel tabs, sized to their labels")
+  local anchor = tabs.list._anchor or {}
+  local second = tabs.bounties._anchor or {}
+  check(anchor[1] == "TOPLEFT" and anchor[2] == overviewWindow and anchor[3] == "BOTTOMLEFT"
+    and second[1] == "LEFT" and second[2] == tabs.list and second[3] == "RIGHT",
+    "they hang under the /rq window's bottom edge, side by side, like a Blizzard window's tabs")
+  local look, looks = SelectedTab(tabs)
+  check(look == "list" and tabs.bounties._look == "open" and tabs.hunters._look == "open"
+    and not parent.hunters:IsShown() and not parent.bounties:IsShown(), "the list shows first, its tab selected (" .. looks .. ")")
+  Press(tabs.hunters)
+  check(parent.hunters:IsShown() and not parent.list:IsShown() and not parent.add:IsShown() and SelectedTab(tabs) == "hunters"
+    and parent.hunters.data[1].key == "Anna Stone" and parent.note:GetText() == ka.L.HUNTERS_HINT,
+    "the hunters view: ranking and hint")
+  Press(tabs.bounties)
+  local open = parent.bounties.data or {}
+  local allOpen = #open > 0
+  for _, row in ipairs(open) do allOpen = allOpen and ka:Bounty(row.key) ~= nil end
+  check(parent.bounties:IsShown() and not parent.hunters:IsShown() and not parent.list:IsShown() and SelectedTab(tabs) == "bounties"
+    and allOpen and open[1].key == "Menu Mike" and parent.note:GetText() == ka.L.BOUNTIES_HINT,
+    "the open bounties view: only open bounties, newest first, with a hint how to claim them")
+  local cells = ka.PageView.BountyCells(open[1])
+  check(cells[1] == "Menu Mike" and cells[4] == "Anna Stone" and cells[5] == "30 d", "a row: name, level, race and class, set by, days left")
+  Press(tabs.list)
+  check(parent.list:IsShown() and not parent.hunters:IsShown() and not parent.bounties:IsShown() and parent.add:IsShown()
+    and SelectedTab(tabs) == "list", "and back")
+  local createFrame = a.env.CreateFrame
+  a.env.CreateFrame = function(kind, name, at, template)
+    if template == "PanelTabButtonTemplate" then error("no such template") end
+    return createFrame(kind, name, at, template)
+  end
+  local plain = createFrame("Frame")
+  local okPlain = pcall(ka.BuildPage, ka, plain)
+  a.env.CreateFrame = createFrame
+  plain:Show()
+  local plainTabs = plain.tabs or {}
+  check(okPlain and not plain.tabsTemplated and plainTabs.list and plainTabs.list:GetText() == "Raven Food list"
+    and plainTabs.list.selected and not plainTabs.hunters.selected, "without the tab template: plain buttons, the list's lit")
+  if plainTabs.hunters then Press(plainTabs.hunters) end
+  check(plain.hunters:IsShown() and plainTabs.hunters.selected and not plainTabs.list.selected, "and they switch views too")
+  ka.page = parent
 else
   Kit.skip("page", "the testkit frames can't build the scroll list")
 end
 check(ka.PageView.Ago(a.env.time() - 3 * 86400) == "3 d ago" and kb.PageView.Ago(b.env.time() - 7200) == "vor 2 Std.", "ages in both languages")
-check(ka:OverviewStatus() == ("%d on the list"):format(ka:Count()), "status line for the overview")
+check(ka:OverviewStatus() == ("%d on the list · %d blood pennies"):format(ka:Count(), Pennies(ka, "Anna Stone"))
+  and kb:OverviewStatus() == ("%d auf der Liste · 2 Blut-Groschen"):format(kb:Count()), "status line for the overview, with your purse")
+
+section("Bounty targets that don't fall at once")
+local hunts0, pennies0 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
+local huntLines, rqTrace = {}, a.RQ.Trace
+a.RQ.Trace = function(_, cat, msg) if cat == "rf.hunt" then huntLines[#huntLines + 1] = msg end end
+local function Traced(text)
+  for _, traced in ipairs(huntLines) do if traced:find(text, 1, true) then return true end end
+end
+ka:SetBounty("Holy Hans", "")
+a.units.target = { name = "Holy Hans" }
+a.fire("PLAYER_TARGET_CHANGED")
+a.units.target.buffs = { 1234, 27827 }
+HK(a, 60)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == hunts0 + 1 and not ka:Bounty("Holy Hans") and Pennies(ka, "Anna Stone") == pennies0 + 2,
+  "a priest in the Spirit of Redemption counts as fallen, though the game says they are alive")
+ka:SetBounty("Slow Sam", "")
+a.units.target = { name = "Slow Sam" }
+a.fire("PLAYER_TARGET_CHANGED")
+HK(a, 60)
+check(Hunts(ka, "Anna Stone") == hunts0 + 1 and ka:Bounty("Slow Sam"), "honor while the bounty target still stands: no claim yet")
+check(Traced("Slow Sam as target: not dead"), "the dev log says why")
+sched:advance(8)
+a.units.target.dead = true
+sched:advance(2)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == hunts0 + 2 and not ka:Bounty("Slow Sam") and Pennies(ka, "Anna Stone") == pennies0 + 4
+  and a.printedMatch("Anna Stone claimed the bounty on Slow Sam: 1 blood penny."),
+  "but when they fall a few seconds later the bounty is claimed, and the kill isn't paid twice")
+check(Traced("after the honor message: Slow Sam"), "the dev log says it was a late claim")
+ka:SetBounty("Later Lou", "")
+a.units.target = { name = "Later Lou" }
+a.fire("PLAYER_TARGET_CHANGED")
+HK(a, 60)
+sched:advance(20)
+a.units.target.dead = true
+sched:advance(2)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == hunts0 + 2 and ka:Bounty("Later Lou"), "one falling long after the honor message is not claimed")
+check(Traced("no bounty for a kill"), "and the dev log says so")
+ka:SetBounty("Long Fight Liv", "")
+a.units.target = { name = "Long Fight Liv" }
+a.fire("PLAYER_TARGET_CHANGED")
+sched:advance(400)
+a.units.target.dead = true
+HK(a, 60)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == hunts0 + 3 and not ka:Bounty("Long Fight Liv"),
+  "a bounty target kept in sight for a long fight still counts as seen alive")
+huntLines = {}
+HK(a, 60)
+check(Traced("no bounty target in sight"), "honor with no bounty target around: the dev log says so")
+local function CountScans(fn)
+  local calls, isPlayer = 0, a.env.UnitIsPlayer
+  a.env.UnitIsPlayer = function(u) calls = calls + 1 return isPlayer(u) end
+  fn()
+  a.env.UnitIsPlayer = isPlayer
+  return calls
+end
+local function Sight(who, unit)
+  unit = unit or "target"
+  a.units[unit] = { name = who }
+  a.fire(unit == "target" and "PLAYER_TARGET_CHANGED" or "NAME_PLATE_UNIT_ADDED", unit)
+  return a.units[unit]
+end
+sched:advance(30)
+local h1, p1 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
+ka:SetBounty("Twice Tom", "")
+local twice = Sight("Twice Tom")
+HK(a, 60)
+local timers = #sched.timers
+HK(a, 60)
+check(#sched.timers == timers, "a second honor message while looking again starts no second loop")
+sched:advance(3)
+twice.dead = true
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h1 + 1 and Pennies(ka, "Anna Stone") == p1 + 3 and not ka:Bounty("Twice Tom"),
+  "two kills and a late bounty: two kill pennies and one bounty penny")
+check(CountScans(function() sched:advance(5) end) <= #ka.IN_SIGHT, "and the loop stops after the window")
+
+local h2, p2 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
+ka:SetBounty("Quick Quinn", "")
+local quinn = Sight("Quick Quinn")
+HK(a, 60)
+sched:advance(2)
+quinn.dead = true
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h2 + 1 and Pennies(ka, "Anna Stone") == p2 + 3,
+  "a bounty claimed at its own honor message while still looking again is not claimed a second time")
+
+local h3, p3 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")
+ka:SetBounty("Early Ed", "")
+local ed = Sight("Early Ed")
+HK(a, 60)
+sched:advance(2)
+ed.dead = true
+sched:advance(1)
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h3 + 1 and Pennies(ka, "Anna Stone") == p3 + 3,
+  "a late claim before the target's own honor message: that message pays only the kill")
+
+local h4 = Hunts(ka, "Anna Stone")
+ka:SetBounty("Pair Pia", "")
+ka:SetBounty("Pair Pete", "")
+local pia, pete = Sight("Pair Pia", "nameplate1"), Sight("Pair Pete", "nameplate2")
+HK(a, 60)
+HK(a, 60)
+sched:advance(3)
+pia.dead = true
+sched:advance(2)
+pete.dead = true
+sched:advance(20)
+a.units.nameplate1, a.units.nameplate2 = nil, nil
+check(Hunts(ka, "Anna Stone") == h4 + 2 and not ka:Bounty("Pair Pia") and not ka:Bounty("Pair Pete"),
+  "two honor messages and two bounty targets falling late: both are claimed")
+
+local h5 = Hunts(ka, "Anna Stone")
+ka:SetBounty("Spirit Sue", "")
+local sue = Sight("Spirit Sue")
+sched:advance(100)
+sue.buffs = { 27827 }
+sched:advance(310)
+huntLines = {}
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h5 and ka:Bounty("Spirit Sue") and Traced("Spirit Sue as target: last seen alive"),
+  "a priest in the spirit is not seen alive by the ticker")
+
+ka:SetBounty("Ghost Gil", "")
+local gil = Sight("Ghost Gil")
+gil.buffs = { 27827 }
+huntLines = {}
+a.fire("PLAYER_TARGET_CHANGED")
+sched:advance(20)
+HK(a, 60)
+sched:advance(20)
+check(not Traced("Ghost Gil as target: not dead"), "a priest in the spirit never shows as not dead")
+gil.buffs = nil
+a.units.target = nil
+
+local SECRET = {}
+a.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+local getAura = a.env.C_UnitAuras.GetAuraDataByIndex
+a.env.C_UnitAuras.GetAuraDataByIndex = function(u, i, f)
+  if a.units[u] and i <= 2 then return { spellId = SECRET } end
+  return getAura(u, i, f)
+end
+local h6, errors6 = Hunts(ka, "Anna Stone"), #a.errors
+ka:SetBounty("Hidden Hal", "")
+local hal = Sight("Hidden Hal")
+hal.buffs = { 1, 2, 27827 }
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h6 + 1 and #a.errors == errors6, "secret spell ids are skipped, the spirit after them still counts")
+a.env.C_UnitAuras.GetAuraDataByIndex = function() return SECRET end
+ka:SetBounty("Secret Sid", "")
+Sight("Secret Sid")
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(ka:Bounty("Secret Sid") and #a.errors == errors6, "a secret aura table counts as no spirit, without an error")
+a.env.C_UnitAuras.GetAuraDataByIndex = getAura
+a.env.issecretvalue = nil
+
+local throwing = setmetatable({}, { __index = function() error("secret table") end })
+local function Throwing() return throwing end
+local errors7 = #a.errors
+ka:SetBounty("Throwing Theo", "")
+Sight("Throwing Theo")
+local p7 = Pennies(ka, "Anna Stone")
+a.env.C_UnitAuras.GetAuraDataByIndex = Throwing
+HK(a, 60)
+a.env.C_UnitAuras.GetAuraDataByIndex = getAura
+check(Pennies(ka, "Anna Stone") == p7 + 1 and #a.errors == errors7,
+  "an aura table that can't be read costs no kill penny and raises no error")
+a.units.target = nil
+sched:advance(20)
+for i = #a.errors, errors7 + 1, -1 do a.errors[i] = nil end
+ka:SetBounty("Stuck Stan", "")
+Sight("Stuck Stan")
+HK(a, 60)
+a.env.C_UnitAuras.GetAuraDataByIndex = Throwing
+sched:advance(2)
+a.env.C_UnitAuras.GetAuraDataByIndex = getAura
+a.units.target = nil
+sched:advance(30)
+for i = #a.errors, errors7 + 1, -1 do a.errors[i] = nil end
+local h8 = Hunts(ka, "Anna Stone")
+ka:SetBounty("After Error Al", "")
+local al = Sight("After Error Al")
+HK(a, 60)
+sched:advance(2)
+al.dead = true
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h8 + 1, "after an error in the loop late claims still work")
+
+a.env.C_UnitAuras = nil
+a.env.UnitBuff = function(u, i)
+  local buffs = a.units[u] and a.units[u].buffs
+  if buffs and buffs[i] then return "Buff", nil, 0, nil, 0, 0, nil, false, false, buffs[i] end
+end
+local h9 = Hunts(ka, "Anna Stone")
+ka:SetBounty("Old Client Olga", "")
+local olga = Sight("Old Client Olga")
+olga.buffs = { 5, 27827 }
+HK(a, 60)
+sched:advance(20)
+a.units.target = nil
+check(Hunts(ka, "Anna Stone") == h9 + 1, "without C_UnitAuras the spirit is found with UnitBuff")
+a.env.C_UnitAuras = { GetAuraDataByIndex = getAura }
+a.env.UnitBuff = nil
+
+local scansBefore = CountScans(function() sched:advance(30) end)
+ka:HuntLogin()
+local scansAfter = CountScans(function() sched:advance(30) end)
+check(scansAfter == scansBefore, "logging in again starts no second ticker (" .. scansBefore .. " vs " .. scansAfter .. ")")
+check(#a.errors == 0, "no Lua errors in the extra checks")
+a.RQ.Trace = rqTrace
+check(#a.errors == 0, "no Lua errors")
 
 section("A store that stays small")
 local store = ka:Store()
