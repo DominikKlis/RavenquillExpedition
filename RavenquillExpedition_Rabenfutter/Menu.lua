@@ -45,14 +45,8 @@ local function ShowNote(popup, data)
   local box = EditBoxOf(popup)
   if not box then return end
   local e = data and K:Entry(data.key)
-  if e then
-    box:SetText(e.note or "")
-    return box:HighlightText()
-  end
-  local text = data and data.prefill or ""
-  box:SetText(text)
-  box:HighlightText(0, 0)
-  if box.SetCursorPosition then box:SetCursorPosition(#text) end
+  box:SetText(e and e.note or "")
+  box:HighlightText()
 end
 
 local function ShowEmpty(popup)
@@ -66,9 +60,16 @@ if type(StaticPopupDialogs) == "table" then
 end
 K.popups = { note = NOTE_POPUP, name = NAME_POPUP, AcceptNote = AcceptNote, AcceptName = AcceptName, ShowNote = ShowNote }
 
+local function WithPlace(info)
+  local out = {}
+  for f, v in pairs(type(info) == "table" and info or {}) do out[f] = v end
+  out.place = K.Place()
+  return out
+end
+
 function K:AskNote(key, info)
-  local prefill = not K:IsListed(key) and (K.Place() .. ": ") or nil
-  SafeCall(StaticPopup_Show, NOTE_POPUP, key, nil, { key = key, info = info, prefill = prefill })
+  if not K:IsListed(key) then info = WithPlace(info) end
+  SafeCall(StaticPopup_Show, NOTE_POPUP, key, nil, { key = key, info = info })
 end
 
 function K:AskName() SafeCall(StaticPopup_Show, NAME_POPUP) end

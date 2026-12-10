@@ -56,14 +56,16 @@ ns.On("PLAYER_TARGET_CHANGED", function() SeenUnit("target", "TARGET") end)
 ns.On("UPDATE_MOUSEOVER_UNIT", function() SeenUnit("mouseover", "MOUSEOVER") end)
 ns.On("NAME_PLATE_UNIT_ADDED", function(unit) SeenUnit(unit, "NAMEPLATE") end)
 
-local function Zone()
-  return Plain(SafeCall(GetRealZoneText), "string") or Plain(SafeCall(GetZoneText), "string") or L.ZONE_UNKNOWN
+local function Named(text)
+  text = Plain(text, "string")
+  if text and text ~= "" then return text end
 end
 
 function K.Place()
-  local zone, spot = Zone(), Plain(SafeCall(GetSubZoneText), "string")
-  if spot and spot ~= "" and spot ~= zone then return spot .. ", " .. zone end
-  return zone
+  local zone = Named(SafeCall(GetRealZoneText)) or Named(SafeCall(GetZoneText))
+  local spot = Named(SafeCall(GetSubZoneText))
+  if zone and spot and spot ~= zone then return spot .. ", " .. zone end
+  return zone or spot
 end
 
 local function Stamp(e) return Plain(e.timestamp, "number") or 0 end
@@ -178,9 +180,12 @@ function K:ReadRecap()
   if skip then return Why("skip: " .. skip) end
   Why("killer: " .. key)
   local info = K.KillerInfo(guid)
-  if not self:IsListed(key) then return self:OfferKiller(key, info, L.NOTE_KILLED:format(Zone())) end
+  if not self:IsListed(key) then
+    info.place = K.Place()
+    return self:OfferKiller(key, info, L.NOTE_KILLED)
+  end
   self:Learn(key, info)
-  local links = self:OfferLinks(key, info, L.NOTE_KILLED:format(Zone()))
+  local links = self:OfferLinks(key, info, L.NOTE_KILLED)
   local text = L.KILLED_BY_LISTED:format(key)
   self:Print(links ~= "" and text .. " " .. links or text)
 end
