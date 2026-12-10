@@ -96,53 +96,53 @@ function H.InkLayer(f, paper)
   return layer
 end
 
-local function AddonPresent(name)
-  local api = C_AddOns or {}
-  if GS.Plain(GS.SafeCall(api.IsAddOnLoaded or IsAddOnLoaded, name)) then return true end
-  local ok, _, title, _, _, reason = pcall(api.GetAddOnInfo or GetAddOnInfo, name)
-  return ok and GS.Plain(title) ~= nil and GS.Plain(reason) ~= "MISSING"
-end
-
-local function SliceScale()
-  local ok, _, h = pcall(GetPhysicalScreenSize)
-  h = ok and GS.Plain(h, "number")
-  return h and h > 0 and (768 / h) or 1
-end
-
-local function ApplySlice(tex, owner, slice)
-  if not (slice and tex.SetTextureSliceMargins and tex.SetTextureSliceMode) then return end
-  local m = slice.margin
-  tex:SetTextureSliceMargins(m, m, m, m)
-  tex:SetTextureSliceMode(1)
-  local px = SliceScale()
-  if tex.SetScale then tex:SetScale(px) end
-  local eff = tex.GetEffectiveScale and GS.Plain(tex:GetEffectiveScale(), "number")
-  local o = eff and eff > 0 and (slice.offset * px / eff) or slice.offset
-  tex:ClearAllPoints()
-  tex:SetPoint("TOPLEFT", owner, "TOPLEFT", -o, o)
-  tex:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", o, -o)
-end
-
-function H.PaperSheet(paper)
-  local base = paper:CreateTexture(nil, "BACKGROUND", nil, -8)
-  base:SetAllPoints()
-  base:SetColorTexture(H.PAPER[1], H.PAPER[2], H.PAPER[3], 1)
-  local grain = paper:CreateTexture(nil, "BACKGROUND", nil, -7)
-  grain:SetAllPoints()
-  local loaded = AddonPresent(H.PARCHMENT_ADDON) and grain:SetTexture(H.PARCHMENT) ~= false
-  local update
-  if loaded then
-    grain:SetTexCoord(0, 1, 0, 1)
-    update = function() ApplySlice(grain, paper, H.PARCHMENT_SLICE) end
-    update()
+do
+  local function AddonPresent(name)
+    local api = C_AddOns or {}
+    if GS.Plain(GS.SafeCall(api.IsAddOnLoaded or IsAddOnLoaded, name)) then return true end
+    local ok, _, title, _, _, reason = pcall(api.GetAddOnInfo or GetAddOnInfo, name)
+    return ok and GS.Plain(title) ~= nil and GS.Plain(reason) ~= "MISSING"
   end
-  base:SetShown(not loaded)
-  grain:SetShown(loaded)
-  local vignette = paper:CreateTexture(nil, "BACKGROUND", nil, -6)
-  vignette:SetAllPoints()
-  vignette:SetShown(not loaded and vignette:SetTexture(H.VIGNETTE) ~= false)
-  paper.parchment = { base = base, texture = grain, vignette = vignette, update = update,
-    source = loaded and "texture" or "color" }
+
+  local function SliceScale()
+    local ok, _, h = pcall(GetPhysicalScreenSize)
+    h = ok and GS.Plain(h, "number")
+    return h and h > 0 and (768 / h) or 1
+  end
+
+  local function ApplySlice(tex, owner, slice)
+    if not (slice and tex.SetTextureSliceMargins and tex.SetTextureSliceMode) then return end
+    local m = slice.margin
+    tex:SetTextureSliceMargins(m, m, m, m)
+    tex:SetTextureSliceMode(1)
+    local px = SliceScale()
+    if tex.SetScale then tex:SetScale(px) end
+    local eff = tex.GetEffectiveScale and GS.Plain(tex:GetEffectiveScale(), "number")
+    local o = eff and eff > 0 and (slice.offset * px / eff) or slice.offset
+    tex:ClearAllPoints()
+    tex:SetPoint("TOPLEFT", owner, "TOPLEFT", -o, o)
+    tex:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", o, -o)
+  end
+
+  function H.PaperSheet(paper)
+    local base = paper:CreateTexture(nil, "BACKGROUND", nil, -8)
+    base:SetAllPoints()
+    base:SetColorTexture(H.PAPER[1], H.PAPER[2], H.PAPER[3], 1)
+    local grain = paper:CreateTexture(nil, "BACKGROUND", nil, -7)
+    grain:SetAllPoints()
+    local loaded, update = AddonPresent(H.PARCHMENT_ADDON) and grain:SetTexture(H.PARCHMENT) ~= false, nil
+    if loaded then
+      grain:SetTexCoord(0, 1, 0, 1)
+      update = function() ApplySlice(grain, paper, H.PARCHMENT_SLICE) end
+      update()
+    end
+    base:SetShown(not loaded)
+    grain:SetShown(loaded)
+    local vignette = paper:CreateTexture(nil, "BACKGROUND", nil, -6)
+    vignette:SetAllPoints()
+    vignette:SetShown(not loaded and vignette:SetTexture(H.VIGNETTE) ~= false)
+    paper.parchment = { base = base, texture = grain, vignette = vignette, update = update, source = loaded and "texture" or "color" }
+  end
 end
 
 local function FooterRule(host, nav)
