@@ -541,8 +541,8 @@ end
 Kit.section("Window: empty log, masthead and parchment fallbacks")
 do
   local c = Client("Tamo Eichengrund", "deDE", function(env, cl)
-    env.C_AddOns.IsAddOnLoaded = function() return false end
-    env.C_AddOns.GetAddOnInfo = function() return nil, nil, nil, nil, "MISSING" end
+    env.C_Texture = { GetAtlasInfo = function() return nil end }
+    env.GetFileIDFromPath = function() return nil end
     cl.frameMethods.SetTexture = function(s, path) s._texture = path; if tostring(path):find("masthead", 1, true) then return false end end
   end)
   c.H:ShowWindow()

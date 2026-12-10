@@ -6,9 +6,10 @@ local T = GS.NewLocale(ns.NewsLocales)
 
 local MEDIA = "Interface\\AddOns\\RavenquillExpedition_Highlights\\Media\\"
 H.MASTHEAD, H.VIGNETTE = MEDIA .. "masthead", MEDIA .. "vignette"
-H.PARCHMENT_ADDON = "DialogueUI"
-H.PARCHMENT = "Interface\\AddOns\\DialogueUI\\Art\\Theme_Brown\\GenericFrame-Tiled-Large.png"
-H.PARCHMENT_SLICE = { margin = 80, offset = 16 }
+H.PARCHMENT_ATLAS = "spellbook-Page-Right-C60"
+H.PARCHMENT_ATLAS_CROP = { 0.05, 0.93, 0.13, 0.94 }
+H.PARCHMENT = "Interface\\QuestFrame\\QuestBG"
+H.PARCHMENT_CROP = { 0.03, 0.54, 0.03, 0.6 }
 H.FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 H.TITLE_FONT, H.BASE_FONT = "Fonts\\MORPHEUS.TTF", "Fonts\\FRIZQT__.TTF"
 local INK, INK_SOFT, RULE = { 0.114, 0.078, 0.047 }, { 0.29, 0.227, 0.165 }, { 0.44, 0.33, 0.22 }
