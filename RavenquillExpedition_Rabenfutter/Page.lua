@@ -163,7 +163,7 @@ Page.VIEWS = {
 }
 
 Page.INFO = { { "INFO_LIST_HEAD", "INFO_LIST" }, { "INFO_BOUNTY_HEAD", "INFO_BOUNTY" },
-  { "INFO_PENNIES_HEAD", "INFO_PENNIES" }, { "INFO_DEATH_HEAD", "INFO_DEATH" } }
+  { "INFO_PENNIES_HEAD", "INFO_PENNIES" } }
 
 function Page.BuildInfo(parent)
   local info = CreateFrame("Frame", nil, parent)
@@ -173,7 +173,7 @@ function Page.BuildInfo(parent)
   local above
   for _, part in ipairs(Page.INFO) do
     local head = info:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    if above then head:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -16) else head:SetPoint("TOPLEFT") end
+    if above then head:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -20) else head:SetPoint("TOPLEFT") end
     head:SetText(L[part[1]])
     local body = info:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -6)
