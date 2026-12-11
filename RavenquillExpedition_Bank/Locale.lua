@@ -31,7 +31,7 @@ local enUS = {
   COL_STILL_OPEN = "Open",
   PAID_OFF = "Paid off",
   PAGE_HINT = "Click a row to edit. Gold mailed to a lender is deducted automatically.",
-  PAGE_EMPTY = "No guild loans recorded yet. Add one above or take gold from mail.",
+  PAGE_EMPTY = "No guild loans recorded yet. Add one above or open gold mail.",
   LENDERS_HINT = "Ranked by total gold lent in the guild.",
   LENDERS_EMPTY = "No lenders ranked yet.",
   LOAN_RECORDED = "Loan recorded: %s lent %s to %s (%s to return).",
@@ -47,8 +47,8 @@ local enUS = {
   SETTING_SHARE = "Share loans with the guild",
   TT_SHARE = "Syncs your recorded loans and repayments to guildmates who run Bank Account.",
   HEADER_MAIL = "Mailbox",
-  SETTING_PROMPT = "Ask when taking raw gold from mail",
-  TT_PROMPT = "When you take raw gold from another player's mail, asks whether to record it as a loan.",
+  SETTING_PROMPT = "Ask when opening gold mail",
+  TT_PROMPT = "When you open or take raw gold from another player's mail, asks whether to record it as a loan.",
 }
 
 local deDE = {
@@ -82,7 +82,7 @@ local deDE = {
   COL_STILL_OPEN = "Offen",
   PAID_OFF = "Abbezahlt",
   PAGE_HINT = "Zeile anklicken zum Bearbeiten. Gold per Post an den Verleiher wird automatisch abgezogen.",
-  PAGE_EMPTY = "Noch keine Gilden-Leihgaben eingetragen. Oben eintragen oder Gold aus der Post nehmen.",
+  PAGE_EMPTY = "Noch keine Gilden-Leihgaben eingetragen. Oben eintragen oder Gold-Post öffnen.",
   LENDERS_HINT = "Sortiert nach insgesamt verliehenem Gold in der Gilde.",
   LENDERS_EMPTY = "Noch keine Verleiher in der Rangliste.",
   LOAN_RECORDED = "Leihgabe erfasst: %s hat %s an %s verliehen (%s Rückzahlung).",
@@ -98,8 +98,8 @@ local deDE = {
   SETTING_SHARE = "Leihgaben mit der Gilde teilen",
   TT_SHARE = "Synchronisiert deine erfassten Leihgaben und Rückzahlungen mit Gildenmitgliedern.",
   HEADER_MAIL = "Briefkasten",
-  SETTING_PROMPT = "Bei Gold aus der Post nachfragen",
-  TT_PROMPT = "Fragt beim Entnehmen von reinem Gold aus Spieler-Post, ob es als Leihgabe eingetragen werden soll.",
+  SETTING_PROMPT = "Bei Gold-Post nachfragen",
+  TT_PROMPT = "Fragt beim Öffnen oder Entnehmen von reinem Gold aus Spieler-Post, ob es als Leihgabe eingetragen werden soll.",
 }
 
 ns.Locales = { enUS = enUS, deDE = deDE }

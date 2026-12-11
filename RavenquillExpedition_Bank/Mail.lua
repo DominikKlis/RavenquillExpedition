@@ -11,6 +11,8 @@ local inboxCache = {}
 local promptQueue = {}
 local activePrompt
 local lastTaken = {}
+local promptedMail = {}
+local openHooked = false
 
 local function OnSetMoney(copper)
   local n = Plain(copper, "number")
@@ -54,10 +56,11 @@ local function OnSendSuccess()
 end
 
 local function ReadInboxRow(index)
-  local _, _, sender, _, money, cod, _, hasItem, _, wasReturned, _, canReply, isGM = SafeCall(GetInboxHeaderInfo, index)
+  local _, _, sender, subject, money, cod, _, hasItem, _, wasReturned, _, canReply, isGM = SafeCall(GetInboxHeaderInfo, index)
   local items = Plain(hasItem, "number") or (RQ.Bool(hasItem) and 1 or 0)
   return {
     sender = Plain(sender, "string"),
+    subject = Plain(subject, "string") or "",
     money = Plain(money, "number") or 0,
     cod = Plain(cod, "number") or 0,
     hasItem = items,
@@ -92,11 +95,12 @@ local function ShowNextPrompt()
   if activePrompt or not promptQueue[1] or type(StaticPopup_Show) ~= "function" then return end
   local item = table.remove(promptQueue, 1)
   activePrompt = item
-  SafeCall(StaticPopup_Show, INBOX_POPUP, item.sender, B.FormatMoney(item.money), item)
+  local popup = SafeCall(StaticPopup_Show, INBOX_POPUP, item.sender, B.FormatMoney(item.money), item)
+  if not popup then activePrompt = nil end
 end
 
 local function AcceptInboxLoan(popup, data)
-  data = data or (popup and popup.data)
+  data = data or (popup and popup.data) or activePrompt
   if not (data and data.sender and data.money) then return end
   local box = EditBoxOf(popup)
   local text = box and Plain(box:GetText(), "string") or ""
@@ -112,7 +116,7 @@ end
 
 local function ShowInboxLoan(popup)
   local box = EditBoxOf(popup)
-  local data = popup and popup.data
+  local data = (popup and popup.data) or activePrompt
   if box and data then
     box:SetText(B.EditMoney(data.money))
     box:HighlightText()
@@ -121,7 +125,7 @@ end
 
 local function EnterAccepts(box)
   local popup = box:GetParent()
-  AcceptInboxLoan(popup, popup and popup.data)
+  AcceptInboxLoan(popup, (popup and popup.data) or activePrompt)
   if popup then popup:Hide() end
 end
 
@@ -156,18 +160,68 @@ local function DuplicateTake(index, sender, money)
   return false
 end
 
+local function MailSignature(sender, info)
+  return sender .. "\0" .. tostring(info.money) .. "\0" .. tostring(info.subject or "")
+end
+
+local function ReadPromptInfo(index, fromOpen)
+  index = Plain(index, "number")
+  if not index then return nil end
+  local info = ReadInboxRow(index)
+  if not fromOpen then
+    if info.money <= 0 then info = inboxCache[index] end
+    inboxCache[index] = nil
+  end
+  if not IsRawPlayerMoney(info) then return nil end
+  local sender = B.CleanPlayer(info.sender)
+  if not sender then return nil end
+  return index, sender, info
+end
+
+local function EnqueuePrompt(sender, money)
+  promptQueue[#promptQueue + 1] = { sender = sender, money = money }
+  ShowNextPrompt()
+end
+
+local function OpenMailIndex(index)
+  if type(InboxFrame) == "table" then
+    local openId = Plain(InboxFrame.openMailID, "number")
+    if not openId then return nil end
+    return Plain(index, "number") or openId
+  end
+  return Plain(index, "number")
+end
+
+local function OnOpenInboxMail(index)
+  if not (B.settings and B.settings.promptInbox) then return end
+  local idx, sender, info = ReadPromptInfo(index, true)
+  if not idx then return end
+  local sig = MailSignature(sender, info)
+  if promptedMail[idx] == sig then return end
+  promptedMail[idx] = sig
+  EnqueuePrompt(sender, info.money)
+end
+
+local function OnInboxClick(_, index)
+  OnOpenInboxMail(OpenMailIndex(index))
+end
+
+local function OnOpenMailUpdate()
+  OnOpenInboxMail(OpenMailIndex())
+end
+
 local function OnTakeInboxMoney(index)
   if not (B.settings and B.settings.promptInbox) then return end
-  index = Plain(index, "number")
-  if not index then return end
-  local info = ReadInboxRow(index)
-  if info.money <= 0 then info = inboxCache[index] end
-  inboxCache[index] = nil
-  if not IsRawPlayerMoney(info) then return end
-  local sender = B.CleanPlayer(info.sender)
-  if not sender or DuplicateTake(index, sender, info.money) then return end
-  promptQueue[#promptQueue + 1] = { sender = sender, money = info.money }
-  ShowNextPrompt()
+  local idx, sender, info = ReadPromptInfo(index, false)
+  if not idx then return end
+  local sig = MailSignature(sender, info)
+  if promptedMail[idx] == sig then
+    promptedMail[idx] = nil
+    DuplicateTake(idx, sender, info.money)
+    return
+  end
+  if DuplicateTake(idx, sender, info.money) then return end
+  EnqueuePrompt(sender, info.money)
 end
 
 function B.MailBarText(recipient)
@@ -247,8 +301,15 @@ function B:RefreshMailBar()
   f:Show()
 end
 
+local function EnsureOpenMailHook()
+  if openHooked or not (OpenMailFrame and OpenMailFrame.HookScript) then return end
+  openHooked = true
+  OpenMailFrame:HookScript("OnShow", function() RQ:Call(OnOpenMailUpdate) end)
+end
+
 function B:OnLogin()
   EnsureMailBar()
+  EnsureOpenMailHook()
 end
 
 if type(hooksecurefunc) == "function" then
@@ -257,10 +318,15 @@ if type(hooksecurefunc) == "function" then
   if type(SendMail) == "function" then hooksecurefunc("SendMail", OnSendMail) end
   if type(TakeInboxMoney) == "function" then hooksecurefunc("TakeInboxMoney", OnTakeInboxMoney) end
   if type(AutoLootMailItem) == "function" then hooksecurefunc("AutoLootMailItem", OnTakeInboxMoney) end
+  if type(InboxFrame_OnClick) == "function" then hooksecurefunc("InboxFrame_OnClick", OnInboxClick) end
+  if type(OpenMail_Update) == "function" then hooksecurefunc("OpenMail_Update", OnOpenMailUpdate) end
 end
 
 B:RegisterEvent("MAIL_SEND_SUCCESS", OnSendSuccess)
 B:RegisterEvent("MAIL_FAILED", ClearPending)
-B:RegisterEvent("MAIL_CLOSED", function() ClearPending(); inboxCache = {} end)
-B:RegisterEvent("MAIL_SHOW", function() SnapshotInbox(); B:RefreshMailBar() end)
-B:RegisterEvent("MAIL_INBOX_UPDATE", SnapshotInbox)
+B:RegisterEvent("MAIL_CLOSED", function() ClearPending(); inboxCache = {}; promptedMail = {} end)
+B:RegisterEvent("MAIL_SHOW", function() SnapshotInbox(); EnsureOpenMailHook(); B:RefreshMailBar() end)
+B:RegisterEvent("MAIL_INBOX_UPDATE", function()
+  SnapshotInbox()
+  if OpenMailFrame and OpenMailFrame:IsShown() then OnOpenMailUpdate() end
+end)

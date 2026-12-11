@@ -21,8 +21,9 @@ local function MailSetup(opts)
       local def = env.StaticPopupDialogs[name]
       local p = c.newFrame("Frame")
       p.editBox = c.newFrame("EditBox", nil, p)
-      p.name, p.arg1, p.arg2, p.data = name, arg1, arg2, data
+      p.name, p.arg1, p.arg2 = name, arg1, arg2
       if def and def.OnShow then def.OnShow(p) end
+      p.data = data
       c.activePopup = p
       c.popups[#c.popups + 1] = p
       return p
@@ -47,6 +48,19 @@ local function MailSetup(opts)
       if c.clearOnSend then c.mailMoney = 0 end
     end
     env.MailFrame = c.newFrame("Frame", "MailFrame", env.UIParent)
+    env.InboxFrame = c.newFrame("Frame", "InboxFrame", env.MailFrame)
+    env.OpenMailFrame = c.newFrame("Frame", "OpenMailFrame", env.MailFrame)
+    env.OpenMail_Update = function() end
+    env.InboxFrame_OnClick = function(_, index)
+      if env.InboxFrame.openMailID == index then
+        env.InboxFrame.openMailID = nil
+        env.OpenMailFrame:Hide()
+      else
+        env.InboxFrame.openMailID = index
+        env.OpenMail_Update()
+        env.OpenMailFrame:Show()
+      end
+    end
     env.SendMailFrame = c.newFrame("Frame", "SendMailFrame", env.MailFrame)
     env.SendMailNameEditBox = c.newFrame("EditBox", "SendMailNameEditBox", env.SendMailFrame)
     env.SendMailNameEditBox:SetText("")
@@ -113,10 +127,14 @@ anna.env.TakeInboxMoney(4)
 anna.env.TakeInboxMoney(5)
 check(#anna.popups == 0, "AH, item-attached, returned, and self mail do not prompt")
 
+anna.env.InboxFrame_OnClick(nil, 1)
+anna.env.OpenMail_Update()
 anna.env.AutoLootMailItem(1)
 anna.env.TakeInboxMoney(1)
 check(#anna.popups == 1 and anna.activePopup ~= nil and anna.activePopup.editBox:GetText() == "100g",
-  "raw player gold prompts once (deduped) with pre-filled return amount")
+  "opening a raw-gold letter prompts once with pre-filled return amount, and looting it does not prompt again")
+anna.env.InboxFrame_OnClick(nil, 1)
+check(#anna.popups == 1, "closing the letter does not re-prompt")
 anna.env.TakeInboxMoney(6)
 check(#anna.popups == 1, "second raw-gold mail queues behind the open popup")
 AcceptPopup(anna, "110g")
@@ -141,6 +159,15 @@ AcceptPopup(anna)
 sched:advance(10)
 loanA = BA:Find("Anna Stone", "Bert Hill")
 check(loanA.given == 1500000 and loanA.owed == 1600000, "second loan from same lender adds to given and owed")
+
+anna.fire("MAIL_CLOSED")
+anna.inbox = { { sender = "Cora Vale", money = 300000, canReply = true } }
+anna.fire("MAIL_SHOW")
+anna.env.InboxFrame_OnClick(nil, 1)
+check(anna.activePopup ~= nil and anna.activePopup.data.sender == "Cora Vale" and anna.activePopup.editBox:GetText() == "30g",
+  "opening another gold letter after reopening mailbox prompts with its amount")
+DeclinePopup(anna)
+anna.env.InboxFrame_OnClick(nil, 1)
 
 BA:Option("promptInbox").set(false)
 anna.inbox = { { sender = "Cora Vale", money = 100000, canReply = true } }
@@ -208,8 +235,10 @@ check(#BC:Entries() == 3 and BC:Lenders()[1].lender == "Bert Hill" and BC:Lender
 
 section("/rq Bank Account UI and synced deletion")
 anna.RQ:ShowModulePage("Bank")
+local ov = anna.env.RavenquillExpeditionOverview
 local page = BA.page
-check(page ~= nil and page:IsShown() and page.borrowerBox:GetText() == "Anna Stone", "Bank Account page opens with borrower pre-filled")
+check(page ~= nil and page:IsShown() and BA.pages == nil and page.borrowerBox:GetText() == "Anna Stone",
+  "Bank Account page opens with borrower pre-filled and keeps Top Lenders as a sub-tab")
 page.lenderBox:SetText("Egon")
 page.givenBox:SetText("40g")
 page.owedBox:SetText("bad")
@@ -220,6 +249,11 @@ BA.PageView.SubmitForm(page)
 sched:advance(10)
 check(BA:Find("Anna Stone", "Egon") ~= nil and BB:Find("Anna Stone", "Egon") ~= nil, "form save creates and syncs loan")
 
+local extraTab = false
+for _, t in ipairs(ov.tabs) do
+  if rawget(t, "_shown") and t.page == "BankLenders" then extraTab = true end
+end
+check(not extraTab, "no extra side tab for Top Lenders")
 rawget(page.tabs.lenders, "_scripts").OnClick(page.tabs.lenders)
 check(not page.form:IsShown() and page.lenders:IsShown(), "Top Lenders sub-tab hides form and shows ranking")
 rawget(page.tabs.loans, "_scripts").OnClick(page.tabs.loans)
@@ -236,6 +270,37 @@ check(BA:Find("Anna Stone", "Egon") ~= nil and page.deleteBtn:GetText() == BA.L.
 BA.PageView.DeleteSelected(page)
 sched:advance(10)
 check(BA:Find("Anna Stone", "Egon") == nil and BB:Find("Anna Stone", "Egon") == nil, "second Delete removes and syncs tombstone")
+
+section("Overview lists Bank when disabled or not installed")
+do
+  local bankState = "DISABLED"
+  local off = Kit.Client(sched, nil, "Fina Frost", {
+    locale = "enUS", random = Kit.Random(44), setup = function(env)
+      env.C_AddOns = {
+        GetAddOnMetadata = function() return "dev" end,
+        IsAddOnLoaded = function(n) return n == "RavenquillExpedition" end,
+        GetAddOnInfo = function(n)
+          if n == "RavenquillExpedition_Bank" and bankState == "DISABLED" then
+            return n, "Ravenquill Expedition: Bank Account", "", false, "DISABLED"
+          end
+          return n, nil, nil, false, "MISSING"
+        end,
+      }
+    end,
+  })
+  off.login()
+  local function BankRow()
+    for _, r in ipairs(off.RQ:OverviewRows()) do if r.slash == "/rq bank" then return r end end
+  end
+  local row = BankRow()
+  check(row ~= nil and row.state == "disabled" and row.status == off.RQ.OverviewL.ENABLE_HINT and row.note == off.RQ.OverviewL.DISABLED,
+    "disabled Bank addon appears in OverviewRows with enable hint")
+  bankState = "MISSING"
+  row = BankRow()
+  check(row ~= nil and row.state == "missing" and row.status == off.RQ.OverviewL.MISSING and row.note == off.RQ.OverviewL.NOT_INSTALLED,
+    "missing Bank addon appears in OverviewRows as not installed")
+  check(#off.errors == 0, "no Lua errors on core-only overview")
+end
 
 local overA, busA = bus:overGameLimits("Anna Stone")
 local overB, busB = bus:overGameLimits("Bert Hill")

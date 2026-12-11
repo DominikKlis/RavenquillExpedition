@@ -9,6 +9,7 @@ local KNOWN_ADDONS = {
   { module = "Craft", addon = "RavenquillExpedition_Workshop", slash = "craft", title = L.CRAFT_TITLE,
     icon = "Interface\\Icons\\Trade_BlackSmithing" },
   { module = "Rabenfutter", addon = "RavenquillExpedition_Rabenfutter", slash = "futter", icon = "Interface\\Icons\\Ability_Rogue_FeignDeath" },
+  { module = "Bank", addon = "RavenquillExpedition_Bank", slash = "bank", icon = "Interface\\Icons\\INV_Misc_Coin_02" },
 }
 local TAB_ORDER = { "home", "Readiness", "Highlights", "Map", "Craft", "Rabenfutter", "Bank" }
 
