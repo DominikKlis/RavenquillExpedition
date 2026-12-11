@@ -99,8 +99,12 @@ local function ShowNextPrompt()
   if not popup then activePrompt = nil end
 end
 
+local function PopupData(popup, data)
+  return data or (popup and popup.data) or activePrompt
+end
+
 local function AcceptInboxLoan(popup, data)
-  data = data or (popup and popup.data) or activePrompt
+  data = PopupData(popup, data)
   if not (data and data.sender and data.money) then return end
   local box = EditBoxOf(popup)
   local text = box and Plain(box:GetText(), "string") or ""
@@ -116,7 +120,7 @@ end
 
 local function ShowInboxLoan(popup)
   local box = EditBoxOf(popup)
-  local data = (popup and popup.data) or activePrompt
+  local data = PopupData(popup)
   if box and data then
     box:SetText(B.EditMoney(data.money))
     box:HighlightText()
@@ -125,7 +129,7 @@ end
 
 local function EnterAccepts(box)
   local popup = box:GetParent()
-  AcceptInboxLoan(popup, (popup and popup.data) or activePrompt)
+  AcceptInboxLoan(popup)
   if popup then popup:Hide() end
 end
 
