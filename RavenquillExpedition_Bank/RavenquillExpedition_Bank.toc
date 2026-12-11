@@ -3,7 +3,7 @@
 ## Notes: Guild loan ledger and top lenders ranking, with inbox loan prompts and automatic mail repayment tracking.
 ## Notes-deDE: Gilden-Leihgabenbuch und Verleiher-Rangliste, mit Nachfrage bei Post-Gold und automatischem Rückzahlungs-Abzug.
 ## Author: domin
-## Version: 0.20.2-beta
+## Version: 0.22.0-beta
 ## Dependencies: RavenquillExpedition
 ## SavedVariables: RavenquillExpeditionBankDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
