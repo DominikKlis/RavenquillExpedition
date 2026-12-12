@@ -32,6 +32,8 @@ H.DUNGEONS = {
   { "The Drowned City", "Die Versunkene Stadt" },
   { "Krol'dok Stronghold", "Feste Krol'dok" },
   { "Alcaz Prison", "Gefängnis von Alcaz" },
+  { "Blackmaw Hold", "Die Schwarzschlundfeste" },
+  { "The Shaper's Terrace", "Die Terrasse des Formers" },
 }
 
 local dungeonKey = {}

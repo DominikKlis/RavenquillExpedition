@@ -812,6 +812,39 @@ do
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 
+section("Saved repeats of one outing: the guild group lines of one evening in a dungeon are one line with every name")
+do
+  local w = World()
+  local lyra = w.join("Lyra Distelbach")
+  Members(w)
+  local function Group(who, t, inst, with) return Old("group", who, t, { inst = inst, with = with, grp = true }) end
+  local function First(who, t, inst) return Old("run", who, t, { inst = inst, boss = "Varrox", n = 7, nf = 7, first = true }) end
+  local saved = {
+    Group("Ole Fichtental", At(20, 9, 0), "Blackmaw Hold", { "Hanne Moosgrund", "Tamo Eichengrund" }),
+    Group("Hanne Moosgrund", At(20, 9, 0), "Die Schwarzschlundfeste", { "Ole Fichtental", "Tamo Eichengrund" }),
+    First("Ole Fichtental", At(20, 9, 0), "Blackmaw Hold"),
+    First("Hanne Moosgrund", At(20, 9, 0), "Die Schwarzschlundfeste"),
+    Group("Mira Sturmfeder", At(20, 14, 1), "Scholomance", { "Bodo Kesselring", "Kael Wintermoor" }),
+    Group("Mira Sturmfeder", At(20, 14, 9), "Scholomance", { "Bodo Kesselring", "Kael Wintermoor" }),
+    Group("Ilsa Brunnhold", At(20, 16, 56), "Scarlet Monastery", { "Rika Steinbeck" }),
+    Group("Ilsa Brunnhold", At(20, 17, 14), "Scarlet Monastery", { "Rika Steinbeck" }),
+    Group("Ilsa Brunnhold", At(20, 17, 46), "Scarlet Monastery", { "Rika Steinbeck", "Tamo Eichengrund" }),
+    Group("Ilsa Brunnhold", At(20, 19, 30), "Scarlet Monastery", { "Rika Steinbeck" }),
+  }
+  Saved(lyra, saved)
+  w.start()
+  local lines = GroupLines(lyra)
+  check(#lines == 4, "four guild group lines: Blackmaw Hold, Scholomance, the Monastery's three wings and its run two hours later ("
+    .. #lines .. "): " .. table.concat(lines, " / "))
+  check(lines[1] and lines[1]:find("Ole Fichtental, Hanne Moosgrund und Tamo Eichengrund", 1, true)
+    and lines[1]:find("für Ole Fichtental und Hanne Moosgrund zum ersten Mal", 1, true),
+    "a German and an English report of one Blackmaw Hold run are one line, naming both who were new: " .. tostring(lines[1]))
+  check(lines[3] and lines[3]:find("Ilsa Brunnhold, Rika Steinbeck und Tamo Eichengrund", 1, true),
+    "the three Monastery wings within the hour are one line with everyone in any of them: " .. tostring(lines[3]))
+  check(lyra.H:NewSinceLastLook() == 4 and #lyra.H:Log() == #saved, "four new lines; the saved log keeps all " .. #saved .. " entries")
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
 section("Runs of separate groups through one dungeon are separate lines, also minutes apart and in two languages")
 do
   local w = World()
