@@ -533,8 +533,8 @@ do
   local low = math.huge
   for _, fs in ipairs(Layout.Texts(c, paper)) do low = math.min(low, R(fs).bottom) end
   local fr, spare = R(f), low - R(f.footerRule).top
-  check(fr.height <= 780 and fr.height >= c.H.WINDOW_MIN_H and spare >= 0 and spare < 60,
-    ("the sheet grows to hold the review and ends just under its last text (%.0f px high, %.0f px spare)"):format(fr.height, spare))
+  check(fr.height == 780 and spare >= 0,
+    ("the sheet keeps its 780 px and the review ends above the footer (%.0f px high, %.0f px spare)"):format(fr.height, spare))
   local small, _, sp = Paper(SHOWN_WEEK, "deDE", function(env) Layout.Pin(env.UIParent, 0, 0, 1024, 600) end)
   Fits(small, sp, " on a 1024x600 screen")
   check(Read(SideTexts(small, sp)) == REVIEW_DE, "with all three honors")

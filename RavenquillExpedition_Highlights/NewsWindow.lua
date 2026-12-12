@@ -6,10 +6,6 @@ local T = GS.NewLocale(ns.NewsLocales)
 
 local MEDIA = "Interface\\AddOns\\RavenquillExpedition_Highlights\\Media\\"
 H.MASTHEAD, H.VIGNETTE = MEDIA .. "masthead", MEDIA .. "vignette"
-H.PARCHMENT_ATLAS = "ui-frame-neutral-cardparchmentwider"
-H.PARCHMENT_SLICE = 70
-H.PARCHMENT = "Interface\\QuestFrame\\QuestBG"
-H.PARCHMENT_CROP = { 0.03, 0.54, 0.03, 0.6 }
 H.FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 H.TITLE_FONT, H.BASE_FONT = "Fonts\\MORPHEUS.TTF", "Fonts\\FRIZQT__.TTF"
 local INK, INK_SOFT, RULE = { 0.114, 0.078, 0.047 }, { 0.29, 0.227, 0.165 }, { 0.44, 0.33, 0.22 }

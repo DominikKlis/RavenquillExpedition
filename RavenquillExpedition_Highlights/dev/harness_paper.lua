@@ -6,6 +6,8 @@ local check = Kit.check
 local SPEC = { side = 34, mainW = 560, col = 269, gap = 22, sideW = 250, sidePad = 18, icon = 110, colGap = 18, mastW = 232,
   mastH = 58, small = 0.75 }
 
+local BOOK = { file = 4343, width = 1620, height = 1364, leftTexCoord = 1 / 2048, rightTexCoord = 1621 / 2048,
+  topTexCoord = 1 / 2048, bottomTexCoord = 1365 / 2048 }
 local CARD = { file = 4242, width = 515, height = 438, leftTexCoord = 257 / 1024, rightTexCoord = 772 / 1024,
   topTexCoord = 152 / 1024, bottomTexCoord = 590 / 1024 }
 
@@ -13,7 +15,16 @@ local function LayoutClient(name, locale, extra)
   return NK.Client(name, locale, function(env, c)
     Layout.Install(c)
     Layout.Pin(env.UIParent, 0, 0, 1920, 1080)
-    env.C_Texture = { GetAtlasInfo = function(a) if a == "ui-frame-neutral-cardparchmentwider" then return CARD end end }
+    env.C_Texture = { GetAtlasInfo = function(a)
+      if a == "ui-frame-neutral-cardparchmentwider" then return CARD end
+      if a == "spellbook-Page-Left-C60-2x" then return BOOK end
+    end }
+    c.frameMethods.CreateMaskTexture = function(s)
+      local m = s:CreateTexture(nil, "ARTWORK")
+      m._isMask = true
+      return m
+    end
+    c.frameMethods.AddMaskTexture = function(s, m) s._mask = m end
     c.frameMethods.SetAtlas = function(s, a) s._atlas, s._file, s._color = a, nil, nil; return true end
     c.frameMethods.SetDesaturated = function(s, on) s._desaturated = on end
     c.frameMethods.SetVertexColor = function(s, r, g, b) s._tint = { r, g, b } end
@@ -97,25 +108,60 @@ end
 
 local function Near1(a, b) return math.abs(a - b) < 1e-9 end
 
-Kit.section("Paper: Blizzard's torn card parchment, sliced so its ragged edges keep their size, with nothing square behind it")
+local function WithFile(c, owner, file)
+  local out = {}
+  for _, t in ipairs(PaperTextures(c, owner)) do if t._file == file then out[#out + 1] = t end end
+  return out
+end
+
+Kit.section("Paper: sharp 2x spellbook paper cut to the torn outline of Blizzard's card parchment, its burn only a faint rim")
 do
   local c, f, paper = Busy()
-  local pieces = {}
-  for _, t in ipairs(PaperTextures(c, f)) do if t._file == CARD.file then pieces[#pieces + 1] = t end end
+  local sheet, rim = WithFile(c, f, BOOK.file), WithFile(c, f, CARD.file)
   local fr = R(f)
-  local corner, far, middle = pieces[1] and R(pieces[1]), pieces[9] and R(pieces[9]), pieces[5] and R(pieces[5])
-  check(#pieces == 9 and paper.parchment.torn and paper.parchment.source == "texture",
-    "the sheet is the neutral card parchment cut into nine pieces")
+  local corner, far, middle = sheet[1] and R(sheet[1]), sheet[9] and R(sheet[9]), sheet[5] and R(sheet[5])
+  check(#sheet == 9 and #rim == 9 and paper.parchment.torn and paper.parchment.source == "texture",
+    "nine pieces of spellbook paper under nine pieces of the card parchment")
   check(corner and Near(corner.width, 70) and Near(corner.height, 70) and Near(corner.left, fr.left) and Near(corner.top, fr.top)
     and Near(far.right, fr.right) and Near(far.bottom, fr.bottom) and Near(middle.width, fr.width - 140),
     "the 70 px torn corners stay their size, only the middle stretches to the window")
-  local tc = pieces[1] and pieces[1]._tc
-  check(tc and Near1(tc[1], CARD.leftTexCoord) and Near1(tc[2], CARD.leftTexCoord + 70 / 1024)
-    and Near1(tc[3], CARD.topTexCoord) and Near1(tc[4], CARD.topTexCoord + 70 / 1024),
-    "the corner piece shows the atlas corner pixel for pixel")
+  local faint = true
+  for _, t in ipairs(rim) do faint = faint and t._alpha == c.H.PARCHMENT_RIM_ALPHA and t._sublevel > sheet[1]._sublevel end
+  check(faint and c.H.PARCHMENT_RIM_ALPHA <= 0.4, "the card's burnt rim lies over the paper at only 35 %")
+  local tc, mid = sheet[1]._tc, sheet[5]._tc
+  local u0 = BOOK.leftTexCoord + (BOOK.rightTexCoord - BOOK.leftTexCoord) * 0.07
+  local u1 = BOOK.leftTexCoord + (BOOK.rightTexCoord - BOOK.leftTexCoord) * 0.95
+  check(Near1(tc[1], u0) and Near1(mid[1], u0 + (u1 - u0) * 70 / fr.width) and Near1(sheet[9]._tc[2], u1),
+    "the paper pieces together show the spellbook's clean middle once across the whole sheet, not stretched per piece")
+  local masked = 0
+  for i, t in ipairs(sheet) do
+    if i ~= 5 and t._mask and t._mask._atlas == c.H.PARCHMENT_ATLAS then masked = masked + 1 end
+  end
+  check(masked == 8 and sheet[5]._mask == nil, "every edge and corner piece is cut by the card's outline, the middle needs no cut")
+  local m1, m2 = R(sheet[1]._mask), R(sheet[2]._mask)
+  local k = (fr.width - 140) / (CARD.width - 140)
+  check(Near(m1.left, fr.left) and Near(m1.top, fr.top) and Near(m1.width, CARD.width) and Near(m1.height, CARD.height)
+    and Near(m2.left + 70 * k, corner.right) and Near(m2.width, CARD.width * k) and Near(m2.height, CARD.height),
+    "each cut lines up with the rim piece over it: corners at the card's size, edges stretched like the rim")
   check(OpaqueBase(c, f) == nil and not Grain(c, f, c.H.VIGNETTE) and not ShadowSides(c, f),
     "no square paper base, vignette or shadow shows around the torn edges, so nothing flashes before the art streams in")
   check(paper.parchment == f.parchment and #PaperTextures(c, paper) == 0, "the paper reuses the frame's sheet")
+  f:SetHeight(600)
+  f:GetScript("OnSizeChanged")(f, R(f).width, 600)
+  check(Near1(sheet[9]._tc[4], BOOK.topTexCoord + (BOOK.bottomTexCoord - BOOK.topTexCoord) * 0.94)
+    and Near(R(sheet[4]._mask).height, CARD.height * (600 - 140) / (CARD.height - 140)),
+    "when the sheet changes height the paper and the cuts follow")
+  check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
+end
+
+Kit.section("Paper: a client without mask textures shows the card parchment itself, sliced, at full strength")
+do
+  local c, f = Busy("Lyra Distelbach", "deDE", function(_, cl) cl.frameMethods.CreateMaskTexture = nil end)
+  local rim = WithFile(c, f, CARD.file)
+  local tc = rim[1] and rim[1]._tc
+  check(#rim == 9 and #WithFile(c, f, BOOK.file) == 0 and (rim[1]._alpha or 1) == 1 and f.parchment.torn
+    and tc and Near1(tc[1], CARD.leftTexCoord) and Near1(tc[2], CARD.leftTexCoord + 70 / 1024),
+    "nine card pieces, the corner pixel for pixel, no spellbook paper")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
@@ -551,14 +597,11 @@ do
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
-Kit.section("Window: 900 wide, at most 780 high and 90% of the screen, sized to the issue, smaller type on a small screen")
+Kit.section("Window: always 900x780 (at most 90% of the screen), whatever the issue holds, smaller type on a small screen")
 do
   local c, f = Busy()
   local r = R(f)
-  local gap = Bottom(c, f.paper) - R(f.footerRule).top
-  check(r.width == 900 and r.height <= 780 and r.height >= c.H.WINDOW_MIN_H and gap >= 0 and gap < 60,
-    ("on a 1920x1080 screen the sheet is 900 wide and ends just under its last text (%.0fx%.0f, %.0f px spare)"):format(r.width,
-      r.height, gap))
+  check(r.width == 900 and r.height == 780, ("on a 1920x1080 screen the sheet is 900x780 (%.0fx%.0f)"):format(r.width, r.height))
   local off, cut = Offenders(c, f.paper), Cut(f.paper)
   check(#off == 0 and cut == nil, "at 900x780 every text on the paper, none cut (" .. (off[1] or tostring(cut)) .. ")")
   check(ThirdShown(f.paper) == 1 and ShownBrief(f.paper) + 1 == #f.paper.issue.brief,
@@ -568,9 +611,8 @@ do
   quiet.H:ShowWindow()
   local qf = quiet.env.RavenquillExpeditionHighlightsFrame
   local qr = R(qf)
-  check(qr.width == 900 and qr.height < r.height and qr.height >= quiet.H.WINDOW_MIN_H and #Offenders(quiet, qf.paper) == 0
-    and Cut(qf.paper) == nil, ("a quiet day gives a shorter sheet, nothing cut (%.0fx%.0f against %.0f)"):format(qr.width, qr.height,
-      r.height))
+  check(qr.width == 900 and qr.height == r.height and #Offenders(quiet, qf.paper) == 0 and Cut(qf.paper) == nil,
+    ("a quiet day keeps the same sheet size, nothing cut (%.0fx%.0f)"):format(qr.width, qr.height))
   local full = 900 - 2 * SPEC.side
   check(not qf.paper.third.head:IsShown() and Near(R(qf.paper.second.body).width, full),
     "without a third story the second one takes both columns")
