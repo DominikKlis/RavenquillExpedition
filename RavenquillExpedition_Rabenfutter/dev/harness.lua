@@ -937,7 +937,7 @@ if okBuild and parent.list then
     "the lists fill the page down to the hint and the add button")
   parent:SetHeight(560)
   parent:GetScript("OnSizeChanged")(parent)
-  check(parent.list.viewH == 23 * 22, "and grow with it")
+  check(parent.list.viewH == 22 * 22, "and grow with it")
   ka.page = parent
 else
   Kit.skip("page", "the testkit frames can't build the scroll list")
@@ -1240,7 +1240,8 @@ local paulRow
 for _, row in ipairs(ka:Entries()) do if row.key == "Placed Paul" then paulRow = row end end
 local listRow = Page.CreateRow(a.env.CreateFrame("Frame"))
 Page.RenderRow(listRow, paulRow)
-check(listRow.cells[4]:GetText() == "Stormwind City" and listRow.cells[5]:GetText() == "steals ore", "a row shows the place, then the note")
+check(listRow.cells[4]:GetText() == "Stormwind City" and listRow.cells[5]:GetText() == "" and listRow.cells[6]:GetText() == "steals ore",
+  "a row shows the place, no kills yet, then the note")
 listRow:GetScript("OnEnter")(listRow)
 local tipHasPlace = false
 for _, tipLine in ipairs(a.tip.lines) do if tipLine == "Place: Stormwind City" then tipHasPlace = true end end
@@ -1285,6 +1286,7 @@ sched:advance(600)
 check(#gina.errors == 0, "no Lua errors")
 
 section("Only who listed a player, or the guild's keeper, takes them off")
+do
 ka:Mark("Rude Rick", "spits on the mailbox")
 sched:advance(20)
 kb:Mark("Rude Rick", "spits on the mailbox and dances")
@@ -1302,7 +1304,7 @@ local rickRow
 for _, row in ipairs(kb:Entries()) do if row.key == "Rude Rick" then rickRow = row end end
 local rickCells = Page.CreateRow(b.env.CreateFrame("Frame"))
 Page.RenderRow(rickCells, rickRow)
-check(rickCells.cells[6]:GetText() == "Anna Stone", "the By column names who listed him, not who edited last")
+check(rickCells.cells[7]:GetText() == "Anna Stone", "the By column names who listed him, not who edited last")
 check(not kb:CanRemove("Rude Rick") and ka:CanRemove("Rude Rick"), "only Anna may take him off")
 local bertRoot = Root()
 kb.FillMenu(bertRoot, "Rude Rick")
@@ -1331,8 +1333,10 @@ kb:Mark("Rude Rick", "Bert's turn")
 sched:advance(20)
 check(ka.Owner(ka:Store()["Rude Rick"]) == "Bert Hill" and kb:CanRemove("Rude Rick") and not ka:CanRemove("Rude Rick"),
   "listed again, he belongs to whoever listed him this time")
+end
 
 section("How often a listed player was killed")
+do
 ka:Mark("Killable Kurt", "ganks herbalists")
 sched:advance(20)
 local function KurtKills(k) return (k:Store()["Killable Kurt"] or {}).kills end
@@ -1367,6 +1371,56 @@ ka:Mark("Killable Kurt", "back")
 local again
 for _, row in ipairs(ka:Entries()) do if row.key == "Killable Kurt" then again = row end end
 check(again and again.kills == 0, "taken off and listed again, he starts from zero")
+end
+
+section("Sorting the list by its columns")
+do
+ka:Apply("Many Deaths", { t = a.env.time() + 30, by = "Cora Vale", on = true, note = "", kills = 7, killed = a.env.time() })
+local function Ordered(data, value, desc)
+  for i = 2, #data do
+    local before, after = value(data[i - 1]), value(data[i])
+    if before ~= after and (before == "" or after == "") then
+      if before == "" then return false end
+    elseif desc and before < after or (not desc and before > after) then
+      return false
+    end
+  end
+  return #data > 1
+end
+if okBuild and parent.list then
+  parent.tabs.list:GetScript("OnClick")(parent.tabs.list)
+  local heads = parent.heads.list.buttons
+  local function Click(column) heads[column]:GetScript("OnClick")(heads[column]) end
+  check(heads.COL_KILLS and heads.COL_KILLS.Text:GetText() == "Kills" and heads.COL_NAME.Text:GetText() == "Name",
+    "the list has a Kills column and a header button per column")
+  check(parent.heads.hunters.buttons.COL_NAME and parent.heads.hunters.buttons.COL_NAME:GetScript("OnClick") == nil,
+    "the hunters' ranking keeps its order: its headers don't sort")
+  local soundsBeforeSort = #a.sounds
+  Click("COL_NAME")
+  check(Ordered(parent.list.data, function(e) return e.key:lower() end, false) and #a.sounds == soundsBeforeSort + 1,
+    "a click on Name sorts A to Z, with Blizzard's click sound")
+  Click("COL_NAME")
+  check(Ordered(parent.list.data, function(e) return e.key:lower() end, true), "a second click sorts Z to A")
+  Click("COL_KILLS")
+  check(parent.list.data[1].key == "Many Deaths" and Ordered(parent.list.data, function(e) return e.kills end, true),
+    "Kills sorts the most killed first")
+  ka:RefreshPage()
+  check(parent.list.data[1].key == "Many Deaths", "and stays sorted when the list changes")
+  Click("COL_WHERE")
+  check(Ordered(parent.list.data, function(e) return (e.place or ""):lower() end, false), "Place sorts A to Z, players without a place last")
+  Click("COL_WHEN")
+  check(Ordered(parent.list.data, function(e) return e.t end, true), "When sorts the newest first, as the list opens")
+end
+local deathsRow
+for _, row in ipairs(ka:Entries()) do if row.key == "Many Deaths" then deathsRow = row end end
+local deathsCells = Page.CreateRow(a.env.CreateFrame("Frame"))
+Page.RenderRow(deathsCells, deathsRow)
+check(deathsCells.cells[5]:GetText() == "7", "a row shows how often he was killed")
+deathsCells:GetScript("OnEnter")(deathsCells)
+local tipKills = false
+for _, tipLine in ipairs(a.tip.lines) do tipKills = tipKills or tipLine == "Killed by the guild: 7×" end
+check(tipKills, "and its tooltip says it too")
+end
 
 section("A store that stays small")
 local store = ka:Store()

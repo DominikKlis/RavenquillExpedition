@@ -53,7 +53,7 @@ local L = {
   ALERT_WHERE = "%s spotted", ALERT_BY = "%s · %s",
 
   COL_NAME = "Name", COL_LEVEL = "Lvl", COL_WHO = "Race / class", COL_NOTE = "Note", COL_BY = "By", COL_WHEN = "When",
-  COL_WHERE = "Place", TIP_WHERE = "Place: %s",
+  COL_WHERE = "Place", TIP_WHERE = "Place: %s", COL_KILLS = "Kills", TIP_KILLS = "Killed by the guild: %d×",
   TIP_WHO = "Level %s %s",
   PAGE_EMPTY = "Nobody on the list yet. Right-click a player: Put on the Raven Food list.",
   PAGE_HINT = "Click a name: edit the note · right-click: more",
@@ -135,7 +135,7 @@ local deDE = {
   ALERT_WHERE = "%s gesichtet", ALERT_BY = "%s · %s",
 
   COL_NAME = "Name", COL_LEVEL = "Lvl", COL_WHO = "Volk / Klasse", COL_NOTE = "Notiz", COL_BY = "Von", COL_WHEN = "Wann",
-  COL_WHERE = "Ort", TIP_WHERE = "Ort: %s",
+  COL_WHERE = "Ort", TIP_WHERE = "Ort: %s", COL_KILLS = "Erlegt", TIP_KILLS = "Von der Gilde erlegt: %d×",
   TIP_WHO = "Stufe %s %s",
   PAGE_EMPTY = "Noch niemand auf der Liste. Rechtsklick auf einen Spieler: Auf die Rabenfutter-Liste.",
   PAGE_HINT = "Klick auf einen Namen: Notiz bearbeiten · Rechtsklick: mehr",

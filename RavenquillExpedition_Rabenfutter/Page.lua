@@ -3,10 +3,10 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local SafeCall = GS.SafeCall
 
-local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 24, BOTTOM_ROW = 30, PLAIN_TABS_ROOM = 30 }
+local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 28, HEAD_H = 28, BOTTOM_ROW = 30, PLAIN_TABS_ROOM = 30 }
 K.PageView = Page
-Page.COLUMNS = { { "COL_NAME", 8, 110 }, { "COL_LEVEL", 120, 24 }, { "COL_WHO", 146, 100 }, { "COL_WHERE", 250, 104 },
-  { "COL_NOTE", 358, 124 }, { "COL_BY", 486, 66 }, { "COL_WHEN", 556, 50 } }
+Page.COLUMNS = { { "COL_NAME", 8, 100 }, { "COL_LEVEL", 112, 26 }, { "COL_WHO", 142, 92 }, { "COL_WHERE", 238, 92 },
+  { "COL_KILLS", 334, 34 }, { "COL_NOTE", 372, 106 }, { "COL_BY", 482, 66 }, { "COL_WHEN", 552, 54 } }
 
 function Page.Ago(t)
   local age = math.max(0, GS:Now() - (tonumber(t) or 0))
@@ -37,6 +37,11 @@ end
 
 function Page.Level(e) return e.level and tostring(e.level) or "?" end
 
+function Page.Kills(e)
+  local kills = tonumber(e.kills) or 0
+  return kills > 0 and tostring(kills) or ""
+end
+
 local function Cell(parent, font, col)
   local fs = parent:CreateFontString(nil, "OVERLAY", font)
   fs:SetPoint("LEFT", col[2], 0)
@@ -62,6 +67,7 @@ local function ShowRowTip(r)
   GameTooltip:AddLine(L.TIP_WHO:format(Page.Level(r.entry), Page.Who(r.entry)), 0.85, 0.85, 0.85)
   if r.entry.place then GameTooltip:AddLine(L.TIP_WHERE:format(r.entry.place), 0.85, 0.85, 0.85, true) end
   if r.entry.note ~= "" then GameTooltip:AddLine(r.entry.note, 1, 1, 1, true) end
+  if (tonumber(r.entry.kills) or 0) > 0 then GameTooltip:AddLine(L.TIP_KILLS:format(r.entry.kills), 0.85, 0.85, 0.85) end
   local bounty = Page.BountyLine(r.entry)
   if bounty then GameTooltip:AddLine(bounty, 1, 0.82, 0, true) end
   GameTooltip:AddLine(L.PAGE_HINT, 0.6, 0.6, 0.6, true)
@@ -108,9 +114,10 @@ function Page.RenderRow(r, e)
   r.cells[3]:SetText(Page.Who(e))
   r.cells[3]:SetTextColor(ClassColor(e.class))
   r.cells[4]:SetText(e.place or "")
-  r.cells[5]:SetText(e.note or "")
-  r.cells[6]:SetText(tostring(e.owner or e.by or ""))
-  r.cells[7]:SetText(Page.Ago(e.t))
+  r.cells[5]:SetText(Page.Kills(e))
+  r.cells[6]:SetText(e.note or "")
+  r.cells[7]:SetText(tostring(e.owner or e.by or ""))
+  r.cells[8]:SetText(Page.Ago(e.t))
 end
 
 Page.BOUNTY_COLUMNS = { { "COL_NAME", 8, 130 }, { "COL_LEVEL", 142, 28 }, { "COL_WHO", 174, 124 },
@@ -156,7 +163,7 @@ end
 
 Page.VIEWS = {
   { key = "list", label = "SHOW_LIST", columns = Page.COLUMNS, create = Page.CreateRow, update = Page.RenderRow,
-    rows = function() return K:Entries() end, hint = "PAGE_HINT", empty = "PAGE_EMPTY" },
+    rows = function() return K:Entries() end, hint = "PAGE_HINT", empty = "PAGE_EMPTY", sortable = true },
   { key = "bounties", label = "SHOW_BOUNTIES", columns = Page.BOUNTY_COLUMNS, create = RowMaker(Page.BOUNTY_COLUMNS),
     update = Page.RenderBountyRow, rows = function() return K:OpenBounties() end, hint = "BOUNTIES_HINT", empty = "BOUNTIES_EMPTY" },
   { key = "hunters", label = "SHOW_HUNTERS", columns = Page.HUNTER_COLUMNS, create = Page.CreateHunterRow,
@@ -187,12 +194,92 @@ function Page.BuildInfo(parent)
   return info
 end
 
-local function Header(parent, columns)
+local COLUMN_TABS = "Interface\\FriendsFrame\\WhoFrame-ColumnTabs"
+local TAB_HIGHLIGHT = "Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight"
+
+local function TabPiece(button, left, right, width)
+  local piece = button:CreateTexture(nil, "BACKGROUND")
+  piece:SetTexture(COLUMN_TABS)
+  piece:SetTexCoord(left, right, 0, 0.75)
+  piece:SetSize(width, Page.HEAD_H)
+  return piece
+end
+
+local function HeaderButton(head, col)
+  local button = CreateFrame("Button", nil, head)
+  button:SetSize(col[3] + 8, Page.HEAD_H)
+  button:SetPoint("TOPLEFT", col[2] - 8, 0)
+  local left = TabPiece(button, 0, 0.078125, 5)
+  left:SetPoint("TOPLEFT")
+  local middle = TabPiece(button, 0.078125, 0.90625, col[3] - 1)
+  middle:SetPoint("LEFT", left, "RIGHT")
+  local right = TabPiece(button, 0.90625, 0.96875, 4)
+  right:SetPoint("LEFT", middle, "RIGHT")
+  local glow = button:CreateTexture(nil, "HIGHLIGHT")
+  glow:SetTexture(TAB_HIGHLIGHT)
+  glow:SetBlendMode("ADD")
+  glow:SetPoint("TOPLEFT", left, "TOPLEFT", -2, 5)
+  glow:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 2, -7)
+  button.Text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  button.Text:SetPoint("LEFT", 8, 0)
+  button.Text:SetPoint("RIGHT", -2, 0)
+  button.Text:SetJustifyH("LEFT")
+  if button.Text.SetWordWrap then button.Text:SetWordWrap(false) end
+  button.Text:SetText(L[col[1]])
+  return button
+end
+
+Page.SORT = {
+  COL_NAME = function(e) return e.key:lower() end,
+  COL_LEVEL = function(e) return tonumber(e.level) or 0 end,
+  COL_WHO = function(e) return Page.Who(e):lower() end,
+  COL_WHERE = function(e) return (e.place or ""):lower() end,
+  COL_KILLS = function(e) return tonumber(e.kills) or 0 end,
+  COL_NOTE = function(e) return (e.note or ""):lower() end,
+  COL_BY = function(e) return tostring(e.owner or e.by or ""):lower() end,
+  COL_WHEN = function(e) return tonumber(e.t) or 0 end,
+}
+Page.DESC_FIRST = { COL_LEVEL = true, COL_KILLS = true, COL_WHEN = true }
+
+function Page.Sorted(rows, sort)
+  local value = Page.SORT[sort.column]
+  if not value then return rows end
+  table.sort(rows, function(a, b)
+    local va, vb = value(a), value(b)
+    if va == vb then return a.key < b.key end
+    if va == "" or vb == "" then return vb == "" end
+    if sort.desc then return va > vb end
+    return va < vb
+  end)
+  return rows
+end
+
+function Page.SortBy(page, column)
+  local sort = page.sort
+  if sort.column == column then
+    sort.desc = not sort.desc
+  else
+    sort.column, sort.desc = column, Page.DESC_FIRST[column] == true
+  end
+  SafeCall(PlaySound, SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
+  GS:Call(K.RenderPage, K)
+end
+
+local function Header(parent, view)
   local head = CreateFrame("Frame", nil, parent)
-  head:SetHeight(20)
+  head:SetHeight(Page.HEAD_H)
   head:SetPoint("TOPLEFT")
   head:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-  for _, col in ipairs(columns) do Cell(head, "GameFontNormalSmall", col):SetText(L[col[1]]) end
+  head.buttons = {}
+  for _, col in ipairs(view.columns or {}) do
+    local button = HeaderButton(head, col)
+    if view.sortable then
+      button:SetScript("OnClick", function() GS:Call(Page.SortBy, parent, col[1]) end)
+    else
+      button:EnableMouse(false)
+    end
+    head.buttons[col[1]] = button
+  end
   return head
 end
 
@@ -277,7 +364,7 @@ end
 function K:BuildPage(parent)
   parent.heads, parent.tabs = {}, {}
   for _, view in ipairs(Page.VIEWS) do
-    parent.heads[view.key] = Header(parent, view.columns or {})
+    parent.heads[view.key] = Header(parent, view)
     parent[view.key] = view.info and Page.BuildInfo(parent) or List(parent, view)
   end
   CreateTabs(parent)
@@ -294,6 +381,7 @@ function K:BuildPage(parent)
   parent.note:SetJustifyV("MIDDLE")
   parent.add:SetScript("OnClick", function() K:AskName() end)
   parent.view = "list"
+  parent.sort = { column = "COL_WHEN", desc = true }
   parent:SetScript("OnShow", function(frame)
     GS:Call(Page.FitLists, frame)
     GS:Call(K.RenderPage, K)
@@ -316,6 +404,7 @@ function K:RenderPage()
   page.add:SetShown(current.key == "list")
   if current.info then return page.note:SetText("") end
   local rows = current.rows()
+  if current.sortable then rows = Page.Sorted(rows, page.sort) end
   page[current.key]:SetData(rows)
   page.note:SetText(L[rows[1] and current.hint or current.empty])
 end
