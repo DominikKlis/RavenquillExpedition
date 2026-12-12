@@ -120,9 +120,8 @@ local function SharePeople(a, b)
 end
 
 local function SameOuting(self, a, b)
-  local after = b.t - a.t
-  if H.Winged(a.inst) or not H.SameDungeon(a.inst, b.inst) then return false end
-  return after >= 0 and after <= self.RUN_SAME and SharePeople(a, b)
+  local after = b.t - (a.last or a.t)
+  return H.SameDungeon(a.inst, b.inst) and after >= 0 and after <= self.RUN_SAME and SharePeople(a, b)
 end
 
 local function Union(into, keys, skip)
@@ -135,7 +134,7 @@ end
 local function Merged(line, other)
   local with = Union(Union({}, line.with, line.who), H.People(other), line.who)
   local firsts = Union(Union({}, line.firsts), other.firsts)
-  return setmetatable({ with = with, firsts = firsts }, { __index = line })
+  return setmetatable({ with = with, firsts = firsts, last = math.max(line.last or line.t, other.t) }, { __index = line })
 end
 
 local function HostOf(self, lines, hosts, line)
