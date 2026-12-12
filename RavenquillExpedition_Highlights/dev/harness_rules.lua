@@ -318,11 +318,17 @@ do
   Through(w, { ole }, DEADMINES, DEADMINES_BOSSES)
   local marks = ChatMarks(w)
   Through(w, { ole, hanne }, DEADMINES, DEADMINES_BOSSES)
-  for _, c in ipairs({ lyra, ole, hanne }) do
+  for _, c in ipairs({ lyra, hanne }) do
     local said, lines = ChatAbout(c, marks[c], "Die Todesminen"), DungeonLines(c)
     check(#said == 1 and said[1]:find(lines[#lines], 1, true) ~= nil,
       c.name .. ": one chat line, the one the Chronik shows (" .. #said .. "): " .. table.concat(said, " / "))
   end
+  local oleSaid = ChatAbout(ole, marks[ole], "Die Todesminen")
+  check(#oleSaid == 1 and oleSaid[1]:find("Ole Fichtental und Hanne Moosgrund  ·  |cffffd100Die Todesminen|r geschafft", 1, true),
+    "Ole's chat tells the group right after the last boss, before Hanne's first run reaches him (" .. #oleSaid .. "): "
+    .. table.concat(oleSaid, " / "))
+  check(DungeonLines(ole)[#DungeonLines(ole)]:find("für Hanne Moosgrund zum ersten Mal", 1, true),
+    "his Chronik line names Hanne's first once it arrives: " .. tostring(DungeonLines(ole)[#DungeonLines(ole)]))
   marks = ChatMarks(w)
   local tamo = { name = "Tamo Eichengrund" }
   w.bus:member(tamo.name, "HUNTER", 60)
@@ -338,6 +344,47 @@ do
     local said = ChatAbout(c, marks[c], "Uldaman")
     check(#said == 1, c.name .. ": Hanne leaves ten minutes after Ole and her first run arrives after the group's report: "
       .. "still one chat line (" .. #said .. "): " .. table.concat(said, " / "))
+  end
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
+local SCHOLOMANCE = { name = "Scholomance", itype = "party", id = 289 }
+
+section("Last boss: chat tells the run within seconds; bosses killed after it start no second run")
+do
+  local w = World()
+  local lyra = w.join("Lyra Distelbach")
+  local ole, hanne = w.join("Ole Fichtental"), w.join("Hanne Moosgrund")
+  w.start()
+  for _, c in ipairs(w.list) do c.H:Settings().chat = true end
+  local marks = ChatMarks(w)
+  local party = { ole, hanne }
+  w.group(party)
+  w.go(party, SCHOLOMANCE)
+  w.kill(party, 2808, "Hüter des Wissens Polkelt")
+  w.settle(240)
+  w.kill(party, 2801, "Dunkelmeister Gandling")
+  w.settle(10)
+  for _, c in ipairs(party) do
+    check(#ChatAbout(c, marks[c], "Scholomance") == 1, c.name .. ": the run is in chat a few seconds after the last boss, still inside")
+  end
+  w.settle(120)
+  check(Sent(w, "o") == 1 and Count(lyra.H:Log(), OfKind("group")) == 1,
+    "the group's report reaches Lyra while Ole and Hanne are still inside (" .. Sent(w, "o") .. " o)")
+  w.settle(180)
+  w.kill(party, 2813, "Vectus")
+  w.settle(300)
+  w.kill(party, 2809, "Marduk Schwarzborn")
+  w.settle(300)
+  w.go({ ole }, TOWN)
+  w.settle(900)
+  w.go({ hanne }, TOWN)
+  w.settle(1200)
+  check(Sent(w, "o") == 1, "one group message for the evening, Vectus and Marduk after Gandling add none (" .. Sent(w, "o") .. ")")
+  for _, c in ipairs({ lyra, ole, hanne }) do
+    local said = ChatAbout(c, marks[c], "Scholomance")
+    check(#said == 1 and #DungeonLines(c) == 1, c.name .. ": one chat line and one Chronik line, also when the group's report "
+      .. "replaces the own one later (" .. #said .. " chat, " .. #DungeonLines(c) .. " lines): " .. table.concat(said, " / "))
   end
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
@@ -762,6 +809,101 @@ do
   end
   check(#lyra.H.DUNGEONS > 0 and #twice == 0,
     "the dungeon table pairs an English and a different German name, each name for one dungeon only (" .. table.concat(twice, ", ") .. ")")
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
+section("Saved repeats of one outing: one line while each comes within the hour; old Monastery lines without a wing are one per evening")
+do
+  local w = World()
+  local lyra = w.join("Lyra Distelbach")
+  Members(w)
+  local function Group(who, t, inst, with) return Old("group", who, t, { inst = inst, with = with, grp = true }) end
+  local function First(who, t, inst) return Old("run", who, t, { inst = inst, boss = "Varrox", n = 7, nf = 7, first = true }) end
+  local saved = {
+    Group("Ole Fichtental", At(20, 9, 0), "Blackmaw Hold", { "Hanne Moosgrund", "Tamo Eichengrund" }),
+    Group("Hanne Moosgrund", At(20, 9, 0), "Die Schwarzschlundfeste", { "Ole Fichtental", "Tamo Eichengrund" }),
+    First("Ole Fichtental", At(20, 9, 0), "Blackmaw Hold"),
+    First("Hanne Moosgrund", At(20, 9, 0), "Die Schwarzschlundfeste"),
+    Group("Mira Sturmfeder", At(20, 14, 1), "Scholomance", { "Bodo Kesselring", "Kael Wintermoor" }),
+    Group("Mira Sturmfeder", At(20, 14, 9), "Scholomance", { "Bodo Kesselring", "Kael Wintermoor" }),
+    Group("Ilsa Brunnhold", At(20, 16, 56), "Scarlet Monastery", { "Rika Steinbeck" }),
+    Group("Ilsa Brunnhold", At(20, 17, 14), "Scarlet Monastery", { "Rika Steinbeck" }),
+    Group("Ilsa Brunnhold", At(20, 17, 46), "Scharlachrotes Kloster", { "Rika Steinbeck", "Tamo Eichengrund" }),
+    Group("Ilsa Brunnhold", At(20, 18, 40), "Scarlet Monastery", { "Rika Steinbeck" }),
+    Group("Ilsa Brunnhold", At(20, 20, 0), "Scarlet Monastery", { "Rika Steinbeck" }),
+    Group("Ole Fichtental", At(20, 21, 0), "Scarlet Monastery - Library", { "Kael Wintermoor" }),
+    Group("Kael Wintermoor", At(20, 21, 0), "Scharlachrotes Kloster - Bibliothek", { "Ole Fichtental" }),
+    Group("Ole Fichtental", At(20, 21, 30), "Scarlet Monastery - Armory", { "Kael Wintermoor" }),
+  }
+  Saved(lyra, saved)
+  w.start()
+  local lines = GroupLines(lyra)
+  check(#lines == 6, "six guild group lines: Blackmaw Hold, Scholomance, two old Monastery evenings, the Library and the Armory ("
+    .. #lines .. "): " .. table.concat(lines, " / "))
+  check(lines[1] and lines[1]:find("Ole Fichtental, Hanne Moosgrund und Tamo Eichengrund", 1, true)
+    and lines[1]:find("für Ole Fichtental und Hanne Moosgrund zum ersten Mal", 1, true),
+    "a German and an English report of one Blackmaw Hold run are one line, naming both who were new: " .. tostring(lines[1]))
+  check(lines[2] and lines[2]:find("Mira Sturmfeder, Bodo Kesselring und Kael Wintermoor", 1, true),
+    "Scholomance's second report eight minutes later adds no line: " .. tostring(lines[2]))
+  check(lines[3] and lines[3]:find("Ilsa Brunnhold, Rika Steinbeck und Tamo Eichengrund", 1, true),
+    "four old Monastery lines without a wing, each within the hour of the one before, are one line with everyone: " .. tostring(lines[3]))
+  check(lines[4] and lines[4]:find("Ilsa Brunnhold und Rika Steinbeck  ·", 1, true),
+    "the old Monastery line after a break of more than an hour is a line of its own: " .. tostring(lines[4]))
+  check(lines[5] and lines[5]:find("Scarlet Monastery - Library", 1, true) and lines[6] and lines[6]:find("Scarlet Monastery - Armory", 1, true),
+    "the Library from an English and a German client is one line, the Armory half an hour later another: " .. table.concat(lines, " / "))
+  check(lyra.H:NewSinceLastLook() == 6 and #lyra.H:Log() == #saved, "six new lines; the saved log keeps all " .. #saved .. " entries")
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
+section("Outbox: a first run waits for its group report, but not for one held after failed sends")
+do
+  local w = World()
+  w.join("Lyra Distelbach")
+  local ole, hanne = w.join("Ole Fichtental"), w.join("Hanne Moosgrund")
+  w.start()
+  local party = { ole, hanne }
+  w.group(party)
+  w.go(party, SCHOLOMANCE)
+  w.kill(party, 2801, "Dunkelmeister Gandling")
+  for _, c in ipairs(party) do
+    for _, o in pairs(c.H.cdb.outbox) do if o.grp then o.hold = true end end
+  end
+  w.settle(600)
+  check(Sent(w, "o") == 0 and Sent(w, "d") == 2,
+    "both first runs go out although the group reports are held (" .. Sent(w, "o") .. " o, " .. Sent(w, "d") .. " d)")
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
+local MONASTERY = { name = "Scharlachrotes Kloster", itype = "party", id = 189 }
+
+section("Winged dungeons: each wing is a run of its own and its line names the wing")
+do
+  local w = World()
+  local lyra = w.join("Lyra Distelbach")
+  local ole, hanne = w.join("Ole Fichtental"), w.join("Hanne Moosgrund")
+  w.start()
+  local party = { ole, hanne }
+  w.group(party)
+  w.go(party, MONASTERY)
+  w.kill(party, 447, "Arkanist Doan")
+  w.settle(120)
+  w.go(party, { name = "Tirisfal", itype = "none" })
+  w.settle(180)
+  w.go(party, MONASTERY)
+  w.kill(party, 448, "Herod")
+  w.settle(120)
+  local lines = GroupLines(lyra)
+  check(Sent(w, "o") == 2 and #lines == 2 and lines[1]:find("Scharlachrotes Kloster - Bibliothek|r", 1, true)
+    and lines[2]:find("Scharlachrotes Kloster - Waffenkammer|r", 1, true),
+    "the Library and the Armory are two group lines that name their wing (" .. Sent(w, "o") .. " o): " .. table.concat(lines, " / "))
+  w.go(party, MONASTERY)
+  w.kill(party, 444, "Befrager Vishas")
+  w.settle(240)
+  w.kill(party, 2779, "Blutmagier Thalnos")
+  w.settle(120)
+  lines = GroupLines(lyra)
+  check(Sent(w, "o") == 3 and lines[3] and lines[3]:find("Scharlachrotes Kloster - Friedhof|r", 1, true),
+    "the Graveyard ends at Thalnos, its last boss, with a line of its own: " .. tostring(lines[3]))
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 

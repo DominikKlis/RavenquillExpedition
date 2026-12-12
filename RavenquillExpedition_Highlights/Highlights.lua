@@ -183,7 +183,7 @@ local function OnSeenHere(self, e, source, opts)
 end
 
 local SOURCES = {
-  wire = { heard = true, live = true, after = function(self, e) OnHeard(self, e); self:Announce(e) end },
+  wire = { heard = true, live = true, after = function(self, e) OnHeard(self, e); self:Announce(e, nil, true) end },
   relay = { heard = true, after = OnHeard },
   self = { live = true, after = OnSeenHere },
   witness = { after = OnSeenHere },

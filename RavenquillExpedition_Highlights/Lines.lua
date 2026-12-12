@@ -112,6 +112,50 @@ local function Yields(self, line, lines)
   return true
 end
 
+local function SharePeople(a, b)
+  local seen = {}
+  for _, key in ipairs(H.People(a)) do seen[key] = true end
+  for _, key in ipairs(H.People(b)) do if seen[key] then return true end end
+  return false
+end
+
+local function SameOuting(self, a, b)
+  local after = b.t - (a.last or a.t)
+  return H.SameDungeon(a.inst, b.inst) and after >= 0 and after <= self.RUN_SAME and SharePeople(a, b)
+end
+
+local function Union(into, keys, skip)
+  for _, key in ipairs(keys or {}) do
+    if key ~= skip and not Listed(into, key) then into[#into + 1] = key end
+  end
+  return into
+end
+
+local function Merged(line, other)
+  local with = Union(Union({}, line.with, line.who), H.People(other), line.who)
+  local firsts = Union(Union({}, line.firsts), other.firsts)
+  return setmetatable({ with = with, firsts = firsts, last = math.max(line.last or line.t, other.t) }, { __index = line })
+end
+
+local function HostOf(self, lines, hosts, line)
+  for _, j in ipairs(hosts) do
+    if SameOuting(self, lines[j], line) then return j end
+  end
+end
+
+local function MergeOutings(self, lines)
+  local hosts, into = {}, {}
+  for i, line in ipairs(lines) do
+    local host = line.k == "group" and HostOf(self, lines, hosts, line)
+    if host then
+      lines[host], into[i] = Merged(lines[host], line), host
+    elseif line.k == "group" then
+      hosts[#hosts + 1] = i
+    end
+  end
+  return into
+end
+
 local function Lines(self)
   local events, at, held, by = self:Log(), {}, {}, {}
   for _, f in ipairs(Gather(self, events, at, held, by)) do Place(f, at, by) end
@@ -121,9 +165,13 @@ local function Lines(self)
     if line == nil then line = self:Shown(e) and Held(e, held[e]) end
     if line then lines[#lines + 1], anchors[#anchors + 1] = line, e end
   end
-  local out, of = {}, {}
+  local into, out, of = MergeOutings(self, lines), {}, {}
   for i, line in ipairs(lines) do
-    if not Yields(self, line, lines) then out[#out + 1], of[anchors[i]] = line, line end
+    if into[i] then
+      of[anchors[i]] = lines[into[i]]
+    elseif not Yields(self, line, lines) then
+      out[#out + 1], of[anchors[i]] = line, line
+    end
   end
   return out, of, by
 end
