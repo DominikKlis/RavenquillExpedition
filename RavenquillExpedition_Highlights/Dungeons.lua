@@ -43,6 +43,9 @@ end
 
 function H.SameDungeon(a, b) return (dungeonKey[a] or a) == (dungeonKey[b] or b) end
 
+H.WINGED = { ["Scarlet Monastery"] = true, ["Dire Maul"] = true }
+function H.Winged(name) return H.WINGED[dungeonKey[name] or name] == true end
+
 H.DUNGEON_FINALE = {}
 for _, id in ipairs({
   433, 2735, 167, 2747, 592, 471, 2755, 226, 2767, 2910, 382, 443, 2778, 445, 447, 448, 450, 437, 2785, 554, 600, 429,

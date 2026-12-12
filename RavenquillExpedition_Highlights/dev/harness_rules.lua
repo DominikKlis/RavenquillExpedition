@@ -812,7 +812,7 @@ do
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 
-section("Saved repeats of one outing: the guild group lines of one evening in a dungeon are one line with every name")
+section("Saved repeats of one outing: the guild group lines of one evening in a dungeon are one line; each wing of a winged dungeon keeps its own")
 do
   local w = World()
   local lyra = w.join("Lyra Distelbach")
@@ -834,14 +834,40 @@ do
   Saved(lyra, saved)
   w.start()
   local lines = GroupLines(lyra)
-  check(#lines == 4, "four guild group lines: Blackmaw Hold, Scholomance, the Monastery's three wings and its run two hours later ("
+  check(#lines == 6, "six guild group lines: Blackmaw Hold, Scholomance, the Monastery's three wings and its run two hours later ("
     .. #lines .. "): " .. table.concat(lines, " / "))
   check(lines[1] and lines[1]:find("Ole Fichtental, Hanne Moosgrund und Tamo Eichengrund", 1, true)
     and lines[1]:find("für Ole Fichtental und Hanne Moosgrund zum ersten Mal", 1, true),
     "a German and an English report of one Blackmaw Hold run are one line, naming both who were new: " .. tostring(lines[1]))
-  check(lines[3] and lines[3]:find("Ilsa Brunnhold, Rika Steinbeck und Tamo Eichengrund", 1, true),
-    "the three Monastery wings within the hour are one line with everyone in any of them: " .. tostring(lines[3]))
-  check(lyra.H:NewSinceLastLook() == 4 and #lyra.H:Log() == #saved, "four new lines; the saved log keeps all " .. #saved .. " entries")
+  check(lines[2] and lines[2]:find("Mira Sturmfeder, Bodo Kesselring und Kael Wintermoor", 1, true),
+    "Scholomance's second report eight minutes later adds no line: " .. tostring(lines[2]))
+  check(lines[5] and lines[5]:find("Ilsa Brunnhold, Rika Steinbeck und Tamo Eichengrund", 1, true) and Count(lines, function(text)
+    return text:find("Scarlet Monastery", 1, true) ~= nil end) == 4,
+    "each Monastery wing within the hour keeps its own line: " .. table.concat(lines, " / "))
+  check(lyra.H:NewSinceLastLook() == 6 and #lyra.H:Log() == #saved, "six new lines; the saved log keeps all " .. #saved .. " entries")
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
+local MONASTERY = { name = "Scharlachrotes Kloster", itype = "party", id = 189 }
+
+section("Winged dungeons: after a wing's last boss, the next wing is a run of its own")
+do
+  local w = World()
+  local lyra = w.join("Lyra Distelbach")
+  local ole, hanne = w.join("Ole Fichtental"), w.join("Hanne Moosgrund")
+  w.start()
+  local party = { ole, hanne }
+  w.group(party)
+  w.go(party, MONASTERY)
+  w.kill(party, 447, "Arkanist Doan")
+  w.settle(120)
+  w.go(party, { name = "Tirisfal", itype = "none" })
+  w.settle(180)
+  w.go(party, MONASTERY)
+  w.kill(party, 448, "Herod")
+  w.settle(120)
+  check(Sent(w, "o") == 2 and #GroupLines(lyra) == 2,
+    "the Library and the Armory are two group lines (" .. Sent(w, "o") .. " o): " .. table.concat(GroupLines(lyra), " / "))
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 

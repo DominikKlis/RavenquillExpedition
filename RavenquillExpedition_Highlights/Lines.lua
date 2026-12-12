@@ -121,7 +121,8 @@ end
 
 local function SameOuting(self, a, b)
   local after = b.t - a.t
-  return H.SameDungeon(a.inst, b.inst) and after >= 0 and after <= self.RUN_SAME and SharePeople(a, b)
+  if H.Winged(a.inst) or not H.SameDungeon(a.inst, b.inst) then return false end
+  return after >= 0 and after <= self.RUN_SAME and SharePeople(a, b)
 end
 
 local function Union(into, keys, skip)

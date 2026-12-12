@@ -86,6 +86,7 @@ function H:OnRunZone(inside)
   local run = self.cdb.run
   if not run then return end
   if inside then return ReturnedTo(self, run) end
+  if run.done then self.cdb.run = nil return end
   run.left = run.left or GS:Now()
   self:CheckRun()
   if self.cdb.run then C_Timer.After(self.RUN_GRACE + 1, function() GS:Call(H.CheckRun, H) end) end
