@@ -208,10 +208,15 @@ check(kd:GuildStore("sync").ready == true and (kd:GuildStore("sync").upto or 0) 
 
 section("A listed player shows up")
 a.units.target = { name = "Evil Guy", class = "ROGUE" }
+a.env.RAID_CLASS_COLORS = { SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 local soundsBefore = #a.sounds
 a.fire("PLAYER_TARGET_CHANGED")
-check(a.printedMatch("[Raven Food]:|r |cffff3030Evil Guy (camps the flight master in Goldshire) spotted (your target)") ~= nil, "chat warning with the note")
+local annaInBlue = "|cff0070deAnna Stone|r|cffff3030"
+check(a.printedMatch("[Raven Food]:|r |cffff3030Evil Guy (camps the flight master in Goldshire) · " .. annaInBlue .. " spotted|r") ~= nil,
+  "chat warning with the note and who listed him in her class color, without how he was seen")
 check(#a.banners == 1 and #a.sounds == soundsBefore + 1, "warning on screen and a sound")
+check(a.banners[1] == "|cffff3030Raven food: Evil Guy (camps the flight master in Goldshire) · " .. annaInBlue .. "|r",
+  "the warning on screen names who listed him, in her class color")
 a.fire("PLAYER_TARGET_CHANGED")
 a.units.mouseover = { name = "Evil Guy" }
 a.fire("UPDATE_MOUSEOVER_UNIT")
@@ -219,7 +224,7 @@ check(#a.banners == 1, "the same player doesn't warn again within 5 minutes")
 sched:advance(301)
 a.units.nameplate3 = { name = "Evil Guy" }
 a.fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
-check(#a.banners == 2 and a.printedMatch("(nameplate)") ~= nil, "after the gap a nameplate warns again")
+check(#a.banners == 2 and a.printedMatch("(nameplate)") == nil, "after the gap a nameplate warns again, without saying it was a nameplate")
 a.units.target = { name = "Friendly Fred" }
 a.fire("PLAYER_TARGET_CHANGED")
 check(#a.banners == 2, "unlisted players don't warn")
@@ -233,7 +238,7 @@ for _, f in ipairs(a.frames) do listensToCombatLog = listensToCombatLog or f._ev
 check(not listensToCombatLog, "never listens to the combat log: registering it is forbidden on Forever")
 a.units.target = { name = "Evil Guy" }
 a.fire("PLAYER_TARGET_CHANGED")
-check(#a.printed == printedBefore + 1 and a.printed[#a.printed].text:find("your target", 1, true) and #a.banners == 2 and #a.sounds == soundsBefore,
+check(#a.printed == printedBefore + 1 and a.printed[#a.printed].text:find("Evil Guy", 1, true) and #a.banners == 2 and #a.sounds == soundsBefore,
   "with banner and sound off a sighting warns in chat only")
 ka:Option("banner").set(true)
 ka:Option("sound").set(true)
@@ -380,15 +385,15 @@ Answer(a, "addon:RavenquillRabenfutter:999")
 check(not ka:IsListed("Ganker Gus") and #a.errors == 0, "other links and unknown offers do nothing")
 Answer(a, link)
 local gus = ka:Entry("Ganker Gus")
-check(gus and gus.note == "Killed me in Elwynn Forest" and a.printedMatch("Anna Stone put Ganker Gus on the list: Killed me in Elwynn Forest") ~= nil,
-  "answering yes lists the player with where it happened")
+check(gus and gus.note == "Killed me" and gus.place == "Elwynn Forest" and a.printedMatch("Anna Stone put Ganker Gus on the list: Killed me") ~= nil,
+  "answering yes lists the player: the note says what happened, the place where")
 check(gus and gus.class == "PRIEST" and gus.race == 5 and gus.level == nil, "with class and race from the recap's GUID")
 local listedAt = gus and gus.t
 Answer(a, link)
 check(ka:Entry("Ganker Gus").t == listedAt, "a second click on the same link does nothing")
 sched:advance(30)
-check(kb:IsListed("Ganker Gus") and kb:Entry("Ganker Gus").race == 5 and kb:Entry("Ganker Gus").class == "PRIEST",
-  "the guild learns about it, class and race included")
+check(kb:IsListed("Ganker Gus") and kb:Entry("Ganker Gus").race == 5 and kb:Entry("Ganker Gus").class == "PRIEST"
+  and kb:Entry("Ganker Gus").place == "Elwynn Forest", "the guild learns about it, class, race and place included")
 a.guids["Player-2-99"] = nil
 a.units.nameplate7 = { name = "Ganker Gus", class = "PRIEST", race = 5, level = 61, guid = "Player-2-99" }
 Die(a, "Ganker Gus")
@@ -515,7 +520,7 @@ check(bobList and bobBounty and bobLine:find("|h[Put on the list]|h", 1, true) a
 check(not ka:IsListed("Bounty Bob"), "nothing happens before a click")
 Answer(a, bobBounty)
 local bob = ka:Entry("Bounty Bob")
-check(bob and bob.note == "Killed me in Elwynn Forest" and bob.class == "WARRIOR" and bob.race == 2,
+check(bob and bob.note == "Killed me" and bob.place == "Elwynn Forest" and bob.class == "WARRIOR" and bob.race == 2,
   "a bounty puts the killer on the list with where it happened")
 check(bob and bob.bountyBy == "Anna Stone" and math.abs(bob.bounty - a.env.time()) <= 1 and ka:Bounty("Bounty Bob") == bob,
   "the bounty is yours, from now")
@@ -529,7 +534,7 @@ check(bobOwn and bobOwn.rgb and not a.printedMatch("Anna Stone put Bounty Bob on
 sched:advance(30)
 check(kb:Bounty("Bounty Bob") and kb:Entry("Bounty Bob").bountyBy == "Anna Stone", "the guild gets the bounty")
 check(b.printedMatch("Anna Stone hat ein Kopfgeld auf Bounty Bob ausgesetzt: 1 Blut-Groschen.")
-  and b.printedMatch("Anna Stone hat Bounty Bob auf die Liste gesetzt: Killed me in"), "and is told, in German, about the entry and the bounty")
+  and b.printedMatch("Anna Stone hat Bounty Bob auf die Liste gesetzt: Killed me"), "and is told, in German, about the entry and the bounty")
 check(SentAbout("Anna Stone", "e", "Bounty Bob") == 1 and SentAbout("Anna Stone", "b", "Bounty Bob") == 1, "one entry and one bounty message")
 local bobAt = ka:Entry("Bounty Bob").t
 Answer(a, bobBounty)
@@ -562,6 +567,10 @@ a.units.target = { name = "Ganker Gus" }
 a.fire("PLAYER_TARGET_CHANGED")
 check(a.banners[#a.banners]:find("Bounty: 1 blood penny", 1, true) and a.printedMatch("Ganker Gus") ~= nil,
   "spotting a player with a bounty names the bounty in the warning")
+check(a.banners[#a.banners]:find("|cff0070deAnna Stone|r|cffff3030 · Bounty: 1 blood penny", 1, true) ~= nil,
+  "the bounty comes after who listed him")
+check(ka.Author("Stranger Sam") == "Stranger Sam" and ka.Author(nil) == nil and ka.Author("") == nil,
+  "someone not in the roster is named without a color, and an entry without an author names nobody")
 a.units.target = nil
 ka:Unmark("Ganker Gus")
 sched:advance(30)
@@ -774,13 +783,33 @@ ka.FillMenu(root, "Red Rex", info)
 check(#root.buttons == 2 and root.buttons[1].text == "Put on the Raven Food list" and root.buttons[2].text == "Put a bounty on them",
   "unlisted: add, or put a bounty on them")
 local popupsBefore = #a.popups
+a.env.GetSubZoneText = function() return "Goldshire" end
 root.buttons[1].fn()
+local asked = a.popups[#a.popups]
+check(#a.popups == popupsBefore + 1 and asked.which == "RAVENQUILL_RABENFUTTER_NOTE" and asked.arg1 == "Red Rex"
+  and not ka:IsListed("Red Rex"), "adding from the menu asks for a reason first")
+local function EditBox(text)
+  local box = { text = text or "stale" }
+  function box.SetText(s, v) s.text = v end
+  function box.GetText(s) return s.text end
+  function box.HighlightText(s) s.selected = true end
+  return box
+end
+local reasonBox = EditBox()
+ka.popups.ShowNote({ editBox = reasonBox }, asked.data)
+check(reasonBox.text == "", "the box starts empty, for the reason only")
+a.env.GetSubZoneText = function() return "Northshire Abbey" end
+reasonBox.text = "camps the inn"
+ka.popups.AcceptNote({ editBox = reasonBox }, asked.data)
+a.env.GetSubZoneText = nil
 local rex = ka:Entry("Red Rex")
-check(#a.popups == popupsBefore and rex and rex.note == "", "adding from the menu doesn't ask for a note")
+check(rex and rex.note == "camps the inn" and rex.place == "Goldshire, Elwynn Forest",
+  "the note is the reason, the place is where you were when you started adding")
 check(rex and rex.class == "WARRIOR" and rex.race == 2 and rex.level == 58, "class, race and level are stored")
 sched:advance(30)
 local bRex = kb:Entry("Red Rex")
-check(bRex and bRex.class == "WARRIOR" and bRex.race == 2 and bRex.level == 58, "and shared with the guild")
+check(bRex and bRex.class == "WARRIOR" and bRex.race == 2 and bRex.level == 58 and bRex.place == "Goldshire, Elwynn Forest",
+  "and shared with the guild, place included")
 root = Root()
 ka.FillMenu(root, "Red Rex")
 check(#root.buttons == 3 and root.buttons[2].text == "Take off the Raven Food list" and root.buttons[3].text == "Put a bounty on them",
@@ -788,11 +817,20 @@ check(#root.buttons == 3 and root.buttons[2].text == "Take off the Raven Food li
 root.buttons[1].fn()
 local shown = a.popups[#a.popups]
 check(shown and shown.which == "RAVENQUILL_RABENFUTTER_NOTE" and shown.arg1 == "Red Rex", "edit asks for the note")
+local editBox = EditBox()
+ka.popups.ShowNote({ editBox = editBox }, shown.data)
+check(editBox.text == "camps the inn" and editBox.selected, "editing shows the note, highlighted")
 local box = { text = "hides in the barn" }
 function box.GetText(s) return s.text end
+a.zone = "Westfall"
 ka.popups.AcceptNote({ editBox = box }, shown.data)
+a.zone = "Elwynn Forest"
 rex = ka:Entry("Red Rex")
-check(rex.note == "hides in the barn" and rex.class == "WARRIOR" and rex.level == 58, "the note is stored, the rest kept")
+check(rex.note == "hides in the barn" and rex.class == "WARRIOR" and rex.level == 58 and rex.place == "Goldshire, Elwynn Forest",
+  "the note is stored, the rest kept, the place too")
+sched:advance(30)
+check(kb:Entry("Red Rex").note == "hides in the barn" and kb:Entry("Red Rex").place == "Goldshire, Elwynn Forest",
+  "the guild keeps the place with the new note")
 sched:advance(301)
 a.units.target = { name = "Red Rex", class = "WARRIOR", race = 2, level = 60 }
 a.fire("PLAYER_TARGET_CHANGED")
@@ -816,7 +854,9 @@ check(#bountyRoot.buttons == 3 and bountyRoot.buttons[2].text == "Take off the R
   and bountyRoot.buttons[3].text == "Withdraw my bounty", "with a bounty open the menu offers no second one, but lets me withdraw mine")
 box.text = "Name From Box"
 ka.popups.AcceptName({ editBox = box })
-check(a.popups[#a.popups].arg1 == "Name From Box", "the add button asks for a name, then for the note")
+local fromBox = a.popups[#a.popups]
+check(fromBox.arg1 == "Name From Box" and fromBox.data.info.place == "Elwynn Forest",
+  "the add button asks for a name, then for the note, keeping where you are")
 
 section("Page in /rq")
 local overviewWindow = a.env.CreateFrame("Frame", nil, a.env.UIParent)
@@ -1155,6 +1195,94 @@ check(scansAfter == scansBefore, "logging in again starts no second ticker (" ..
 check(#a.errors == 0, "no Lua errors in the extra checks")
 a.RQ.Trace = rqTrace
 check(#a.errors == 0, "no Lua errors")
+
+section("Places on the wire and with older versions")
+local function Wire(needle)
+  local found
+  for _, e in ipairs(bus.log) do if e.prefix == "RQE1" and e.msg:find(needle, 1, true) then found = e.msg end end
+  return found
+end
+local rexWire = Wire(";hides in the barn;")
+check(rexWire and rexWire:find(";hides in the barn;Goldshire, Elwynn Forest$") ~= nil, "the place rides at the end of the entry message")
+local OldChannel = setmetatable({ tag = "RF", version = 1, types = {}, handlers = {},
+  stats = { sent = 0, received = 0, rejected = {} } }, getmetatable(ka.channel))
+OldChannel:Define("e", { fields = { { "who", "key" }, { "by", "key" }, { "t", "time" }, { "on", "flag" },
+  { "class", "class", opt = true }, { "race", "int", 1, 255, opt = true }, { "level", "int", 1, 100, opt = true },
+  { "re", "key", opt = true }, { "note", "text", 120 } } })
+local oldTyp, oldMsg = OldChannel:Decode("Anna Stone", rexWire and rexWire:match("^RF;(.*)$"))
+check(oldTyp == "e" and oldMsg.who == "Red Rex" and oldMsg.note == "hides in the barn" and oldMsg.class == "WARRIOR",
+  "a version without places reads the message as before and skips the place")
+check(ka.channel:Encode("e", { who = "Plain Pete", by = "Anna Stone", t = 1763100000, on = true, note = "no place" })
+  == "RF;1;e;Plain Pete;Anna Stone;1763100000;1;;;;;no place", "an entry without a place sends the same bytes as before")
+ka:Mark("Placed Paul", "steals ore", { place = "Stormwind City" })
+sched:advance(30)
+b.fire("CHAT_MSG_ADDON", "RQE1", "RF;1;e;Placed Paul;Cora Vale;" .. (b.env.time() + 2) .. ";1;;;;;steals herbs", "GUILD", "Cora Vale-Realm")
+check(kb:Entry("Placed Paul").note == "steals herbs" and kb:Entry("Placed Paul").place == "Stormwind City",
+  "a newer note from a version without places keeps the place")
+local longKey = "Longnamedfellow-" .. string.rep("Farawayrealm", 4)
+local longNote = string.rep("n", ka.C.NOTE_MAX)
+ka:Mark(longKey, longNote, { place = string.rep("p", 80) })
+sched:advance(30)
+local longWire = Wire(";" .. longNote .. ";") or ""
+local longPlace = longWire:match(";" .. longNote .. ";(p+)$") or ""
+check(#longWire <= 250 and #longPlace >= 1 and #longPlace < ka.C.PLACE_MAX and ka:Entry(longKey).place == string.rep("p", ka.C.PLACE_MAX)
+  and kb:Entry(longKey) and kb:Entry(longKey).note == longNote,
+  ("a long note goes out whole; the place takes what room is left (%d bytes, place %d)"):format(#longWire, #longPlace))
+local Page = ka.PageView
+local stop, inOrder = 0, true
+for _, col in ipairs(Page.COLUMNS) do
+  inOrder = inOrder and col[2] >= stop
+  stop = col[2] + col[3]
+end
+check(Page.COLUMNS[4][1] == "COL_WHERE" and inOrder and stop == Page.LIST_W and ka.L.COL_WHERE == "Place" and kb.L.COL_WHERE == "Ort",
+  "a Place column after race and class; the columns fill the list without overlapping")
+local paulRow
+for _, row in ipairs(ka:Entries()) do if row.key == "Placed Paul" then paulRow = row end end
+local listRow = Page.CreateRow(a.env.CreateFrame("Frame"))
+Page.RenderRow(listRow, paulRow)
+check(listRow.cells[4]:GetText() == "Stormwind City" and listRow.cells[5]:GetText() == "steals ore", "a row shows the place, then the note")
+listRow:GetScript("OnEnter")(listRow)
+local tipHasPlace = false
+for _, tipLine in ipairs(a.tip.lines) do if tipLine == "Place: Stormwind City" then tipHasPlace = true end end
+check(tipHasPlace, "and its tooltip names the place")
+
+section("Kill notes from before places move into the place, for everybody")
+local OLD_T = 1763100000
+local function OldKillNotes(env, cl)
+  World(env, cl)
+  env.RavenquillExpeditionRabenfutterDB = { v = 2, guilds = { ["Testgilde@Realm"] = { list = {
+    ["Killer En"] = { t = OLD_T + 10, by = "Anna Stone", on = true, note = "Killed me in Duskwood" },
+    ["Killer De"] = { t = OLD_T + 20, by = "Bert Hill", on = true, note = "Hat mich in Dun Morogh getötet" },
+    ["Killer Placed"] = { t = OLD_T + 30, by = "Anna Stone", on = true, note = "Killed me in Westfall", place = "Moonbrook, Westfall" },
+    ["Rude Rob"] = { t = OLD_T + 40, by = "Bert Hill", on = true, note = "camps the bank" },
+  } } } }
+end
+local gina = Kit.Client(sched, bus, "Gina Old", { locale = "enUS", addons = { ADDON }, setup = OldKillNotes, random = Kit.Random(88) })
+local ginaStart = #bus.log
+gina.login()
+sched:advance(5)
+local kg = gina.module("Rabenfutter")
+local en, de, placed, rude = kg:Entry("Killer En"), kg:Entry("Killer De"), kg:Entry("Killer Placed"), kg:Entry("Rude Rob")
+check(en and en.note == "Killed me" and en.place == "Duskwood", "an English kill note becomes \"Killed me\", its zone the place")
+check(de and de.note == "Hat mich getötet" and de.place == "Dun Morogh", "a German one stays German")
+check(placed and placed.note == "Killed me" and placed.place == "Moonbrook, Westfall", "a place already there is kept")
+check(rude and rude.note == "camps the bank" and rude.place == nil, "other notes stay as they are")
+check(en.t == OLD_T + 10 and en.by == "Anna Stone" and de.t == OLD_T + 20 and de.by == "Bert Hill" and kg.db.v == 3,
+  "time and author unchanged, the store marked as done")
+local ginaSent = 0
+for i = ginaStart + 1, #bus.log do if bus.log[i].sender == "Gina Old" and bus.log[i].msg:find("^RF;1;e;") then ginaSent = ginaSent + 1 end end
+check(ginaSent == 0 and next(kg.sync.pending) == nil, "nothing is sent for it")
+kg.migrations[3](kg.db)
+check(kg:Entry("Killer En").note == "Killed me" and kg:Entry("Killer En").place == "Duskwood"
+  and kg:Entry("Killer De").note == "Hat mich getötet" and kg:Entry("Killer De").place == "Dun Morogh", "running it again changes nothing")
+gina.fire("CHAT_MSG_ADDON", "RQE1", "RF;1;e;Killer En;Anna Stone;" .. (OLD_T + 10) .. ";1;;;;;Killed me in Duskwood", "GUILD", "Anna Stone-Realm")
+check(kg:Entry("Killer En").note == "Killed me" and kg:Entry("Killer En").t == OLD_T + 10,
+  "an older version sending the same entry again doesn't undo it")
+gina.fire("CHAT_MSG_ADDON", "RQE1", "RF;1;e;Killer De;Bert Hill;" .. gina.env.time() .. ";1;;;;;Hat mich in Dun Morogh getötet", "GUILD", "Bert Hill-Realm")
+check(kg:Entry("Killer De").note == "Hat mich getötet" and kg:Entry("Killer De").place == "Dun Morogh",
+  "a newer write of an old kill note from an older version is split the same way")
+sched:advance(600)
+check(#gina.errors == 0, "no Lua errors")
 
 section("A store that stays small")
 local store = ka:Store()

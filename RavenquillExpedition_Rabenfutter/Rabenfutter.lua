@@ -5,6 +5,40 @@ local SafeCall, Plain = GS.SafeCall, GS.Plain
 
 local function TablesIn(t) return pairs(type(t) == "table" and t or {}) end
 
+local PLACE_MAX = 60
+
+local function Clean(text, max)
+  text = Plain(text, "string") or ""
+  text = text:gsub("[|%c]", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  return GS.Cut(text, max)
+end
+
+local function CleanPlace(place)
+  local clean = Clean(place, PLACE_MAX)
+  if clean ~= "" then return clean end
+end
+
+local function KillPattern(format)
+  local escaped = format:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
+  return "^" .. escaped:gsub("%%s", "(.+)") .. "$"
+end
+
+local function SplitKillNote(note, place)
+  for _, locale in pairs(ns.Locales) do
+    local where = type(note) == "string" and locale.NOTE_KILLED_IN and note:match(KillPattern(locale.NOTE_KILLED_IN))
+    if where then return locale.NOTE_KILLED, place or CleanPlace(where) end
+  end
+  return note, place
+end
+
+local function KillNotesGetPlace(db)
+  for _, guild in TablesIn(db.guilds) do
+    for _, e in TablesIn(type(guild) == "table" and guild.list) do
+      if type(e) == "table" then e.note, e.place = SplitKillNote(e.note, CleanPlace(e.place)) end
+    end
+  end
+end
+
 local function PursesNameTheirHunter(db)
   for _, guild in TablesIn(db.guilds) do
     for key, purse in TablesIn(type(guild) == "table" and guild.hunters) do
@@ -15,14 +49,15 @@ end
 
 local K = GS:NewModule("Rabenfutter", {
   addon = ADDON, api = 2, slash = "futter", title = L.TITLE, icon = "Interface\\Icons\\Ability_Rogue_FeignDeath",
-  sv = "RavenquillExpeditionRabenfutterDB", dbVersion = 2, migrations = { [2] = PursesNameTheirHunter }, locale = ns.Locales,
+  sv = "RavenquillExpeditionRabenfutterDB", dbVersion = 3,
+  migrations = { [2] = PursesNameTheirHunter, [3] = KillNotesGetPlace }, locale = ns.Locales,
   defaults = { share = true, announce = true, banner = true, sound = true, gapMin = 5, killers = true, focusButton = true,
     bounties = true, skull = true },
 })
 ns.K = K
 
-K.C = { NOTE_MAX = 120, MAX_ENTRIES = 500, TOMBSTONE_DAYS = 90, LEVEL_MAX = 100, RACE_MAX = 255, BOUNTY_DAYS = 30,
-  BOUNTY_REWARD = 1, PURSE_MAX = 1000000 }
+K.C = { NOTE_MAX = 120, PLACE_MAX = PLACE_MAX, MAX_ENTRIES = 500, TOMBSTONE_DAYS = 90, LEVEL_MAX = 100, RACE_MAX = 255,
+  BOUNTY_DAYS = 30, BOUNTY_REWARD = 1, PURSE_MAX = 1000000 }
 K.INFO = { "class", "race", "level" }
 
 local listeners = {}
@@ -53,11 +88,7 @@ end
 
 function K:IsListed(key) return self:Entry(key) ~= nil end
 
-function K.CleanNote(note)
-  note = Plain(note, "string") or ""
-  note = note:gsub("[|%c]", " "):gsub("^%s+", ""):gsub("%s+$", "")
-  return GS.Cut(note, K.C.NOTE_MAX)
-end
+function K.CleanNote(note) return Clean(note, K.C.NOTE_MAX) end
 
 local function Newer(a, b)
   if not b then return true end
@@ -113,9 +144,14 @@ local function NewestBounty(...)
   return best
 end
 
+local function PlaceOf(info, old)
+  return CleanPlace(type(info) == "table" and info.place) or (old and old.place)
+end
+
 local function NewEntry(t, by, on, note, info, old, bounty)
   on = on and true or false
   local e = { t = t, by = by, on = on, note = on and K.CleanNote(note) or "" }
+  e.note, e.place = SplitKillNote(e.note, PlaceOf(info, old))
   info = K.CleanInfo(info)
   for _, f in ipairs(K.INFO) do e[f] = info[f] or (old and old[f]) end
   local kept = on and NewestBounty(bounty, old)
@@ -240,8 +276,8 @@ function K:Entries()
   local out = {}
   for key, e in pairs(self:Store()) do
     if e.on then
-      out[#out + 1] = { key = key, t = e.t, by = e.by, note = e.note, class = e.class, race = e.race, level = e.level,
-        bounty = e.bounty, bountyBy = e.bountyBy, hunted = e.hunted }
+      out[#out + 1] = { key = key, t = e.t, by = e.by, note = e.note, place = e.place, class = e.class, race = e.race,
+        level = e.level, bounty = e.bounty, bountyBy = e.bountyBy, hunted = e.hunted }
     end
   end
   table.sort(out, function(a, b)

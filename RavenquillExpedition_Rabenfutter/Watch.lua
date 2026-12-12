@@ -6,6 +6,7 @@ local SafeCall, Plain = GS.SafeCall, GS.Plain
 local C = { KILL_WINDOW = 10, RECAP_DELAY = 1, RECAP_FRESH = 60, NAMEPLATES = 40, RAID_WARNING_SOUND = 8959 }
 local W = { lastAlert = {}, recap = 0, races = nil, offers = {}, offerCount = 0 }
 local LINK = "RavenquillRabenfutter"
+local ALERT_RED = "|cffff3030"
 K.watch = W
 
 local function IsPlayerGUID(guid) return type(guid) == "string" and guid:sub(1, 7) == "Player-" end
@@ -21,17 +22,39 @@ local function Sound()
   SafeCall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or C.RAID_WARNING_SOUND, "Master")
 end
 
-function K:Alert(key, e, how)
+local function ColorHex(class)
+  local c = class and ((CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[class]) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]))
+  if type(c) ~= "table" then return end
+  if type(c.colorStr) == "string" then return c.colorStr end
+  if not (c.r and c.g and c.b) then return end
+  local function Byte(v) return math.floor(v * 255 + 0.5) end
+  return ("ff%02x%02x%02x"):format(Byte(c.r), Byte(c.g), Byte(c.b))
+end
+
+function K.Author(by)
+  if type(by) ~= "string" or by == "" then return end
+  local member = GS:RosterEntry(by)
+  local hex = ColorHex(member and member.class)
+  if not hex then return by end
+  return "|c" .. hex .. by .. "|r" .. ALERT_RED
+end
+
+function K:Alert(key, e)
   local noted = e.note and e.note ~= ""
   local text = noted and L.ALERT_NOTE:format(key, e.note) or L.ALERT:format(key)
-  if self:Bounty(key) then text = L.ALERT_BOUNTY:format(text, K.Pennies(self.C.BOUNTY_REWARD)) end
   local who = noted and L.KILLER_WHO:format(key, e.note) or key
-  self:Print("|cffff3030" .. L.ALERT_WHERE:format(who, L["SEEN_" .. how] or how) .. "|r")
-  Banner("|cffff3030" .. text .. "|r")
+  local author = K.Author(e.by)
+  if author then
+    text = L.ALERT_BY:format(text, author)
+    who = L.ALERT_BY:format(who, author)
+  end
+  if self:Bounty(key) then text = L.ALERT_BOUNTY:format(text, K.Pennies(self.C.BOUNTY_REWARD)) end
+  self:Print(ALERT_RED .. L.ALERT_WHERE:format(who) .. "|r")
+  Banner(ALERT_RED .. text .. "|r")
   Sound()
 end
 
-function K:Seen(key, how)
+function K:Seen(key)
   local e = self:Entry(key)
   if not e or GS:IsMe(key) then return false end
   local now = GetTime()
@@ -39,25 +62,33 @@ function K:Seen(key, how)
   local last = W.lastAlert[key]
   if last and now - last < gap then return false end
   W.lastAlert[key] = now
-  self:Alert(key, e, how)
+  self:Alert(key, e)
   return true
 end
 
-local function SeenUnit(unit, how)
+local function SeenUnit(unit)
   if not GS.Bool(SafeCall(UnitIsPlayer, unit)) then return end
   local key = GS:UnitKey(unit)
   if not (key and K:IsListed(key)) then return end
   K:SawAlive(key, unit)
   K:Learn(key, K.UnitInfo(unit))
-  if K:Seen(key, how) then K:OfferFocus(key, unit) end
+  if K:Seen(key) then K:OfferFocus(key, unit) end
 end
 
-ns.On("PLAYER_TARGET_CHANGED", function() SeenUnit("target", "TARGET") end)
-ns.On("UPDATE_MOUSEOVER_UNIT", function() SeenUnit("mouseover", "MOUSEOVER") end)
-ns.On("NAME_PLATE_UNIT_ADDED", function(unit) SeenUnit(unit, "NAMEPLATE") end)
+ns.On("PLAYER_TARGET_CHANGED", function() SeenUnit("target") end)
+ns.On("UPDATE_MOUSEOVER_UNIT", function() SeenUnit("mouseover") end)
+ns.On("NAME_PLATE_UNIT_ADDED", function(unit) SeenUnit(unit) end)
 
-local function Zone()
-  return Plain(SafeCall(GetRealZoneText), "string") or Plain(SafeCall(GetZoneText), "string") or L.ZONE_UNKNOWN
+local function Named(text)
+  text = Plain(text, "string")
+  if text and text ~= "" then return text end
+end
+
+function K.Place()
+  local zone = Named(SafeCall(GetRealZoneText)) or Named(SafeCall(GetZoneText))
+  local spot = Named(SafeCall(GetSubZoneText))
+  if zone and spot and spot ~= zone then return spot .. ", " .. zone end
+  return zone or spot
 end
 
 local function Stamp(e) return Plain(e.timestamp, "number") or 0 end
@@ -172,9 +203,12 @@ function K:ReadRecap()
   if skip then return Why("skip: " .. skip) end
   Why("killer: " .. key)
   local info = K.KillerInfo(guid)
-  if not self:IsListed(key) then return self:OfferKiller(key, info, L.NOTE_KILLED:format(Zone())) end
+  if not self:IsListed(key) then
+    info.place = K.Place()
+    return self:OfferKiller(key, info, L.NOTE_KILLED)
+  end
   self:Learn(key, info)
-  local links = self:OfferLinks(key, info, L.NOTE_KILLED:format(Zone()))
+  local links = self:OfferLinks(key, info, L.NOTE_KILLED)
   local text = L.KILLED_BY_LISTED:format(key)
   self:Print(links ~= "" and text .. " " .. links or text)
 end

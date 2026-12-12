@@ -5,8 +5,8 @@ local SafeCall = GS.SafeCall
 
 local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 24, BOTTOM_ROW = 30, PLAIN_TABS_ROOM = 30 }
 K.PageView = Page
-Page.COLUMNS = { { "COL_NAME", 8, 130 }, { "COL_LEVEL", 142, 28 }, { "COL_WHO", 174, 124 }, { "COL_NOTE", 302, 162 },
-  { "COL_BY", 468, 84 }, { "COL_WHEN", 556, 50 } }
+Page.COLUMNS = { { "COL_NAME", 8, 110 }, { "COL_LEVEL", 120, 24 }, { "COL_WHO", 146, 100 }, { "COL_WHERE", 250, 104 },
+  { "COL_NOTE", 358, 124 }, { "COL_BY", 486, 66 }, { "COL_WHEN", 556, 50 } }
 
 function Page.Ago(t)
   local age = math.max(0, GS:Now() - (tonumber(t) or 0))
@@ -60,6 +60,7 @@ local function ShowRowTip(r)
   GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
   GameTooltip:SetText(r.entry.key, ClassColor(r.entry.class))
   GameTooltip:AddLine(L.TIP_WHO:format(Page.Level(r.entry), Page.Who(r.entry)), 0.85, 0.85, 0.85)
+  if r.entry.place then GameTooltip:AddLine(L.TIP_WHERE:format(r.entry.place), 0.85, 0.85, 0.85, true) end
   if r.entry.note ~= "" then GameTooltip:AddLine(r.entry.note, 1, 1, 1, true) end
   local bounty = Page.BountyLine(r.entry)
   if bounty then GameTooltip:AddLine(bounty, 1, 0.82, 0, true) end
@@ -106,9 +107,10 @@ function Page.RenderRow(r, e)
   r.cells[2]:SetText(Page.Level(e))
   r.cells[3]:SetText(Page.Who(e))
   r.cells[3]:SetTextColor(ClassColor(e.class))
-  r.cells[4]:SetText(e.note or "")
-  r.cells[5]:SetText(tostring(e.by or ""))
-  r.cells[6]:SetText(Page.Ago(e.t))
+  r.cells[4]:SetText(e.place or "")
+  r.cells[5]:SetText(e.note or "")
+  r.cells[6]:SetText(tostring(e.by or ""))
+  r.cells[7]:SetText(Page.Ago(e.t))
 end
 
 Page.BOUNTY_COLUMNS = { { "COL_NAME", 8, 130 }, { "COL_LEVEL", 142, 28 }, { "COL_WHO", 174, 124 },
