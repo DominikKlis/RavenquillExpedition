@@ -740,9 +740,8 @@ local hunters = ka:Hunters()
 check(#hunters == 4 and hunters[1].key == "Anna Stone" and hunters[2].key == "Finn Old" and hunters[3].key == "Dana Late"
   and hunters[4].key == "Bert Hill", "the bounty hunters, most hunts first")
 local annaCells = ka.PageView.HunterCells(hunters[1], 1)
-check(annaCells[1] == "1." and annaCells[2] == "Anna Stone" and annaCells[3] == "Bounty Hunter" and annaCells[4] == "10"
-  and annaCells[5] == tostring(Pennies(ka, "Anna Stone")), "a row: place, name, title, hunts, blood pennies")
-check(ka.PageView.HunterCells(hunters[4], 4)[3] == "", "no title before the first hunt")
+check(#annaCells == 4 and annaCells[1] == "1." and annaCells[2] == "Anna Stone" and annaCells[3] == "10"
+  and annaCells[4] == tostring(Pennies(ka, "Anna Stone")), "a row: place, name, hunts, blood pennies; no title column")
 check(ka.PurseLine(ka:Hunter("Anna Stone")) == ("Bounty Hunter · 10 hunts · %d blood pennies"):format(Pennies(ka, "Anna Stone"))
   and kb.PurseLine(kb:Hunter("Dana Late")) == "Spurenleser · 1 Jagd · 2 Blut-Groschen"
   and ka.PurseLine(ka:Hunter("Bert Hill")) == "2 blood pennies", "the purse in one line, in English and German")
@@ -851,8 +850,8 @@ sched:advance(30)
 check(kb:Bounty("Menu Mike"), "and the guild gets it")
 bountyRoot = Root()
 ka.FillMenu(bountyRoot, "Menu Mike")
-check(#bountyRoot.buttons == 2 and bountyRoot.buttons[2].text == "Take off the Raven Food list",
-  "with a bounty open the menu offers no second one")
+check(#bountyRoot.buttons == 3 and bountyRoot.buttons[2].text == "Take off the Raven Food list"
+  and bountyRoot.buttons[3].text == "Withdraw my bounty", "with a bounty open the menu offers no second one, but lets me withdraw mine")
 box.text = "Name From Box"
 ka.popups.AcceptName({ editBox = box })
 local fromBox = a.popups[#a.popups]
@@ -908,6 +907,16 @@ if okBuild and parent.list then
   Press(tabs.list)
   check(parent.list:IsShown() and not parent.hunters:IsShown() and not parent.bounties:IsShown() and parent.add:IsShown()
     and SelectedTab(tabs) == "list", "and back")
+  Press(tabs.info)
+  check(tabs.info:GetText() == "How it works" and parent.info:IsShown() and not parent.list:IsShown()
+    and not parent.add:IsShown() and parent.note:GetText() == "" and tabs.info.selected and not tabs.list.selected,
+    "a fourth tab explains how it works")
+  local explained = true
+  for _, part in ipairs(ka.PageView.INFO) do
+    for _, k in ipairs(part) do explained = explained and type(ka.L[k]) == "string" and type(kb.L[k]) == "string" and ka.L[k] ~= kb.L[k] end
+  end
+  check(explained, "in English and German")
+  Press(tabs.list)
   local createFrame = a.env.CreateFrame
   a.env.CreateFrame = function(kind, name, at, template)
     if template == "PanelTabButtonTemplate" then error("no such template") end
@@ -922,6 +931,13 @@ if okBuild and parent.list then
     and plainTabs.list.selected and not plainTabs.hunters.selected, "without the tab template: plain buttons, the list's lit")
   if plainTabs.hunters then Press(plainTabs.hunters) end
   check(plain.hunters:IsShown() and plainTabs.hunters.selected and not plainTabs.list.selected, "and they switch views too")
+  parent:SetHeight(482)
+  parent:GetScript("OnSizeChanged")(parent)
+  check(parent.list.viewH == 19 * 22 and parent.bounties.viewH == 19 * 22 and parent.hunters.viewH == 19 * 22,
+    "the lists fill the page down to the hint and the add button")
+  parent:SetHeight(560)
+  parent:GetScript("OnSizeChanged")(parent)
+  check(parent.list.viewH == 23 * 22, "and grow with it")
   ka.page = parent
 else
   Kit.skip("page", "the testkit frames can't build the scroll list")
@@ -929,6 +945,29 @@ end
 check(ka.PageView.Ago(a.env.time() - 3 * 86400) == "3 d ago" and kb.PageView.Ago(b.env.time() - 7200) == "vor 2 Std.", "ages in both languages")
 check(ka:OverviewStatus() == ("%d on the list · %d blood pennies"):format(ka:Count(), Pennies(ka, "Anna Stone"))
   and kb:OverviewStatus() == ("%d auf der Liste · 2 Blut-Groschen"):format(kb:Count()), "status line for the overview, with your purse")
+
+section("Withdrawing a bounty")
+ka:SetBounty("Sorry Sam", "")
+sched:advance(30)
+check(kb:Bounty("Sorry Sam") and not kb:CanWithdraw("Sorry Sam") and ka:CanWithdraw("Sorry Sam"),
+  "only whoever set a bounty may withdraw it")
+check(not kb:WithdrawBounty("Sorry Sam") and kb:Bounty("Sorry Sam"), "a guildmate's withdraw does nothing")
+local withdrawRoot = Root()
+kb.FillMenu(withdrawRoot, "Sorry Sam")
+for _, button in ipairs(withdrawRoot.buttons) do check(button.text ~= kb.L.MENU_WITHDRAW, "no withdraw entry for someone else's bounty") end
+check(ka:WithdrawBounty("Sorry Sam") and not ka:Bounty("Sorry Sam") and ka:IsListed("Sorry Sam")
+  and a.printedMatch("Anna Stone withdrew the bounty on Sorry Sam."), "withdrawing closes the bounty, the player stays listed")
+sched:advance(30)
+check(not kb:Bounty("Sorry Sam") and kb.Withdrawn(kb:Entry("Sorry Sam")),
+  "the guild learns it")
+local openKeys = {}
+for _, row in ipairs(kb:OpenBounties()) do openKeys[row.key] = true end
+check(not openKeys["Sorry Sam"], "and it leaves the open bounties")
+sched:advance(5)
+ka:SetBounty("Sorry Sam", "")
+sched:advance(30)
+check(ka:Bounty("Sorry Sam") and kb:Bounty("Sorry Sam"), "a new bounty can be set again later")
+check(#a.errors == 0 and #b.errors == 0, "no Lua errors")
 
 section("Bounty targets that don't fall at once")
 local hunts0, pennies0 = Hunts(ka, "Anna Stone"), Pennies(ka, "Anna Stone")

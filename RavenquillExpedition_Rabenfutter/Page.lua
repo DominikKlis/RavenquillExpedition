@@ -3,7 +3,7 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local SafeCall = GS.SafeCall
 
-local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130 }
+local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 24, BOTTOM_ROW = 30, PLAIN_TABS_ROOM = 30 }
 K.PageView = Page
 Page.COLUMNS = { { "COL_NAME", 8, 110 }, { "COL_LEVEL", 120, 24 }, { "COL_WHO", 146, 100 }, { "COL_WHERE", 250, 104 },
   { "COL_NOTE", 358, 124 }, { "COL_BY", 486, 66 }, { "COL_WHEN", 556, 50 } }
@@ -127,11 +127,11 @@ function Page.RenderBountyRow(r, e)
   r.cells[3]:SetTextColor(ClassColor(e.class))
 end
 
-Page.HUNTER_COLUMNS = { { "COL_PLACE", 8, 30 }, { "COL_NAME", 42, 150 }, { "COL_TITLE", 196, 170 },
-  { "COL_HUNTS", 370, 80 }, { "COL_PENNIES", 454, 140 } }
+Page.HUNTER_COLUMNS = { { "COL_PLACE", 8, 30 }, { "COL_NAME", 42, 200 }, { "COL_HUNTS", 250, 80 },
+  { "COL_PENNIES", 338, 140 } }
 
 function Page.HunterCells(row, place)
-  return { place .. ".", row.key, K.HunterTitle(row.hunts) or "", tostring(row.hunts), tostring(row.pennies) }
+  return { place .. ".", row.key, tostring(row.hunts), tostring(row.pennies) }
 end
 
 function Page.CreateHunterRow(content)
@@ -161,7 +161,31 @@ Page.VIEWS = {
     update = Page.RenderBountyRow, rows = function() return K:OpenBounties() end, hint = "BOUNTIES_HINT", empty = "BOUNTIES_EMPTY" },
   { key = "hunters", label = "SHOW_HUNTERS", columns = Page.HUNTER_COLUMNS, create = Page.CreateHunterRow,
     update = Page.RenderHunterRow, rows = RankedHunters, hint = "HUNTERS_HINT", empty = "HUNTERS_EMPTY" },
+  { key = "info", label = "SHOW_INFO", info = true },
 }
+
+Page.INFO = { { "INFO_LIST_HEAD", "INFO_LIST" }, { "INFO_BOUNTY_HEAD", "INFO_BOUNTY" },
+  { "INFO_PENNIES_HEAD", "INFO_PENNIES" } }
+
+function Page.BuildInfo(parent)
+  local info = CreateFrame("Frame", nil, parent)
+  info:SetPoint("TOPLEFT", 8, -8)
+  info:SetPoint("RIGHT", parent, "RIGHT", -8, 0)
+  info:SetHeight(1)
+  local above
+  for _, part in ipairs(Page.INFO) do
+    local head = info:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    if above then head:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -20) else head:SetPoint("TOPLEFT") end
+    head:SetText(L[part[1]])
+    local body = info:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -6)
+    body:SetPoint("RIGHT", info, "RIGHT")
+    body:SetJustifyH("LEFT")
+    body:SetText(L[part[2]])
+    above = body
+  end
+  return info
+end
 
 local function Header(parent, columns)
   local head = CreateFrame("Frame", nil, parent)
@@ -175,7 +199,7 @@ end
 local function List(parent, view)
   local list = GS.CreateScrollList(parent, Page.LIST_W, Page.VISIBLE_ROWS * Page.ROW_H,
     { default = { create = view.create, update = view.update, height = Page.ROW_H } })
-  list:SetPoint("TOPLEFT", 0, -24)
+  list:SetPoint("TOPLEFT", 0, -Page.LIST_TOP)
   return list
 end
 
@@ -240,22 +264,41 @@ local function PaintTab(page, tab, on)
   end
 end
 
+function Page.FitLists(page)
+  local h = page:GetHeight()
+  if type(h) ~= "number" or h <= 0 then return end
+  local room = Page.BOTTOM_ROW + (page.tabsTemplated and 0 or Page.PLAIN_TABS_ROOM)
+  local rows = math.max(1, math.floor((h - Page.LIST_TOP - room) / Page.ROW_H))
+  for _, view in ipairs(Page.VIEWS) do
+    if not view.info then page[view.key]:Resize(Page.LIST_W, rows * Page.ROW_H) end
+  end
+end
+
 function K:BuildPage(parent)
   parent.heads, parent.tabs = {}, {}
   for _, view in ipairs(Page.VIEWS) do
-    parent.heads[view.key] = Header(parent, view.columns)
-    parent[view.key] = List(parent, view)
+    parent.heads[view.key] = Header(parent, view.columns or {})
+    parent[view.key] = view.info and Page.BuildInfo(parent) or List(parent, view)
   end
   CreateTabs(parent)
-  parent.note = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  parent.note:SetPoint("TOPLEFT", 8, -(28 + Page.VISIBLE_ROWS * Page.ROW_H))
+  parent.note = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   parent.add = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   parent.add:SetSize(140, 22)
   parent.add:SetPoint("BOTTOMRIGHT", -8, 4)
   parent.add:SetText(L.ADD_BUTTON)
+  local above = parent.tabsTemplated and 0 or Page.PLAIN_TABS_ROOM
+  parent.note:SetPoint("BOTTOMLEFT", 8, 4 + above)
+  parent.note:SetPoint("BOTTOMRIGHT", parent.add, "BOTTOMLEFT", -12, above)
+  parent.note:SetHeight(Page.BOTTOM_ROW - 4)
+  parent.note:SetJustifyH("LEFT")
+  parent.note:SetJustifyV("MIDDLE")
   parent.add:SetScript("OnClick", function() K:AskName() end)
   parent.view = "list"
-  parent:SetScript("OnShow", function() GS:Call(K.RenderPage, K) end)
+  parent:SetScript("OnShow", function(frame)
+    GS:Call(Page.FitLists, frame)
+    GS:Call(K.RenderPage, K)
+  end)
+  parent:SetScript("OnSizeChanged", function(frame) GS:Call(Page.FitLists, frame) end)
   self.page = parent
 end
 
@@ -271,6 +314,7 @@ function K:RenderPage()
     if on then current = view end
   end
   page.add:SetShown(current.key == "list")
+  if current.info then return page.note:SetText("") end
   local rows = current.rows()
   page[current.key]:SetData(rows)
   page.note:SetText(L[rows[1] and current.hint or current.empty])
