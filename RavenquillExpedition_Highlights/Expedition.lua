@@ -8,45 +8,29 @@ H.RAID_ENCOUNTERS = { zg = { 784, 793 }, mc = { 663, 672 }, ony = { 1084, 1084 }
 
 function H:ShowRaid() GS:ShowModulePage(H.READINESS) end
 
-local function ReadinessLine(model, raid, i)
-  local mine = model.mine[i]
-  if mine.state ~= "done" and mine.next then return L.NOW_MISSING:format(H.StepTitle(mine.next)) end
-  local done, total = H.AttunedCount(model, i)
-  if total > 0 then return L.NOW_READY:format(done, total, L["RAID_" .. raid]) end
+local function MissingStep(model, raid)
+  local i = H.RaidColumn(model, raid)
+  local mine = i and model.mine[i]
+  if mine and mine.state ~= "done" and mine.next and H.AtRaidLevel() then return H.StepTitle(mine.next) end
 end
 
-local function ReadinessRow(self)
-  local goal = GS:Goal()
-  if not (goal and goal.kind == "raid" and H.AtRaidLevel()) then return nil end
+function H:OverviewGoal(goal)
+  local raid = self.db and goal and H.ForeverRaid(goal.raid)
+  if not raid then return nil end
   local model = self:ReadinessModel()
-  local i = H.RaidColumn(model, goal.raid)
-  local line = i and ReadinessLine(model, goal.raid, i)
-  if not line then return nil end
-  return { icon = H.RAID_ICON, title = L.VIEW_RAID, line = line, open = function() self:ShowRaid() end }
+  local n = H.ReadyCount(model, raid)
+  local bar = L.HOME_READY_BAR:format(n, raid.size)
+  local missing = raid.attune and MissingStep(model, raid.raid)
+  if missing then bar = bar .. " · " .. L.NOW_MISSING:format(missing) end
+  local label = raid.attune and L.HOME_READY_ATTUNED or L.HOME_READY_LEVEL:format(H.READY_LEVEL)
+  return { count = tostring(n), label = label, fill = n / raid.size, bar = bar }
 end
 
-local function PaperRow(self)
-  local lead = self:NewSinceLastLook() > 0 and self:PaperLead()
+function H:OverviewNews()
+  local lead = self.db and self:PaperLead()
   if not lead then return nil end
-  local section = lead.kicker and lead.kicker ~= "" and T.MASTHEAD .. " · " .. lead.kicker or T.MASTHEAD
-  return { icon = H.StoryImage(lead), kicker = section, title = lead.head, open = function() self:ShowWindow() end }
-end
-
-function H:OverviewFeed(max)
-  if not self.db then return end
-  local events, rows = self:ShownLog(), {}
-  for i = math.max(1, #events - max + 1), #events do
-    local e = events[i]
-    rows[#rows + 1] = { t = e.t, text = self:Format(e), highlight = (self.KINDS[e.k] or {}).gold == true }
-  end
-  return { title = L.HOME_FEED, rows = rows }
-end
-
-function H:OverviewNow()
-  if not self.db then return end
-  local out = {}
-  for _, row in ipairs({ ReadinessRow(self) or false, PaperRow(self) or false }) do
-    if row then out[#out + 1] = row end
-  end
-  return out
+  local fresh = self:NewSinceLastLook()
+  local line = fresh > 0 and T.MASTHEAD .. " · " .. L.HOME_NEWS_FRESH:format(fresh) or T.MASTHEAD
+  return { { icon = H.StoryImage(lead), title = lead.head, line = line, action = L.HOME_OPEN_PAPER,
+    open = function() self:ShowWindow() end } }
 end

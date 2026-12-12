@@ -11,7 +11,7 @@ local KNOWN_ADDONS = {
   { module = "Rabenfutter", addon = "RavenquillExpedition_Rabenfutter", slash = "futter", icon = "Interface\\Icons\\Ability_Rogue_FeignDeath" },
   { module = "Bank", addon = "RavenquillExpedition_Bank", slash = "bank", icon = "Interface\\Icons\\INV_Misc_Coin_02" },
 }
-local TAB_ORDER = { "home", "Readiness", "Highlights", "Map", "Craft", "Rabenfutter", "Bank" }
+local TAB_ORDER = { "home", "Readiness", "Highlights", "Craft", "Rabenfutter", "Bank", last = "Map" }
 
 local function AddonState(name)
   local api = C_AddOns or {}
@@ -194,6 +194,7 @@ local function PagesOf(row)
 end
 
 local function Rank(id, i)
+  if id == TAB_ORDER.last then return math.huge end
   for r, known in ipairs(TAB_ORDER) do if known == id then return r end end
   return #TAB_ORDER + i
 end

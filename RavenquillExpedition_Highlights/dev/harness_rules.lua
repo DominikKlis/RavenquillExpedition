@@ -494,12 +494,6 @@ local function Listed(list, e)
   return false
 end
 
-local function FeedTexts(c)
-  local out = {}
-  for _, row in ipairs((c.H:OverviewFeed(100) or {}).rows or {}) do out[#out + 1] = row.text end
-  return out
-end
-
 local function ChronicleTexts(c)
   c.RQ:ShowModulePage("Highlights")
   local out = {}
@@ -557,15 +551,14 @@ do
   for _, e in ipairs(Entries(NEW_RULES, At(20, 12))) do saved[#saved + 1] = e end
   Saved(lyra, saved)
   w.start()
-  local lines, paper, feed = Lines(lyra), PaperEntries(lyra), FeedTexts(lyra)
+  local lines, paper = Lines(lyra), PaperEntries(lyra)
   for _, case in ipairs(OLD_RULES) do
-    local text = lyra.H:Format(case.entry)
-    check(not Listed(lines, case.entry) and not Listed(paper, case.entry) and not Holds(feed, text),
-      "saved " .. case[1] .. ": no line in the Chronik, no story in the Rabenblatt, no row in the home feed")
+    check(not Listed(lines, case.entry) and not Listed(paper, case.entry),
+      "saved " .. case[1] .. ": no line in the Chronik, no story in the Rabenblatt")
   end
   for _, case in ipairs(NEW_RULES) do
-    check(Listed(lines, case.entry) and Listed(paper, case.entry) and Holds(feed, lyra.H:Format(case.entry)),
-      "saved " .. case[1] .. ": still in the Chronik, the Rabenblatt and the home feed")
+    check(Listed(lines, case.entry) and Listed(paper, case.entry),
+      "saved " .. case[1] .. ": still in the Chronik and the Rabenblatt")
   end
   check(lyra.H:NewSinceLastLook() == #NEW_RULES and lyra.H:OverviewStatus():find(("^%d neu · %d Einträge · "):format(#NEW_RULES, #NEW_RULES)),
     "the counts only count the " .. #NEW_RULES .. " lines: " .. lyra.H:OverviewStatus())
@@ -640,8 +633,6 @@ do
   check(not Holds(lines, "Uldaman") and not Holds(lines, "Kael Wintermoor"), "Bodo's repeat Uldaman and Kael's repeat run are no line")
   check(Count(PaperEntries(lyra), OfKind("group")) == 1 and Count(PaperEntries(lyra), OfKind("run")) == 1 and Story(lyra).k == "group",
     "the Rabenblatt leads with the guild group, Mira's first run is in it too (" .. tostring(Story(lyra).head) .. ")")
-  local feed = FeedTexts(lyra)
-  check(#feed == 2 and feed[1] == lines[1] and feed[2] == lines[2], "the home feed has the two lines in the Chronik's order, newest last")
   check(lyra.H:NewSinceLastLook() == 2 and lyra.H:OverviewStatus():find("^2 neu · 2 Einträge · "),
     "they count as two new entries: " .. lyra.H:OverviewStatus())
   check(#lyra.H:Log() == #saved, "the saved log still holds the six run entries")
@@ -682,8 +673,7 @@ do
   check(not Holds(visits, "Bodo Kesselring") and Holds(lines, "Rika Steinbeck und Bodo Kesselring  ·  |cffffd100Uldaman|r geschafft"),
     "Bodo's Uldaman kill yields to the guild group line that names him there")
   check(Count(Lines(lyra), OfKind("boss")) == 1, "the world boss Azuregos keeps its own line")
-  check(Count(PaperEntries(lyra), OfKind("visit")) == 2 and Holds(FeedTexts(lyra), visits[1]),
-    "the Rabenblatt and the home feed get the same lines")
+  check(Count(PaperEntries(lyra), OfKind("visit")) == 2, "the Rabenblatt gets the same lines")
   check(lyra.H:NewSinceLastLook() == 5, "five new lines: two first-time, Ole's run, the group and Azuregos ("
     .. lyra.H:NewSinceLastLook() .. ")")
   check(#lyra.H:Log() == #saved, "the saved log is untouched")
@@ -1198,11 +1188,11 @@ do
   Heard("boss", 2, { enc = 663, boss = "Lucifron", inst = MC.name, raid = true, grp = true, n = 10 })
   Heard("first", 3, { what = "boss", enc = 663, boss = "Lucifron", inst = MC.name, grp = true, n = 10 })
   Heard("quest", 4, { qid = 7848, title = "Einstimmung auf den Kern", tag = "special" })
-  local feed = lyra.H:OverviewFeed(5)
-  local rows = feed and feed.rows or {}
-  check(#rows == 2 and not rows[1].highlight and rows[1].text:find("Stufe 58", 1, true) and rows[2].highlight
-    and rows[2].text:find("Erster Kill der Gilde", 1, true), "the feed has the level, then the first (highlighted), not the kill record or the step ("
-    .. #rows .. " rows)")
+  local rows = lyra.H:ShownLog()
+  local function Gold(e) return (lyra.H.KINDS[e.k] or {}).gold == true end
+  check(#rows == 2 and not Gold(rows[1]) and lyra.H:Format(rows[1]):find("Stufe 58", 1, true) and Gold(rows[2])
+    and lyra.H:Format(rows[2]):find("Erster Kill der Gilde", 1, true),
+    "the chronicle has the level, then the first (gold), not the kill record or the step (" .. #rows .. " rows)")
   local lead = lyra.H:PaperLead()
   check(lead and lead.k == "first", "the Rabenblatt card's lead is the first in the guild: " .. tostring(lead and lead.head))
 end

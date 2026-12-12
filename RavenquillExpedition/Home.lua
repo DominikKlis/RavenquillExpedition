@@ -8,7 +8,8 @@ local WIDE_CARD = "Profession-overview-Card"
 local SIZE = { edge = 24, top = 41, footer = 62, pad = 20, gap = 14, bottom = 10 }
 local SECTION = { title = 20, below = 6, after = 10 }
 local NOW_CARD = { height = 44, gap = 6, icon = 32, inset = 10 }
-local NOW_MAX, FEED_MAX, MIN_ROWS = 2, 5, 3
+local NEWS_CARD = { height = 48, gap = 6, icon = 32, inset = 10, button = 130 }
+local NOW_MAX, NEWS_MAX = 3, 2
 local MOTD_COLOR = { 0.25, 1, 0.25 }
 
 local function BuildFooter(home)
@@ -54,8 +55,6 @@ end
 
 local function Section(book, list)
   list.heading = Text(book, "GameFontNormalLarge")
-  list:SetPoint("TOPLEFT", list.heading, "BOTTOMLEFT", 0, -SECTION.below)
-  list:SetPoint("RIGHT", book, "RIGHT", -SIZE.pad - 4, 0)
   return list
 end
 
@@ -66,8 +65,7 @@ local function BuildBook(home, body)
   home.motd = BuildMotd(book)
   home.goal = ns.BuildGoalSection(book)
   home.now = Section(book, ns.NowCards(book, NOW_CARD))
-  home.online = Section(book, ns.RosterRows(book))
-  home.feeds = {}
+  home.news = Section(book, ns.EntryCards(book, NEWS_CARD))
 end
 
 function ns.BuildHome(f, height)
@@ -144,92 +142,73 @@ local function NowEntries(rows, max)
   return out
 end
 
-local function FeedList(home, name)
-  if not home.feeds[name] then home.feeds[name] = Section(home.book, ns.FeedRows(home.book)) end
-  return home.feeds[name]
+local function NewsOf(d)
+  local mod = d.name and GS.modules[d.name]
+  if not (mod and mod.OverviewNews) then return {} end
+  return ns.Entries(GS:Call(mod.OverviewNews, mod), d.icon)
 end
 
-local function FeedSections(home, rows)
+local function NewsEntries(rows, max)
   local out = {}
   for _, d in ipairs(rows) do
-    local feed = d.name and ns.Feed(GS.modules[d.name], FEED_MAX, function() GS:ShowModulePage(d.name) end)
-    if feed then out[#out + 1] = { title = feed.title, rows = feed.rows, list = FeedList(home, d.name) } end
+    for _, e in ipairs(NewsOf(d)) do
+      if e.open and #out < max then out[#out + 1] = e end
+    end
   end
   return out
 end
 
-local function MoreOnline(n) return { name = L.ONLINE_MORE:format(n), more = true } end
-
-local function NowSection(home, rows)
-  local entries = NowEntries(rows, NOW_MAX)
-  return { title = L.NOW_TITLE, list = home.now, rows = entries, min = #entries }
-end
-
 local function Sections(home, rows)
-  local out = { NowSection(home, rows) }
-  for _, s in ipairs(FeedSections(home, rows)) do out[#out + 1] = s end
-  out[#out + 1] = { title = L.ONLINE_TITLE, list = home.online, rows = GS:OnlineGuildmates(), more = MoreOnline }
-  return out
+  local now, news = NowEntries(rows, NOW_MAX), NewsEntries(rows, NEWS_MAX)
+  return { { title = L.NOW_TITLE, list = home.now, rows = now }, { list = home.news, rows = news } }
 end
 
 local function ClearLists(home)
-  local lists = { home.now, home.online }
-  for _, list in pairs(home.feeds) do lists[#lists + 1] = list end
-  for _, list in ipairs(lists) do
+  for _, list in ipairs({ home.now, home.news }) do
     ns.RenderEntries(list, {})
     list.heading:Hide()
     list:Hide()
   end
 end
 
-local function NextCost(s, n)
-  local step = s.list.style.Step(s.list)
-  if n == 0 then return SECTION.title + SECTION.below + step + SECTION.after end
-  return step
-end
+local function HeadingCost(s) return s.title and SECTION.title + SECTION.below or 0 end
 
-local function Grow(sections, counts, room, limit)
-  for i, s in ipairs(sections) do
-    local want = math.min(#s.rows, limit(s))
-    while counts[i] < want and NextCost(s, counts[i]) <= room do
-      room = room - NextCost(s, counts[i])
-      counts[i] = counts[i] + 1
-    end
+local function Fit(s, room)
+  local step, n = s.list.style.Step(s.list), 0
+  room = room - HeadingCost(s) - SECTION.after
+  while n < #s.rows and step <= room do
+    room = room - step
+    n = n + 1
   end
-  return room
+  return n
 end
 
-local function Fit(sections, room)
-  local counts = {}
-  for i in ipairs(sections) do counts[i] = 0 end
-  room = Grow(sections, counts, room, function(s) return s.min or MIN_ROWS end)
-  Grow(sections, counts, room, function(s) return #s.rows end)
-  return counts
-end
-
-local function Visible(s, n)
-  local rows = {}
-  for i = 1, n do rows[i] = s.rows[i] end
-  if #s.rows > n and s.more then rows[n] = s.more(#s.rows - n + 1) end
-  return rows
+local function Anchor(home, s, y)
+  local heading, list = s.list.heading, s.list
+  heading:ClearAllPoints()
+  heading:SetPoint("TOPLEFT", home.book, "TOPLEFT", SIZE.pad, -y)
+  heading:SetText(s.title or "")
+  heading:SetShown(s.title ~= nil)
+  list:ClearAllPoints()
+  if s.title then list:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -SECTION.below)
+  else list:SetPoint("TOPLEFT", home.book, "TOPLEFT", SIZE.pad, -y) end
+  list:SetPoint("RIGHT", home.book, "RIGHT", -SIZE.pad - 4, 0)
 end
 
 local function Place(home, s, y, n)
-  local heading = s.list.heading
-  heading:ClearAllPoints()
-  heading:SetPoint("TOPLEFT", home.book, "TOPLEFT", SIZE.pad, -y)
-  heading:SetText(s.title)
-  heading:Show()
-  ns.RenderEntries(s.list, Visible(s, n))
+  Anchor(home, s, y)
+  local rows = {}
+  for i = 1, n do rows[i] = s.rows[i] end
+  ns.RenderEntries(s.list, rows)
   s.list:Show()
-  return y + SECTION.title + SECTION.below + n * s.list.style.Step(s.list) + SECTION.after
+  return y + HeadingCost(s) + n * s.list.style.Step(s.list) + SECTION.after
 end
 
 local function Stack(home, sections, y)
   ClearLists(home)
-  local counts = Fit(sections, home.room + SECTION.after - y)
-  for i, s in ipairs(sections) do
-    if counts[i] > 0 then y = Place(home, s, y, counts[i]) end
+  for _, s in ipairs(sections) do
+    local n = Fit(s, home.room + SECTION.after - y)
+    if n > 0 then y = Place(home, s, y, n) end
   end
 end
 
