@@ -31,7 +31,8 @@ local function World(env, c)
     if p then return "x", p.class, "x", p.race end
   end
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Krieger", PRIEST = "Priester" }
-  env.UnitIsPlayer = function(u) return u == "player" or c.units[u] ~= nil end
+  env.UnitIsPlayer = function(u) return u == "player" or (c.units[u] ~= nil and not c.units[u].npc) end
+  env.UnitExists = function(u) return u == "player" or c.units[u] ~= nil end
   local playerDead = env.UnitIsDeadOrGhost
   env.UnitIsDeadOrGhost = function(u)
     if c.units[u] then return c.units[u].dead == true end
@@ -75,6 +76,19 @@ local function World(env, c)
   env.PanelTemplates_TabResize = function(tab) tab._resized = true end
   env.PanelTemplates_SelectTab = function(tab) tab._look = "selected" end
   env.PanelTemplates_DeselectTab = function(tab) tab._look = "open" end
+  c.plates, c.raidMarks = {}, {}
+  env.C_NamePlate = { GetNamePlateForUnit = function(u) return c.plates[u] end }
+  env.GetRaidTargetIndex = function(u) return c.raidMarks[u] end
+  env.TargetFrame = c.newFrame("Frame")
+  env.TargetFrame.TargetFrameContainer = { Portrait = c.newFrame("Frame", nil, env.TargetFrame) }
+  env.TargetFrame.TargetFrameContent = { TargetFrameContentContextual = c.newFrame("Frame", nil, env.TargetFrame) }
+end
+
+local function NewPlate(cl)
+  local plate = cl.newFrame("Frame")
+  plate.UnitFrame = cl.newFrame("Frame", nil, plate)
+  plate.UnitFrame.HealthBarsContainer = cl.newFrame("Frame", nil, plate.UnitFrame)
+  return plate
 end
 
 local function Opts(locale, seed)
@@ -268,8 +282,10 @@ a.fire("PLAYER_REGEN_ENABLED")
 check(not fb:IsShown(), "a sighting from more than a minute ago brings no button after combat")
 Spot("Evil Guy")
 local postClick = fb:GetScript("PostClick")
+if postClick then postClick(fb, "LeftButton", true) end
+check(postClick and fb:IsShown(), "pressing the mouse leaves it up, so the release can still run the macro")
 if postClick then postClick(fb, "LeftButton", false) end
-check(postClick and not fb:IsShown(), "a click closes it")
+check(postClick and not fb:IsShown(), "releasing the click closes it")
 ka:Option("focusButton").set(false)
 Spot("Evil Guy")
 check(not fb:IsShown(), "with the option off there is no button")
@@ -277,6 +293,55 @@ ka:Option("focusButton").set(true)
 check(ka.L.SETTING_FOCUS and kb.L.SETTING_FOCUS and kb.L.SETTING_FOCUS ~= ka.L.SETTING_FOCUS and ka.L.TT_FOCUS and kb.L.TT_FOCUS
   and kb.L.FOCUS_BUTTON ~= ka.L.FOCUS_BUTTON, "texts in English and German")
 check(#a.errors == 0, "no Lua errors")
+section("A skull over listed players")
+local skull = ka.skull
+local evilPlate, fredPlate = NewPlate(a), NewPlate(a)
+a.units.nameplate1, a.plates.nameplate1 = { name = "Evil Guy" }, evilPlate
+a.units.nameplate2, a.plates.nameplate2 = { name = "Friendly Fred" }, fredPlate
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+local evilMark, fredMark = skull.byPlate[evilPlate], skull.byPlate[fredPlate]
+check(evilMark and evilMark:IsShown() and evilMark:GetParent() == evilPlate, "a listed player's nameplate shows the skull")
+check(evilMark:GetParent() ~= evilPlate.UnitFrame, "on the nameplate itself: the game swaps the inner unit frame between nameplates")
+check(fredMark and not fredMark:IsShown(), "an unlisted player's nameplate doesn't")
+a.units.target = { name = "Evil Guy" }
+a.fire("PLAYER_TARGET_CHANGED")
+local targetMark = skull.target
+check(targetMark and targetMark:IsShown() and targetMark:GetParent() == a.env.TargetFrame.TargetFrameContent.TargetFrameContentContextual,
+  "targeting them shows the skull on the target frame")
+a.raidMarks.target = 2
+a.fire("RAID_TARGET_UPDATE")
+check(not targetMark:IsShown(), "a real raid marker on the target takes its place")
+a.raidMarks.target = nil
+a.fire("RAID_TARGET_UPDATE")
+check(targetMark:IsShown(), "and the skull comes back when the marker goes")
+a.units.target = { name = "Friendly Fred" }
+a.fire("PLAYER_TARGET_CHANGED")
+check(not targetMark:IsShown(), "targeting someone unlisted hides it")
+kb:Mark("Friendly Fred", "not so friendly")
+sched:advance(20)
+check(ka:IsListed("Friendly Fred") and fredMark:IsShown() and targetMark:IsShown(), "a guildmate listing them puts the skull up right away")
+ka:Option("skull").set(false)
+check(not evilMark:IsShown() and not fredMark:IsShown() and not targetMark:IsShown(), "switched off: every skull goes")
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check(not evilMark:IsShown(), "and new nameplates stay plain")
+ka:Option("skull").set(true)
+check(evilMark:IsShown() and fredMark:IsShown() and targetMark:IsShown(), "switched on again: they're back")
+local frames = #a.frames
+a.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+check(not evilMark:IsShown() and skull.byUnit.nameplate1 == nil, "a nameplate leaving takes its skull along")
+a.units.nameplate1, a.plates.nameplate1 = nil, nil
+a.units.nameplate3, a.plates.nameplate3 = { name = "Some Npc" }, evilPlate
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
+check(not evilMark:IsShown() and #a.frames == frames, "a reused nameplate keeps its one skull frame and shows it only when needed")
+a.units.nameplate4 = { name = "Evil Guy" }
+a.fire("NAME_PLATE_UNIT_ADDED", "nameplate4")
+check(skull.byUnit.nameplate4 == nil and #a.errors == 0, "a nameplate the game won't hand out is skipped quietly")
+kb:Unmark("Friendly Fred")
+sched:advance(20)
+check(not fredMark:IsShown() and not targetMark:IsShown(), "taken off the list: the skull goes")
+for _, u in ipairs({ "nameplate2", "nameplate3", "nameplate4" }) do a.units[u], a.plates[u] = nil, nil end
+a.units.target = nil
 
 section("Whoever kills you goes on the list")
 local function Die(cl, who, opts)
@@ -697,6 +762,8 @@ local key, info = ka.MenuTarget({ unit = "target" })
 check(key == "Red Rex" and info.class == "WARRIOR" and info.race == 2 and info.level == 58,
   "a unit becomes a target with class, race and level")
 check(ka.MenuTarget({ name = "Bert Hill" }) == nil and ka.MenuTarget({ unit = "player" }) == nil, "not for yourself or guildmates")
+a.units.target = { name = "Hogger", npc = true }
+check(ka.MenuTarget({ unit = "target", name = "Hogger" }) == nil, "not for an NPC, even though its menu carries a name")
 local function Root()
   local r = { buttons = {} }
   function r.CreateDivider() end
