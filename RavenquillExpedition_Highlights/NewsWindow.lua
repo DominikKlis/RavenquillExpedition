@@ -104,8 +104,8 @@ do
   end
 
   local function Meta(paper)
-    paper.meta = { top = Rule(paper, 2, INK), bottom = Rule(paper, 1), left = Text(paper, "meta", { color = INK_SOFT }),
-      mid = Text(paper, "meta", { color = INK_SOFT }), right = Text(paper, "meta", { color = INK_SOFT }) }
+    paper.meta = { top = Rule(paper, 2, INK), bottom = Rule(paper, 1), date = Text(paper, "meta", { color = INK_SOFT }),
+      number = Text(paper, "meta", { color = INK_SOFT }) }
   end
 
   local function Woodcut(paper)
@@ -187,15 +187,14 @@ local function Fit(set, paragraphs, maxH)
   set("")
 end
 
-local function MetaRow(paper, y, w)
+local function MetaRow(paper, y)
   local meta, side = paper.meta, SIZE.side
-  local wl, wm, wr = Unbounded(meta.left), Unbounded(meta.mid), Unbounded(meta.right)
-  local gap = (w - 2 * side - wl - wm - wr) / 2
-  Anchor(paper, meta.left, side, y)
-  Anchor(paper, meta.mid, side + wl + gap, y)
-  meta.right:ClearAllPoints()
-  meta.right:SetPoint("TOPRIGHT", paper, "TOPRIGHT", -side, -y)
-  return y + math.max(Height(meta.left), Height(meta.mid), Height(meta.right))
+  Unbounded(meta.date)
+  Unbounded(meta.number)
+  Anchor(paper, meta.date, side, y)
+  meta.number:ClearAllPoints()
+  meta.number:SetPoint("TOPRIGHT", paper, "TOPRIGHT", -side, -y)
+  return y + math.max(Height(meta.date), Height(meta.number))
 end
 
 local function FlowHead(paper, w)
@@ -206,7 +205,7 @@ local function FlowHead(paper, w)
   Anchor(paper, m.text, side, top, w - 2 * side)
   local y = top + mh + U(paper, SIZE.metaGap)
   Anchor(paper, paper.meta.top, side, y, w - 2 * side)
-  y = MetaRow(paper, y + 2 + U(paper, SIZE.metaPad), w) + U(paper, SIZE.metaPad)
+  y = MetaRow(paper, y + 2 + U(paper, SIZE.metaPad)) + U(paper, SIZE.metaPad)
   Anchor(paper, paper.meta.bottom, side, y, w - 2 * side)
   return y + 1 + U(paper, SIZE.headGap)
 end
@@ -460,11 +459,10 @@ do
   end
 
   local function SetMeta(meta, issue, when)
-    meta.left:SetText(T.META_LEFT)
     local date = when.weekday .. ", " .. News.Fill(T.SHORT_DATE, when)
     local week = issue and issue.week
-    meta.mid:SetText(week and (date .. " · " .. News.Fill(T.META_WEEK, { week = week.no })) or date)
-    meta.right:SetText(News.Fill(T.EAR_NO, { no = issue and issue.no or 0 }) .. " · " .. T.EAR_COST)
+    meta.date:SetText(week and (date .. " · " .. News.Fill(T.META_WEEK, { week = week.no })) or date)
+    meta.number:SetText(News.Fill(T.EAR_NO, { no = issue and issue.no or 0 }) .. " · " .. T.EAR_COST)
   end
 
   FillPaper = function(paper, issue)

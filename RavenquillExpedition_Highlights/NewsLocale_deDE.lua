@@ -4,7 +4,6 @@ ns.NewsLocales = ns.NewsLocales or {}
 ns.NewsLocales.deDE = {
   LOCALE = "deDE",
   MASTHEAD = "Rabenblatt",
-  META_LEFT = "Gildenblatt der Ravenquill Expedition",
   EAR_NO = "Nr. {no}",
   EAR_COST = "1 Kupfer",
   META_WEEK = "KW {week}",

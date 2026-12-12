@@ -244,19 +244,19 @@ local REVIEW_DE = "Die Woche in Zahlen / 5 / Stufen gewonnen / 2 / Bosse besiegt
 Kit.section("Window: the Sunday paper prints the week in numbers and the honors instead of In Kürze")
 do
   local c, f, paper = Paper(SHOWN_WEEK)
-  check(paper.meta.mid:GetText():find("^Sonntag, 22. November") ~= nil, "the latest issue is Sunday's (" .. paper.meta.mid:GetText() .. ")")
+  check(paper.meta.date:GetText():find("^Sonntag, 22. November") ~= nil, "the latest issue is Sunday's (" .. paper.meta.date:GetText() .. ")")
   local side = Read(SideTexts(c, paper))
   check(side == REVIEW_DE, "the side column reads the review top to bottom (" .. side .. ")")
-  check(paper.meta.mid:GetText() == "Sonntag, 22. November · KW 47", "the top line names week 47 next to the date (" .. paper.meta.mid:GetText() .. ")")
+  check(paper.meta.date:GetText() == "Sonntag, 22. November · KW 47", "the top line names week 47 next to the date (" .. paper.meta.date:GetText() .. ")")
   f.prev:GetScript("OnClick")(f.prev)
-  check(not paper.week.box:IsShown() and not paper.sideRule:IsShown() and paper.meta.mid:GetText() == "Samstag, 21. November",
-    "Saturday's issue has no review, no empty In Kürze column and no week in the top line (" .. paper.meta.mid:GetText() .. ")")
+  check(not paper.week.box:IsShown() and not paper.sideRule:IsShown() and paper.meta.date:GetText() == "Samstag, 21. November",
+    "Saturday's issue has no review, no empty In Kürze column and no week in the top line (" .. paper.meta.date:GetText() .. ")")
   f.next:GetScript("OnClick")(f.next)
-  check(Read(SideTexts(c, paper)) == REVIEW_DE and paper.meta.mid:GetText() == "Sonntag, 22. November · KW 47", "and back on Sunday the review")
+  check(Read(SideTexts(c, paper)) == REVIEW_DE and paper.meta.date:GetText() == "Sonntag, 22. November · KW 47", "and back on Sunday the review")
   local en, ef, ep = Paper(SHOWN_WEEK, "enUS")
   local english = Read(SideTexts(en, ep))
   check(english:find("^The week in numbers / 5 / levels gained / 2 / bosses defeated / 1 / epic find / CRAFTER OF THE WEEK / ")
-    and ef.paper.meta.mid:GetText() == "Sunday, November 22 · Week 47", "English: " .. english .. " · " .. ef.paper.meta.mid:GetText())
+    and ef.paper.meta.date:GetText() == "Sunday, November 22 · Week 47", "English: " .. english .. " · " .. ef.paper.meta.date:GetText())
   check(#c.errors == 0 and #en.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or en.errors[1]) .. ")")
 end
 
@@ -264,9 +264,9 @@ Kit.section("Window: a Sunday after a week with nothing to count keeps the norma
 do
   local c, f, paper = Paper({ E("mount", "Hanne Moosgrund", At(18, 12), { lvl = 40 }),
     E("rep", "Mira Sturmfeder", At(22, 11), { st = 8, fac = "Argentumdämmerung", lvl = 60 }) })
-  check(paper.meta.mid:GetText() == "Sonntag, 22. November" and not paper.week.box:IsShown() and not paper.sideRule:IsShown(),
-    "Sunday's paper has no review column, and no empty In Kürze column either (" .. paper.meta.mid:GetText() .. ")")
-  check(paper.meta.mid:GetText() == "Sonntag, 22. November", "and the top line names just the date (" .. paper.meta.mid:GetText() .. ")")
+  check(paper.meta.date:GetText() == "Sonntag, 22. November" and not paper.week.box:IsShown() and not paper.sideRule:IsShown(),
+    "Sunday's paper has no review column, and no empty In Kürze column either (" .. paper.meta.date:GetText() .. ")")
+  check(paper.meta.date:GetText() == "Sonntag, 22. November", "and the top line names just the date (" .. paper.meta.date:GetText() .. ")")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
@@ -314,7 +314,7 @@ Kit.section("Window: the Sunday edition leads with the week's biggest stories, I
 do
   local c, f, paper = Paper(BIG_FRIDAY)
   local issue = paper.issue
-  check(paper.meta.mid:GetText() == "Sonntag, 22. November · KW 47" and issue.lead.id == ALEX_FIRST.id
+  check(paper.meta.date:GetText() == "Sonntag, 22. November · KW 47" and issue.lead.id == ALEX_FIRST.id
     and paper.lead.head:GetText():find("Alex Morgenrot", 1, true),
     "Friday's first in the guild at 60 is the Sunday lead (" .. paper.lead.head:GetText() .. ")")
   check(issue.second.kind == "epic" and paper.second.head:GetText():find("Rika Steinbeck", 1, true),
@@ -326,7 +326,7 @@ do
   table.sort(sunday)
   check(BriefIds(issue) == table.concat(sunday, " "), "In Kürze holds only Sunday's lines (" .. BriefIds(issue) .. ")")
   f.prev:GetScript("OnClick")(f.prev)
-  check(paper.meta.mid:GetText() == "Samstag, 21. November" and paper.issue.lead.kind == "duel" and paper.issue.second == nil,
+  check(paper.meta.date:GetText() == "Samstag, 21. November" and paper.issue.lead.kind == "duel" and paper.issue.second == nil,
     "Saturday's issue is still Saturday's own: the duel, nothing else (" .. paper.lead.head:GetText() .. ")")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
@@ -419,7 +419,7 @@ do
   check(paper.issue.lead.kind == "levelmax" and Saying(paper.issue, { "heute" }) == nil,
     "the Sunday lead is Friday's level 60 and says no 'heute' (" .. tostring(Saying(paper.issue, { "heute" })) .. ")")
   f.prev:GetScript("OnClick")(f.prev)
-  check(paper.meta.mid:GetText() == "Freitag, 20. November"
+  check(paper.meta.date:GetText() == "Freitag, 20. November"
     and paper.issue.lead.dek == "Gleich zwei aus der Gilde erreichten heute die Höchststufe.",
     "Friday's own issue keeps its words (" .. tostring(paper.issue.lead.dek) .. ")")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")

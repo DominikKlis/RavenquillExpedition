@@ -412,15 +412,14 @@ end
 
 local function MetaRow(paper)
   local meta = paper.meta
-  local l, m, r, page = R(meta.left), R(meta.mid), R(meta.right), R(paper)
-  local gapL, gapR = m.left - l.right, r.left - m.right
-  return Near(l.top, m.top) and Near(m.top, r.top) and Near(l.left - page.left, SPEC.side)
-    and Near(page.right - r.right, SPEC.side) and gapL > 12 and Near(gapL, gapR)
+  local d, n, page = R(meta.date), R(meta.number), R(paper)
+  return meta.left == nil and meta.mid == nil and Near(d.top, n.top) and Near(d.left - page.left, SPEC.side)
+    and Near(page.right - n.right, SPEC.side) and n.left - d.right > 12
 end
 
 local function MetaRules(paper, ink, rule)
   local meta, mast = paper.meta, R(paper.masthead.texture)
-  local top, bottom, text = R(meta.top), R(meta.bottom), R(meta.left)
+  local top, bottom, text = R(meta.top), R(meta.bottom), R(meta.date)
   return top.height == 2 and Same(meta.top._color, ink) and bottom.height == 1 and Same(meta.bottom._color, rule)
     and top.top <= mast.bottom and top.bottom >= text.top and bottom.top <= text.bottom and Near(top.width, 900 - 2 * SPEC.side)
     and Near(bottom.width, top.width)
@@ -441,11 +440,11 @@ do
     and mast.height == SPEC.mastH and Near((mast.left + mast.right) / 2, R(paper).left + 450),
     ("the masthead is the texture, %dx%d px, centred on the sheet"):format(mast.width, mast.height))
   local meta = paper.meta
-  check(meta.left:GetText() == "Gildenblatt der Ravenquill Expedition" and meta.mid:GetText() == "Freitag, 20. November"
-    and meta.right:GetText() == "Nr. 1 · 1 Kupfer", "the meta line: paper's name, weekday and date, number and price")
-  check(MetaRow(paper), "its three parts share one row: name flush left, number and price flush right, the date spaced between")
+  check(meta.date:GetText() == "Freitag, 20. November" and meta.number:GetText() == "Nr. 1 · 1 Kupfer",
+    "the meta line: weekday and date, number and price; no subtitle")
+  check(MetaRow(paper), "both share one row: the date flush left, number and price flush right")
   check(MetaRules(paper, H.INK, H.RULE), "a 2 px ink rule runs above the line, a 1 px rule under it, across the content width")
-  check(meta.left._fontSize == 13 and Same(meta.left._ink, H.INK_SOFT) and Same(meta.right._ink, H.INK_SOFT),
+  check(meta.date._fontSize == 13 and Same(meta.date._ink, H.INK_SOFT) and Same(meta.number._ink, H.INK_SOFT),
     "the meta line is set at 13 px in the soft ink")
   check(paper.ears == nil and paper.mastRules == nil and paper.lead.cap == nil and paper.brief.dots == nil
     and H.DROP_CAPS == nil and H.DOTTED == nil and H.IN_BRIEF_ART == nil, "no ears, no double rules, no drop cap, no dotted rules")
@@ -453,8 +452,8 @@ do
   check(art == nil, "no region draws the old drop cap, dotted rule or heading art (" .. tostring(art) .. ")")
   local en = Busy("Mira Sturmfeder", "enUS")
   local ep = en.env.RavenquillExpeditionHighlightsFrame.paper
-  check(ep.meta.left:GetText() == "Guild paper of the Ravenquill Expedition" and ep.meta.mid:GetText() == "Friday, November 20"
-    and ep.meta.right:GetText() == "No. 1 · 1 copper" and MetaRow(ep), "the English meta line")
+  check(ep.meta.date:GetText() == "Friday, November 20"
+    and ep.meta.number:GetText() == "No. 1 · 1 copper" and MetaRow(ep), "the English meta line")
   check(ep.brief.title:GetText() == "In brief" and paper.brief.title:GetText() == "In Kürze", "each language's In Kürze heading")
   check(#c.errors == 0 and #en.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or en.errors[1]) .. ")")
 end
@@ -542,7 +541,7 @@ do
     "times are 12 px, item texts 14 px")
   check(Morpheus(H, { lead.head, paper.second.head, paper.third.head, paper.brief.title, paper.masthead.text }),
     "headlines and the In Kürze heading ask for Morpheus")
-  check(Body(H, { lead.text, lead.dek, lead.kicker, paper.second.body, item.text, item.time, paper.meta.left }),
+  check(Body(H, { lead.text, lead.dek, lead.kicker, paper.second.body, item.text, item.time, paper.meta.date }),
     "body, dek, kickers, brief and meta use the UI font")
   local twice = nil
   for _, it in ipairs(paper.brief.items) do
@@ -706,10 +705,10 @@ do
   f.prev:GetScript("OnLeave")(f.prev)
   check(not f.prev.underline:IsShown() and not Darker(f.prev.label._ink, idle), "leaving it gives back the plain ink")
   Click(f.prev)
-  check(f.paper.meta.mid:GetText() == "Mittwoch, 18. November" and Live(f.next) and not f.prev:IsEnabled()
+  check(f.paper.meta.date:GetText() == "Mittwoch, 18. November" and Live(f.next) and not f.prev:IsEnabled()
     and Darker(f.next.label._ink, f.prev.label._ink) and Spread(f), "the links page back an issue, and the greyed one follows")
   Click(f.next)
-  check(f.paper.meta.mid:GetText() == "Freitag, 20. November", "and forward again")
+  check(f.paper.meta.date:GetText() == "Freitag, 20. November", "and forward again")
   check(f.msg == nil and f.logPanel == nil, "the sheet holds the newspaper only: no log and no dark log panel")
   Click(close)
   check(not f:IsShown(), "the × closes the sheet")
