@@ -276,7 +276,10 @@ function H:Send(e)
   end })
 end
 
-local function Waiting(self, id, o) return inflight[id] or (o.after ~= nil and self.cdb.outbox[o.after] ~= nil) end
+local function Waiting(self, id, o)
+  local before = o.after and self.cdb.outbox[o.after]
+  return inflight[id] or (type(before) == "table" and not before.hold)
+end
 
 local function CollectDue(self, now, gkey)
   local due, pending = {}, false

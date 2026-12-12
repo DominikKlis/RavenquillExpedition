@@ -848,6 +848,25 @@ do
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 
+section("Outbox: a first run waits for its group report, but not for one held after failed sends")
+do
+  local w = World()
+  w.join("Lyra Distelbach")
+  local ole, hanne = w.join("Ole Fichtental"), w.join("Hanne Moosgrund")
+  w.start()
+  local party = { ole, hanne }
+  w.group(party)
+  w.go(party, SCHOLOMANCE)
+  w.kill(party, 2801, "Dunkelmeister Gandling")
+  for _, c in ipairs(party) do
+    for _, o in pairs(c.H.cdb.outbox) do if o.grp then o.hold = true end end
+  end
+  w.settle(600)
+  check(Sent(w, "o") == 0 and Sent(w, "d") == 2,
+    "both first runs go out although the group reports are held (" .. Sent(w, "o") .. " o, " .. Sent(w, "d") .. " d)")
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
 local MONASTERY = { name = "Scharlachrotes Kloster", itype = "party", id = 189 }
 
 section("Winged dungeons: after a wing's last boss, the next wing is a run of its own")
