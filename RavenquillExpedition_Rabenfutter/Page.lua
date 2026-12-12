@@ -3,10 +3,10 @@ local K, L = ns.K, ns.L
 local GS = RavenquillExpedition
 local SafeCall = GS.SafeCall
 
-local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 28, HEAD_H = 28, BOTTOM_ROW = 30, PLAIN_TABS_ROOM = 30 }
+local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 24, HEAD_H = 20, BOTTOM_ROW = 30, PLAIN_TABS_ROOM = 30 }
 K.PageView = Page
-Page.COLUMNS = { { "COL_NAME", 8, 100 }, { "COL_LEVEL", 112, 26 }, { "COL_WHO", 142, 92 }, { "COL_WHERE", 238, 92 },
-  { "COL_KILLS", 334, 34 }, { "COL_NOTE", 372, 106 }, { "COL_BY", 482, 66 }, { "COL_WHEN", 552, 54 } }
+Page.COLUMNS = { { "COL_NAME", 8, 96 }, { "COL_LEVEL", 108, 22 }, { "COL_WHO", 134, 80 }, { "COL_WHERE", 218, 80 },
+  { "COL_KILLS", 302, 34 }, { "COL_NOTE", 340, 106 }, { "COL_BY", 450, 90 }, { "COL_WHEN", 544, 62 } }
 
 function Page.Ago(t)
   local age = math.max(0, GS:Now() - (tonumber(t) or 0))
@@ -194,39 +194,35 @@ function Page.BuildInfo(parent)
   return info
 end
 
-local COLUMN_TABS = "Interface\\FriendsFrame\\WhoFrame-ColumnTabs"
-local TAB_HIGHLIGHT = "Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight"
+local GOLD, WHITE = { 1, 0.82, 0 }, { 1, 1, 1 }
 
-local function TabPiece(button, left, right, width)
-  local piece = button:CreateTexture(nil, "BACKGROUND")
-  piece:SetTexture(COLUMN_TABS)
-  piece:SetTexCoord(left, right, 0, 0.75)
-  piece:SetSize(width, Page.HEAD_H)
-  return piece
-end
+local function Tint(button, color) button.Text:SetTextColor(color[1], color[2], color[3]) end
 
 local function HeaderButton(head, col)
   local button = CreateFrame("Button", nil, head)
-  button:SetSize(col[3] + 8, Page.HEAD_H)
-  button:SetPoint("TOPLEFT", col[2] - 8, 0)
-  local left = TabPiece(button, 0, 0.078125, 5)
-  left:SetPoint("TOPLEFT")
-  local middle = TabPiece(button, 0.078125, 0.90625, col[3] - 1)
-  middle:SetPoint("LEFT", left, "RIGHT")
-  local right = TabPiece(button, 0.90625, 0.96875, 4)
-  right:SetPoint("LEFT", middle, "RIGHT")
-  local glow = button:CreateTexture(nil, "HIGHLIGHT")
-  glow:SetTexture(TAB_HIGHLIGHT)
-  glow:SetBlendMode("ADD")
-  glow:SetPoint("TOPLEFT", left, "TOPLEFT", -2, 5)
-  glow:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 2, -7)
-  button.Text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  button.Text:SetPoint("LEFT", 8, 0)
-  button.Text:SetPoint("RIGHT", -2, 0)
+  button:SetSize(col[3], Page.HEAD_H)
+  button:SetPoint("TOPLEFT", col[2], 0)
+  button.Text = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  button.Text:SetPoint("LEFT")
   button.Text:SetJustifyH("LEFT")
   if button.Text.SetWordWrap then button.Text:SetWordWrap(false) end
   button.Text:SetText(L[col[1]])
+  Tint(button, GOLD)
+  button.Arrow = button:CreateTexture(nil, "OVERLAY")
+  button.Arrow:SetAtlas("auctionhouse-ui-sortarrow", true)
+  button.Arrow:SetPoint("LEFT", button.Text, "RIGHT", 3, 0)
+  button.Arrow:Hide()
+  button:SetScript("OnEnter", function(self) Tint(self, WHITE) end)
+  button:SetScript("OnLeave", function(self) Tint(self, GOLD) end)
   return button
+end
+
+function Page.ShowSortArrow(head, sort)
+  for column, button in pairs(head.buttons) do
+    local on = column == sort.column
+    button.Arrow:SetShown(on)
+    if on then SafeCall(button.Arrow.SetRotation, button.Arrow, sort.desc and 0 or math.pi) end
+  end
 end
 
 Page.SORT = {
@@ -404,7 +400,10 @@ function K:RenderPage()
   page.add:SetShown(current.key == "list")
   if current.info then return page.note:SetText("") end
   local rows = current.rows()
-  if current.sortable then rows = Page.Sorted(rows, page.sort) end
+  if current.sortable then
+    rows = Page.Sorted(rows, page.sort)
+    Page.ShowSortArrow(page.heads[current.key], page.sort)
+  end
   page[current.key]:SetData(rows)
   page.note:SetText(L[rows[1] and current.hint or current.empty])
 end

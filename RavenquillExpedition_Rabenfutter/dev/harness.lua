@@ -937,7 +937,7 @@ if okBuild and parent.list then
     "the lists fill the page down to the hint and the add button")
   parent:SetHeight(560)
   parent:GetScript("OnSizeChanged")(parent)
-  check(parent.list.viewH == 22 * 22, "and grow with it")
+  check(parent.list.viewH == 23 * 22, "and grow with it")
   ka.page = parent
 else
   Kit.skip("page", "the testkit frames can't build the scroll list")
@@ -1393,14 +1393,28 @@ if okBuild and parent.list then
   local function Click(column) heads[column]:GetScript("OnClick")(heads[column]) end
   check(heads.COL_KILLS and heads.COL_KILLS.Text:GetText() == "Kills" and heads.COL_NAME.Text:GetText() == "Name",
     "the list has a Kills column and a header button per column")
-  check(parent.heads.hunters.buttons.COL_NAME and parent.heads.hunters.buttons.COL_NAME:GetScript("OnClick") == nil,
-    "the hunters' ranking keeps its order: its headers don't sort")
+  local function Arrows()
+    local sorted = {}
+    for column, button in pairs(heads) do if button.Arrow:IsShown() then sorted[#sorted + 1] = column end end
+    return table.concat(sorted, " ")
+  end
+  check(Arrows() == "COL_WHEN" and heads.COL_WHEN.Arrow._atlas == "auctionhouse-ui-sortarrow",
+    "the Auction House sort arrow marks the sorted column, When as the list opens (" .. Arrows() .. ")")
+  local r, g, bl = heads.COL_NAME.Text:GetTextColor()
+  heads.COL_NAME:GetScript("OnEnter")(heads.COL_NAME)
+  local hr, hg, hb = heads.COL_NAME.Text:GetTextColor()
+  heads.COL_NAME:GetScript("OnLeave")(heads.COL_NAME)
+  check(r == 1 and g == 0.82 and bl == 0 and hr == 1 and hg == 1 and hb == 1,
+    "headers are gold like Blizzard's list headers and turn white under the mouse")
   local soundsBeforeSort = #a.sounds
   Click("COL_NAME")
   check(Ordered(parent.list.data, function(e) return e.key:lower() end, false) and #a.sounds == soundsBeforeSort + 1,
     "a click on Name sorts A to Z, with Blizzard's click sound")
+  local upRotation = heads.COL_NAME.Arrow._rotation
+  check(Arrows() == "COL_NAME" and upRotation == math.pi, "the arrow moves to Name and points up for A to Z")
   Click("COL_NAME")
-  check(Ordered(parent.list.data, function(e) return e.key:lower() end, true), "a second click sorts Z to A")
+  check(Ordered(parent.list.data, function(e) return e.key:lower() end, true) and heads.COL_NAME.Arrow._rotation == 0,
+    "a second click sorts Z to A, the arrow pointing down")
   Click("COL_KILLS")
   check(parent.list.data[1].key == "Many Deaths" and Ordered(parent.list.data, function(e) return e.kills end, true),
     "Kills sorts the most killed first")

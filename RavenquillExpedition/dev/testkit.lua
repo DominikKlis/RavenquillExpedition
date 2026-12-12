@@ -184,6 +184,13 @@ function FrameMethods.SetText(s, v) s._text = v end
 function FrameMethods.SetAlpha(s, v) s._alpha = v end
 function FrameMethods.GetAlpha(s) return s._alpha or 1 end
 function FrameMethods.GetText(s) return s._text end
+function FrameMethods.SetAtlas(s, atlas) s._atlas = atlas end
+function FrameMethods.SetRotation(s, radians) s._rotation = radians end
+function FrameMethods.SetTextColor(s, r, g, b) s._color = { r, g, b } end
+function FrameMethods.GetTextColor(s)
+  local c = s._color or { 1, 1, 1 }
+  return c[1], c[2], c[3]
+end
 function FrameMethods.GetStringHeight(s) return s._text and 12 or 0 end
 function FrameMethods.SetChecked(s, v) s._checked = v and true or false end
 function FrameMethods.GetChecked(s) return s._checked end
