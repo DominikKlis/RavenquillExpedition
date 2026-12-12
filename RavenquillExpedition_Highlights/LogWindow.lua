@@ -104,18 +104,13 @@ do
     return ok and GS.Plain(id) ~= nil
   end
 
-  local function CropAtlas(tex, info, crop)
-    local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-    if not (crop and l and r and t and b) then return end
-    tex:SetTexCoord(l + (r - l) * crop[1], l + (r - l) * crop[2], t + (b - t) * crop[3], t + (b - t) * crop[4])
-  end
-
-  local function ApplyAtlasParchment(tex)
-    local atlas = H.PARCHMENT_ATLAS
-    local info = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
-    if type(info) ~= "table" or not GS.SetAtlas(tex, atlas) then return false end
-    CropAtlas(tex, info, H.PARCHMENT_ATLAS_CROP)
-    return true
+  function H.PreloadParchment()
+    if H.parchmentPreload or not (UIParent and UIParent.CreateTexture) then return end
+    local tex = UIParent:CreateTexture(nil, "BACKGROUND")
+    tex:SetSize(1, 1)
+    tex:SetPoint("BOTTOMLEFT", UIParent, "TOPRIGHT")
+    GS.SetAtlas(tex, H.PARCHMENT_ATLAS)
+    H.parchmentPreload = tex
   end
 
   local function ApplyFileParchment(tex)
@@ -129,16 +124,22 @@ do
     local base = paper:CreateTexture(nil, "BACKGROUND", nil, -8)
     base:SetAllPoints()
     base:SetColorTexture(H.PAPER[1], H.PAPER[2], H.PAPER[3], 1)
-    local grain = paper:CreateTexture(nil, "BACKGROUND", nil, -7)
-    grain:SetAllPoints()
-    local loaded = ApplyAtlasParchment(grain) or ApplyFileParchment(grain)
-    grain:SetShown(loaded)
+    local pieces = GS.SliceAtlas(paper, H.PARCHMENT_ATLAS, H.PARCHMENT_SLICE, "BACKGROUND", -7)
+    local grain = pieces and pieces[5] or paper:CreateTexture(nil, "BACKGROUND", nil, -7)
+    local loaded = pieces ~= nil
+    if not loaded then
+      grain:SetAllPoints()
+      loaded = ApplyFileParchment(grain)
+      grain:SetShown(loaded)
+    end
+    base:SetShown(not pieces)
     local vignette = paper:CreateTexture(nil, "BACKGROUND", nil, -6)
     vignette:SetAllPoints()
-    local vigLoaded = vignette:SetTexture(H.VIGNETTE) ~= false
+    local vigLoaded = not pieces and vignette:SetTexture(H.VIGNETTE) ~= false
     if vigLoaded then vignette:SetAlpha(VIGNETTE_ALPHA) end
     vignette:SetShown(vigLoaded)
-    paper.parchment = { base = base, texture = grain, vignette = vignette, source = loaded and "texture" or "color" }
+    paper.parchment = { base = base, texture = grain, pieces = pieces, vignette = vignette, torn = pieces ~= nil,
+      source = loaded and "texture" or "color" }
   end
 end
 
@@ -214,8 +215,8 @@ local function Chrome(f)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  Shadow(f)
   H.PaperSheet(f)
+  if not f.parchment.torn then Shadow(f) end
   tinsert(UISpecialFrames, "RavenquillExpeditionHighlightsFrame")
 end
 
@@ -236,7 +237,7 @@ end
 
 local function CloseMark(f)
   local close = H.InkButton(f.inkLayer, "×", 22)
-  close:SetPoint("TOPRIGHT", -12, -6)
+  close:SetPoint("TOPRIGHT", -20, -12)
   close:SetScript("OnClick", function() f:Hide() end)
   f.close = close
 end

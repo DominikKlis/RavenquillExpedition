@@ -673,8 +673,8 @@ local function CheckNewspaper(t, H)
   if not paper then return end
   local m, p = paper.masthead, paper.parchment
   t:ok(m.loaded, ("masthead texture loaded (SetTexture returned %s; %s)"):format(tostring(m.result), TextureFacts(m.texture)))
-  t:ok(p.source == "texture", ("parchment texture loaded: %s (%s; %s)"):format(p.source, H.PARCHMENT, TextureFacts(p.texture)))
-  t:ok(p.vignette:IsShown(), ("vignette loaded (%s)"):format(TextureFacts(p.vignette)))
+  t:ok(p.torn and #p.pieces == 9, ("torn parchment sliced from %s (%s)"):format(H.PARCHMENT_ATLAS, TextureFacts(p.texture)))
+  t:ok(not p.base:IsShown() and not p.vignette:IsShown(), "no square paper base or vignette behind the torn edges")
   local font = paper.lead.head:GetFont()
   t:ok(type(font) == "string" and font:upper():find("MORPHEUS", 1, true) ~= nil, "headline font: " .. tostring(font))
   local off = Dev.TextOutside(paper)

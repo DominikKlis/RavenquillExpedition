@@ -6,13 +6,14 @@ local check = Kit.check
 local SPEC = { side = 34, mainW = 560, col = 269, gap = 22, sideW = 250, sidePad = 18, icon = 110, colGap = 18, mastW = 232,
   mastH = 58, small = 0.75 }
 
-local ATLAS_UV = { leftTexCoord = 0, rightTexCoord = 0.791, topTexCoord = 0, bottomTexCoord = 0.666 }
+local CARD = { file = 4242, width = 515, height = 438, leftTexCoord = 257 / 1024, rightTexCoord = 772 / 1024,
+  topTexCoord = 152 / 1024, bottomTexCoord = 590 / 1024 }
 
 local function LayoutClient(name, locale, extra)
   return NK.Client(name, locale, function(env, c)
     Layout.Install(c)
     Layout.Pin(env.UIParent, 0, 0, 1920, 1080)
-    env.C_Texture = { GetAtlasInfo = function(a) if a == "spellbook-Page-Left-C60-2x" then return ATLAS_UV end end }
+    env.C_Texture = { GetAtlasInfo = function(a) if a == "ui-frame-neutral-cardparchmentwider" then return CARD end end }
     c.frameMethods.SetAtlas = function(s, a) s._atlas, s._file, s._color = a, nil, nil; return true end
     c.frameMethods.SetDesaturated = function(s, on) s._desaturated = on end
     c.frameMethods.SetVertexColor = function(s, r, g, b) s._tint = { r, g, b } end
@@ -80,10 +81,6 @@ local function TextsOff(c, paper, rect)
   return off
 end
 
-local function AtlasGrain(c, owner, atlas)
-  for _, t in ipairs(PaperTextures(c, owner)) do if t._atlas == atlas then return t end end
-end
-
 local function ShadowSides(c, f)
   local fr, sides = R(f), {}
   for _, r in ipairs(c.regions) do
@@ -98,42 +95,45 @@ local function ShadowSides(c, f)
   return sides.left and sides.right and sides.top and sides.bottom
 end
 
-Kit.section("Paper: Blizzard's -c60 spellbook parchment fills the sheet over the paper base with a soft vignette")
+local function Near1(a, b) return math.abs(a - b) < 1e-9 end
+
+Kit.section("Paper: Blizzard's torn card parchment, sliced so its ragged edges keep their size, with nothing square behind it")
 do
   local c, f, paper = Busy()
-  local base, rect = OpaqueBase(c, f)
-  check(base ~= nil and Same(base._color, c.H.PAPER), "the sheet has an opaque paper-coloured base covering the whole page")
-  local texts = Layout.Texts(c, paper)
-  local off = base and TextsOff(c, paper, rect) or { "no base" }
-  check(#texts >= 16 and #off == 0, "all " .. #texts .. " text regions sit on that base (" .. (off[1] or "none off") .. ")")
-  local grain = AtlasGrain(c, f, c.H.PARCHMENT_ATLAS)
-  local tc = grain and grain._tc
-  check(grain ~= nil and grain._sublevel > base._sublevel and tc and tc[1] > 0 and tc[2] < ATLAS_UV.rightTexCoord
-    and tc[3] > 0.05 and tc[4] < ATLAS_UV.bottomTexCoord,
-    "the parchment uses Blizzard's -c60 spellbook atlas cropped inside its clean middle, drawn over the base")
-  local vignette = Grain(c, f, c.H.VIGNETTE)
-  check(vignette ~= nil and vignette._sublevel > grain._sublevel and (vignette._alpha or 1) < 1
-    and Layout.Inside(R(vignette), R(f)) and Layout.Inside(R(f), R(vignette))
-    and paper.parchment == f.parchment and #PaperTextures(c, paper) == 0,
-    "a soft vignette lies over the parchment, and the paper reuses the frame's sheet with no duplicate background")
+  local pieces = {}
+  for _, t in ipairs(PaperTextures(c, f)) do if t._file == CARD.file then pieces[#pieces + 1] = t end end
+  local fr = R(f)
+  local corner, far, middle = pieces[1] and R(pieces[1]), pieces[9] and R(pieces[9]), pieces[5] and R(pieces[5])
+  check(#pieces == 9 and paper.parchment.torn and paper.parchment.source == "texture",
+    "the sheet is the neutral card parchment cut into nine pieces")
+  check(corner and Near(corner.width, 70) and Near(corner.height, 70) and Near(corner.left, fr.left) and Near(corner.top, fr.top)
+    and Near(far.right, fr.right) and Near(far.bottom, fr.bottom) and Near(middle.width, fr.width - 140),
+    "the 70 px torn corners stay their size, only the middle stretches to the window")
+  local tc = pieces[1] and pieces[1]._tc
+  check(tc and Near1(tc[1], CARD.leftTexCoord) and Near1(tc[2], CARD.leftTexCoord + 70 / 1024)
+    and Near1(tc[3], CARD.topTexCoord) and Near1(tc[4], CARD.topTexCoord + 70 / 1024),
+    "the corner piece shows the atlas corner pixel for pixel")
+  check(OpaqueBase(c, f) == nil and not Grain(c, f, c.H.VIGNETTE) and not ShadowSides(c, f),
+    "no square paper base, vignette or shadow shows around the torn edges, so nothing flashes before the art streams in")
+  check(paper.parchment == f.parchment and #PaperTextures(c, paper) == 0, "the paper reuses the frame's sheet")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
-Kit.section("Paper: without the -c60 atlas it falls back to QuestBG, and without either to the paper-coloured base")
+Kit.section("Paper: without the card atlas it falls back to QuestBG, and without either to the paper-coloured base")
 do
   local c, f, paper = Busy("Tamo Eichengrund", "deDE", function(env)
     env.C_Texture = { GetAtlasInfo = function() return nil end }
   end)
   local grain = Grain(c, f, c.H.PARCHMENT)
   check(grain ~= nil and paper.parchment.source == "texture" and paper.parchment.vignette:IsShown(),
-    "without the -c60 atlas the sheet falls back to Blizzard's QuestBG texture with the vignette shown")
+    "without the card atlas the sheet falls back to Blizzard's QuestBG texture with the vignette shown")
   local plain, pf, ppaper = Busy("Tamo Eichengrund", "deDE", function(env)
     env.C_Texture = { GetAtlasInfo = function() return nil end }
     env.GetFileIDFromPath = function() return nil end
   end)
   local base, rect = OpaqueBase(plain, pf)
   check(base ~= nil and #TextsOff(plain, ppaper, rect) == 0 and not Grain(plain, pf, plain.H.PARCHMENT)
-    and not AtlasGrain(plain, pf, plain.H.PARCHMENT_ATLAS),
+    and not Grain(plain, pf, CARD.file),
     "without either parchment source the plain paper base covers all texts, no grain")
   check(ppaper.parchment.source == "color" and ppaper.parchment.vignette:IsShown(),
     "the smoke test sees the colour source and the vignette stays shown")
@@ -612,7 +612,7 @@ end
 
 local function Live(b) return b:IsEnabled() and not b.underline:IsShown() end
 
-Kit.section("Window: a frameless sheet of paper with a soft shadow, an inked close mark and an inked footer")
+Kit.section("Window: a frameless sheet of torn paper, an inked close mark and an inked footer")
 do
   local c, templates = InkClient()
   Heard(c, BUSY_DAY)
@@ -622,17 +622,18 @@ do
   local fr, pr = R(f), R(f.paper)
   check(templates[f] == false and not rawget(f, "NineSlice") and not rawget(f, "CloseButton") and not rawget(f, "portrait"),
     "the window is a plain frame: no template, no portrait, no title bar")
-  check(OpaqueBase(c, f) ~= nil and pr.left == fr.left and pr.right == fr.right and pr.top == fr.top and pr.bottom == fr.bottom,
-    "the whole window is paper: its own paper base and the newspaper cover it edge to edge")
-  check(ShadowSides(c, f), "translucent black shadow strips lie outside the sheet on all four sides")
+  check(#f.parchment.pieces == 9 and pr.left == fr.left and pr.right == fr.right and pr.top == fr.top and pr.bottom == fr.bottom,
+    "the whole window is paper: the torn parchment and the newspaper cover it edge to edge")
+  check(not ShadowSides(c, f), "no square shadow strips around the torn edges")
   local inUI = false
   for _, name in ipairs(c.env.UISpecialFrames) do inUI = inUI or name == "RavenquillExpeditionHighlightsFrame" end
   check(inUI and rawget(f, "_scripts").OnDragStart ~= nil, "Esc closes the sheet and it can be dragged")
   local close = f.close
   local cr = R(close)
   check(close:GetText() == "×" and templates[close] == false and cr.right <= fr.right and cr.top <= fr.top
-    and cr.left > fr.left + fr.width * 0.9 and cr.bottom > fr.top - 40 and not close.underline:IsShown()
-    and close.label._fontSize == 22, "a 22 px inked × sits at the paper's top right, not underlined")
+    and cr.left > fr.left + fr.width * 0.9 and cr.top <= fr.top - 12 and cr.right <= fr.right - 20 and cr.bottom > fr.top - 46
+    and not close.underline:IsShown()
+    and close.label._fontSize == 22, "a 22 px inked × sits at the paper's top right inside the torn edge, not underlined")
   check(cr.bottom > R(f.paper.meta.top).top, "the × keeps clear of the meta line")
   local off = Offenders(c, f.paper)
   local lowest = Bottom(c, f.paper)
