@@ -410,19 +410,10 @@ local function Bottom(c, paper)
   return low
 end
 
-local function MetaRow(paper)
-  local meta = paper.meta
-  local d, n, page = R(meta.date), R(meta.number), R(paper)
-  return meta.left == nil and meta.mid == nil and Near(d.top, n.top) and Near(d.left - page.left, SPEC.side)
-    and Near(page.right - n.right, SPEC.side) and n.left - d.right > 12
-end
-
-local function MetaRules(paper, ink, rule)
-  local meta, mast = paper.meta, R(paper.masthead.texture)
-  local top, bottom, text = R(meta.top), R(meta.bottom), R(meta.date)
-  return top.height == 2 and Same(meta.top._color, ink) and bottom.height == 1 and Same(meta.bottom._color, rule)
-    and top.top <= mast.bottom and top.bottom >= text.top and bottom.top <= text.bottom and Near(top.width, 900 - 2 * SPEC.side)
-    and Near(bottom.width, top.width)
+local function HeadRule(paper, ink)
+  local rule, mast = R(paper.headRule), R(paper.masthead.texture)
+  return paper.meta == nil and rule.height == 2 and Same(paper.headRule._color, ink) and rule.top <= mast.bottom
+    and Near(rule.width, 900 - 2 * SPEC.side)
 end
 
 local function UsesArt(c, pattern)
@@ -431,7 +422,7 @@ local function UsesArt(c, pattern)
   end
 end
 
-Kit.section("Masthead: Rabenblatt centred, then one meta line between a 2 px ink rule and a 1 px rule")
+Kit.section("Masthead: Rabenblatt centred over one 2 px ink rule, no line of small print under it")
 do
   local c, _, paper = Busy()
   local H = c.H
@@ -439,21 +430,15 @@ do
   check(paper.masthead.texture._file == H.MASTHEAD and not paper.masthead.text:IsShown() and mast.width == SPEC.mastW
     and mast.height == SPEC.mastH and Near((mast.left + mast.right) / 2, R(paper).left + 450),
     ("the masthead is the texture, %dx%d px, centred on the sheet"):format(mast.width, mast.height))
-  local meta = paper.meta
-  check(meta.date:GetText() == "Freitag, 20. November" and meta.number:GetText() == "Nr. 1 · 1 Kupfer",
-    "the meta line: weekday and date, number and price; no subtitle")
-  check(MetaRow(paper), "both share one row: the date flush left, number and price flush right")
-  check(MetaRules(paper, H.INK, H.RULE), "a 2 px ink rule runs above the line, a 1 px rule under it, across the content width")
-  check(meta.date._fontSize == 13 and Same(meta.date._ink, H.INK_SOFT) and Same(meta.number._ink, H.INK_SOFT),
-    "the meta line is set at 13 px in the soft ink")
+  check(HeadRule(paper, H.INK), "a 2 px ink rule runs under the masthead across the content width, with no subtitle, date or price")
   check(paper.ears == nil and paper.mastRules == nil and paper.lead.cap == nil and paper.brief.dots == nil
     and H.DROP_CAPS == nil and H.DOTTED == nil and H.IN_BRIEF_ART == nil, "no ears, no double rules, no drop cap, no dotted rules")
   local art = UsesArt(c, "dropcaps") or UsesArt(c, "dotted") or UsesArt(c, "inbrief")
   check(art == nil, "no region draws the old drop cap, dotted rule or heading art (" .. tostring(art) .. ")")
   local en = Busy("Mira Sturmfeder", "enUS")
   local ep = en.env.RavenquillExpeditionHighlightsFrame.paper
-  check(ep.meta.date:GetText() == "Friday, November 20"
-    and ep.meta.number:GetText() == "No. 1 · 1 copper" and MetaRow(ep), "the English meta line")
+  local ef = en.env.RavenquillExpeditionHighlightsFrame
+  check(ef.dateLabel:GetText() == "Friday, November 20" and HeadRule(ep, H.INK), "the English footer date")
   check(ep.brief.title:GetText() == "In brief" and paper.brief.title:GetText() == "In Kürze", "each language's In Kürze heading")
   check(#c.errors == 0 and #en.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or en.errors[1]) .. ")")
 end
@@ -541,8 +526,8 @@ do
     "times are 12 px, item texts 14 px")
   check(Morpheus(H, { lead.head, paper.second.head, paper.third.head, paper.brief.title, paper.masthead.text }),
     "headlines and the In Kürze heading ask for Morpheus")
-  check(Body(H, { lead.text, lead.dek, lead.kicker, paper.second.body, item.text, item.time, paper.meta.date }),
-    "body, dek, kickers, brief and meta use the UI font")
+  check(Body(H, { lead.text, lead.dek, lead.kicker, paper.second.body, item.text, item.time }),
+    "body, dek, kickers and brief use the UI font")
   local twice = nil
   for _, it in ipairs(paper.brief.items) do
     if it.text:IsShown() and it.text:GetText():find(paper.third.head:GetText(), 1, true) then twice = it.text:GetText() end
@@ -629,7 +614,7 @@ do
     ("there every size shrinks by one factor: headline and body %.1f/%.2f px, a %.1f px picture"):format(low.head._fontSize,
       low.text._fontSize, R(low.photo.frame).width))
   check(Beside(low, s) and SidebarRight(sf.paper) and SideBySide(sf.paper) and TimeAbove(sf.paper, small.H)
-    and Near(R(sf.paper).right - R(sf.paper.sideRule).left, SPEC.side + SPEC.sideW * s) and MetaRow(sf.paper),
+    and Near(R(sf.paper).right - R(sf.paper.sideRule).left, SPEC.side + SPEC.sideW * s) and HeadRule(sf.paper, small.H.INK),
     "and the same grid inside the same 34 px margins: the fixed parts scaled, the story columns share the rest")
   check(#c.errors == 0 and #small.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or small.errors[1]) .. ")")
 end
@@ -685,7 +670,7 @@ do
     and cr.left > fr.left + fr.width * 0.9 and cr.top <= fr.top - 12 and cr.right <= fr.right - 20 and cr.bottom > fr.top - 46
     and not close.underline:IsShown()
     and close.label._fontSize == 22, "a 22 px inked × sits at the paper's top right inside the torn edge, not underlined")
-  check(cr.bottom > R(f.paper.meta.top).top, "the × keeps clear of the meta line")
+  check(cr.bottom > R(f.paper.headRule).top, "the × keeps clear of the rule under the masthead")
   local off = Offenders(c, f.paper)
   local lowest = Bottom(c, f.paper)
   local rule = R(f.footerRule)
@@ -694,8 +679,12 @@ do
   check(rule.height == 2 and Same(f.footerRule._color, c.H.INK) and rule.bottom >= R(f.prev).top - 8 and f.footerRules == nil,
     "one 2 px ink rule runs between the issue and the footer")
   check(InkFooter(f) and templates[f.prev] == false and templates[f.next] == false and f.prev:GetText() == "« Vorherige Ausgabe"
-    and f.next:GetText() == "Nächste Ausgabe »", "the footer has just the two links, 13 px ink text: no red buttons, no Chronik")
-  check(Spread(f), "'Vorherige Ausgabe' sits at the left margin, 'Nächste Ausgabe' at the right; the date is only in the top line")
+    and f.next:GetText() == "Nächste Ausgabe »", "the footer links are 13 px ink text: no red buttons, no Chronik")
+  local date, fr2 = R(f.dateLabel), R(f)
+  check(Spread(f) and f.dateLabel:GetText() == "Freitag, 20. November" and f.dateLabel._fontSize == 13
+    and Same(f.dateLabel._ink, c.H.INK) and Near((date.left + date.right) / 2, (fr2.left + fr2.right) / 2)
+    and Near((date.top + date.bottom) / 2, (R(f.prev).top + R(f.prev).bottom) / 2),
+    "'Vorherige Ausgabe' at the left margin, the date centred, 'Nächste Ausgabe' at the right, all on one line")
   check(not f.next:IsEnabled() and not f.next.underline:IsShown() and Live(f.prev)
     and Darker(f.prev.label._ink, f.next.label._ink), "on the newest issue 'Nächste Ausgabe' is greyed, the live links in ink")
   check(R(f.prev).width >= utf8.len("« Vorherige Ausgabe") * 13 * Layout.CHAR_EM - 0.5, "each link is as wide as its words")
@@ -705,10 +694,10 @@ do
   f.prev:GetScript("OnLeave")(f.prev)
   check(not f.prev.underline:IsShown() and not Darker(f.prev.label._ink, idle), "leaving it gives back the plain ink")
   Click(f.prev)
-  check(f.paper.meta.date:GetText() == "Mittwoch, 18. November" and Live(f.next) and not f.prev:IsEnabled()
+  check(f.dateLabel:GetText() == "Mittwoch, 18. November" and Live(f.next) and not f.prev:IsEnabled()
     and Darker(f.next.label._ink, f.prev.label._ink) and Spread(f), "the links page back an issue, and the greyed one follows")
   Click(f.next)
-  check(f.paper.meta.date:GetText() == "Freitag, 20. November", "and forward again")
+  check(f.dateLabel:GetText() == "Freitag, 20. November", "and forward again")
   check(f.msg == nil and f.logPanel == nil, "the sheet holds the newspaper only: no log and no dark log panel")
   Click(close)
   check(not f:IsShown(), "the × closes the sheet")

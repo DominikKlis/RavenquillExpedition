@@ -13,10 +13,10 @@ local ACCENT, PAPER = { 0.478, 0.165, 0.078 }, { 0.937, 0.886, 0.765 }
 local WOODCUT = { tint = { 0.86, 0.68, 0.46 }, border = 3, crop = { 0.08, 0.92, 0.08, 0.92 } }
 H.INK, H.INK_SOFT, H.RULE, H.ACCENT, H.PAPER = INK, INK_SOFT, RULE, ACCENT, PAPER
 local SIZE = { designW = 900, designH = 780, minScale = 0.75, defaultW = 900, defaultH = 780, captionLines = 3.8,
-  top = 26, side = 34, mastW = 232, mastH = 58, metaGap = 8, metaPad = 5, headGap = 14, sideW = 250, gap = 22, leadGap = 10,
+  top = 26, side = 34, mastW = 232, mastH = 58, metaGap = 8, headGap = 14, sideW = 250, gap = 22, leadGap = 10,
   dekPad = 8, icon = 110, colGap = 18, captionGap = 4, lowerGap = 12, lowerPad = 10, storyHeadTop = 2, storyHeadGap = 6,
   sidePad = 18, titleGap = 10, itemPad = 8, secondMin = 110, boxPadX = 14, boxPadY = 8 }
-local ROLES = { masthead = { 44, 1, true }, meta = { 13, 1 }, caption = { 12, 1.2 }, kicker = { 12, 1 },
+local ROLES = { masthead = { 44, 1, true }, caption = { 12, 1.2 }, kicker = { 12, 1 },
   head = { 34, 1.05, true }, dek = { 16, 1.35 }, body = { 15, 1.45 }, storyHead = { 20, 1.15, true }, story = { 14.5, 1.42 },
   briefTitle = { 22, 1, true }, time = { 12, 1 }, brief = { 14, 1.4 }, note = { 12, 1.3 }, figure = { 40, 1, true },
   figureLabel = { 16, 1.2 }, honor = { 24, 1.1, true } }
@@ -104,8 +104,7 @@ do
   end
 
   local function Meta(paper)
-    paper.meta = { top = Rule(paper, 2, INK), bottom = Rule(paper, 1), date = Text(paper, "meta", { color = INK_SOFT }),
-      number = Text(paper, "meta", { color = INK_SOFT }) }
+    paper.headRule = Rule(paper, 2, INK)
   end
 
   local function Woodcut(paper)
@@ -187,16 +186,6 @@ local function Fit(set, paragraphs, maxH)
   set("")
 end
 
-local function MetaRow(paper, y)
-  local meta, side = paper.meta, SIZE.side
-  Unbounded(meta.date)
-  Unbounded(meta.number)
-  Anchor(paper, meta.date, side, y)
-  meta.number:ClearAllPoints()
-  meta.number:SetPoint("TOPRIGHT", paper, "TOPRIGHT", -side, -y)
-  return y + math.max(Height(meta.date), Height(meta.number))
-end
-
 local function FlowHead(paper, w)
   local side, top, m = SIZE.side, SIZE.top, paper.masthead
   local mw, mh = U(paper, SIZE.mastW), U(paper, SIZE.mastH)
@@ -204,10 +193,8 @@ local function FlowHead(paper, w)
   Anchor(paper, m.texture, (w - mw) / 2, top)
   Anchor(paper, m.text, side, top, w - 2 * side)
   local y = top + mh + U(paper, SIZE.metaGap)
-  Anchor(paper, paper.meta.top, side, y, w - 2 * side)
-  y = MetaRow(paper, y + 2 + U(paper, SIZE.metaPad)) + U(paper, SIZE.metaPad)
-  Anchor(paper, paper.meta.bottom, side, y, w - 2 * side)
-  return y + 1 + U(paper, SIZE.headGap)
+  Anchor(paper, paper.headRule, side, y, w - 2 * side)
+  return y + 2 + U(paper, SIZE.headGap)
 end
 
 local function SetCaption(paper, caption, text, width)
@@ -458,17 +445,16 @@ do
       offersTests = true }
   end
 
-  local function SetMeta(meta, issue, when)
+  local function DateLine(issue, when)
     local date = when.weekday .. ", " .. News.Fill(T.SHORT_DATE, when)
     local week = issue and issue.week
-    meta.date:SetText(week and (date .. " · " .. News.Fill(T.META_WEEK, { week = week.no })) or date)
-    meta.number:SetText(News.Fill(T.EAR_NO, { no = issue and issue.no or 0 }) .. " · " .. T.EAR_COST)
+    return week and (date .. " · " .. News.Fill(T.META_WEEK, { week = week.no })) or date
   end
 
   FillPaper = function(paper, issue)
     paper.issue = issue
     local when = DateVars(issue and issue.t or GS:Now())
-    SetMeta(paper.meta, issue, when)
+    paper.dateLine = DateLine(issue, when)
     SetLead(paper.lead, issue and issue.lead or EmptyStory())
     SetStory(paper.second, issue and issue.second or NoSecond())
     SetStory(paper.third, issue and issue.extra[1])
@@ -485,6 +471,7 @@ end
 local function SetNav(f, i, n)
   H.SetEnabled(f.prev, i > 1)
   H.SetEnabled(f.next, i < n)
+  f.dateLabel:SetText(f.paper.dateLine or "")
 end
 
 function H:RenderPaper(f)

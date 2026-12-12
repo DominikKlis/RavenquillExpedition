@@ -449,22 +449,22 @@ do
   local paper = f.paper
   check(paper:IsShown() and f.msg == nil and f.chronicle == nil and f.issueLabel == nil,
     "the window opens as the newspaper with no log of its own, no Chronik link and no second date in the footer")
-  check(paper.meta.left == nil and paper.meta.date:GetText() == "Freitag, 20. November"
-    and paper.meta.number:GetText() == "Nr. 3 · 1 Kupfer", "meta line: weekday and date, issue number and price, no subtitle")
+  check(paper.meta == nil and f.dateLabel:GetText() == "Freitag, 20. November",
+    "no line under the masthead: the footer names the weekday and date")
   check(paper.issue.lead.kind == "epic" and paper.lead.head:GetText() == paper.issue.lead.head and paper.second.head:GetText() == paper.issue.second.head,
     "the latest issue leads with the epic, the run is the second story")
   check(f.prev:IsEnabled() and not f.next:IsEnabled(), "footer: previous enabled, next disabled on the latest issue")
   check(not c.H:OverviewStatus():find("neu", 1, true), "opening the newspaper counts as looking: nothing new left")
   Click(f.prev)
-  check(paper.meta.number:GetText() == "Nr. 2 · 1 Kupfer" and paper.meta.date:GetText() == "Mittwoch, 18. November"
+  check(paper.issue.no == 2 and f.dateLabel:GetText() == "Mittwoch, 18. November"
     and paper.issue.lead.kind == "mount" and f.next:IsEnabled(), "previous issue: the 18th with the mount")
   check(paper.second.head:GetText() == DE.NO_SECOND_HEAD and not paper.brief.box:IsShown() and not paper.sideRule:IsShown(),
     "a one-story day says so in the second column and leaves out the empty brief column")
   Click(f.prev)
-  check(paper.meta.number:GetText() == "Nr. 1 · 1 Kupfer" and not f.prev:IsEnabled(), "first issue: previous disabled")
+  check(paper.issue.no == 1 and not f.prev:IsEnabled(), "first issue: previous disabled")
   Click(f.next)
   Click(f.next)
-  check(paper.meta.number:GetText() == "Nr. 3 · 1 Kupfer" and not f.next:IsEnabled(), "next twice: back on the latest issue")
+  check(paper.issue.no == 3 and not f.next:IsEnabled(), "next twice: back on the latest issue")
   Click(f.prev)
   f:Hide()
   c.env.RavenquillExpedition:ShowModulePage(c.H.name)
@@ -474,7 +474,7 @@ do
     and not lines:find("neu seit deinem letzten Blick", 1, true),
     "the Chronik in /rq shows the plain log; the paper was the last look, so no new-entries line")
   c.H:ShowWindow()
-  check(f:IsShown() and paper.meta.number:GetText() == "Nr. 3 · 1 Kupfer", "reopening starts on the latest issue again")
+  check(f:IsShown() and paper.issue.no == 3, "reopening starts on the latest issue again")
   Heard(c, E("level", "Mira Sturmfeder", At(20, 21, 15), { lvl = 60 }))
   sched:advance(1)
   local told = paper.lead.head:GetText() .. " " .. paper.brief.items[1].text:GetText() .. " " .. (paper.third.head:GetText() or "")
