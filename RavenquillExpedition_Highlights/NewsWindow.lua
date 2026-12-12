@@ -506,9 +506,35 @@ function H:PaperLead()
   return issue and issue.lead
 end
 
+local PAGE_TURN = { sound = 836, from = 0.15, seconds = 0.25 }
+
+local function InkFade(paper)
+  if paper.inkFade or not paper.CreateAnimationGroup then return paper.inkFade end
+  local group = GS.SafeCall(paper.CreateAnimationGroup, paper)
+  if not group then return end
+  local fade = group:CreateAnimation("Alpha")
+  fade:SetFromAlpha(PAGE_TURN.from)
+  fade:SetToAlpha(1)
+  fade:SetDuration(PAGE_TURN.seconds)
+  fade:SetSmoothing("OUT")
+  paper.inkFade = group
+  return group
+end
+
+local function TurnPage(f)
+  SafeCall(PlaySound, SOUNDKIT and SOUNDKIT.IG_ABILITY_PAGE_TURN or PAGE_TURN.sound)
+  local fade = InkFade(f.paper)
+  if not fade then return end
+  fade:Stop()
+  fade:Play()
+end
+
 function H:StepIssue(f, delta)
   local days = self:Issues()
   local target = days[IssueIndex(days, f.issueDay) + delta]
-  if target then f.issueDay = target.day end
+  if target then
+    f.issueDay = target.day
+    TurnPage(f)
+  end
   self:Refresh()
 end

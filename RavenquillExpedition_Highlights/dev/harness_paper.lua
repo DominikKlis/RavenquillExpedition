@@ -725,6 +725,48 @@ do
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
+Kit.section("Window: turning to another issue plays Blizzard's page-turn sound and fades the new issue's ink in")
+do
+  local sounds, groups = {}, {}
+  local c = LayoutClient("Lyra Distelbach", "deDE", function(env, cl)
+    env.SOUNDKIT = { IG_ABILITY_PAGE_TURN = 836 }
+    env.PlaySound = function(kit) sounds[#sounds + 1] = kit end
+    cl.frameMethods.CreateAnimationGroup = function(owner)
+      local group = { owner = owner, plays = 0, anims = {} }
+      function group:CreateAnimation(kind)
+        local anim = { kind = kind }
+        function anim:SetFromAlpha(v) self.from = v end
+        function anim:SetToAlpha(v) self.to = v end
+        function anim:SetDuration(v) self.duration = v end
+        function anim:SetSmoothing(v) self.smoothing = v end
+        self.anims[#self.anims + 1] = anim
+        return anim
+      end
+      function group:Stop() end
+      function group:Play() self.plays = self.plays + 1 end
+      groups[#groups + 1] = group
+      return group
+    end
+  end)
+  Heard(c, BUSY_DAY)
+  Heard(c, { E("level", "Bodo Kesselring", At(18, 10), { lvl = 20 }) })
+  c.H:ShowWindow()
+  local f = c.env.RavenquillExpeditionHighlightsFrame
+  check(#sounds == 0 and #groups == 0, "opening the paper turns no page")
+  Click(f.prev)
+  local group = groups[1]
+  local fade = group and group.anims[1]
+  check(sounds[1] == 836 and group and group.owner == f.paper and group.plays == 1,
+    "'Vorherige Ausgabe' plays the page-turn sound and fades the issue in")
+  check(fade and fade.kind == "Alpha" and fade.from < 0.5 and fade.to == 1 and fade.duration <= 0.3,
+    "the ink comes up from faint to full in a quarter second; the parchment itself stays")
+  Click(f.next)
+  check(#sounds == 2 and #groups == 1 and group.plays == 2, "'Nächste Ausgabe' turns back the same way, reusing the fade")
+  Click(f.next)
+  check(#sounds == 2 and group.plays == 2, "on the newest issue there is no page to turn: no sound")
+  check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
+end
+
 local function InkEdges(c, owner)
   local n = 0
   for _, r in ipairs(c.regions) do

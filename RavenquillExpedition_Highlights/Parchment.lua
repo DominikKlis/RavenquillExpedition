@@ -35,20 +35,27 @@ function H.PreloadParchment()
   end
 end
 
+local function CardMask(paper)
+  local mask = GS.SafeCall(paper.CreateMaskTexture, paper)
+  if mask and GS.SetAtlas(mask, H.PARCHMENT_ATLAS) then return mask end
+end
+
 local function MaskedPaper(paper)
   local info, file = Region(H.PARCHMENT_PAPER)
   if not (info and paper.CreateMaskTexture and Region(H.PARCHMENT_ATLAS)) then return end
-  local pieces, masks = {}, {}
+  local masks = {}
+  for i = 1, 9 do
+    if i ~= 5 then
+      masks[i] = CardMask(paper)
+      if not masks[i] then return end
+    end
+  end
+  local pieces = {}
   for i = 1, 9 do
     local tex = paper:CreateTexture(nil, "BACKGROUND", nil, -7)
     tex:SetTexture(file)
+    if masks[i] then tex:AddMaskTexture(masks[i]) end
     pieces[i] = tex
-    if i ~= 5 then
-      local mask = paper:CreateMaskTexture()
-      GS.SetAtlas(mask, H.PARCHMENT_ATLAS)
-      tex:AddMaskTexture(mask)
-      masks[i] = mask
-    end
   end
   return { pieces = pieces, masks = masks, info = info }
 end
