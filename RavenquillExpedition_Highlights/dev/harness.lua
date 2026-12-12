@@ -272,7 +272,7 @@ fire("PLAYER_ENTERING_WORLD"); advance(120)
 G.inInstance, G.itype, G.instName = true, "party", "Die Todesminen"
 fire("PLAYER_ENTERING_WORLD"); advance(H.RUN_GRACE + 60)
 check(count() == n and H.cdb.run and H.cdb.run.left == nil, "a corpse run back in does not end the run")
-check(#G.sent == sentBefore and next(GS.Comm.q) == nil, "nothing queued inside an instance")
+check(#G.sent == sentBefore and next(GS.Comm.q) == nil, "nothing sent while the run is still open")
 GS:NotePeer("Cara Moss")
 G.itype, G.instName, G.raid = "raid", "Geschmolzener Kern", true
 G.group = { raid1 = { "Me", "Smith" }, raid2 = { "Cara", "Moss" }, raid3 = { "Bud", "Stone" }, raid4 = { "Rando", "Pug" } }
@@ -296,7 +296,10 @@ local luci = lastOf("boss")
 local luciFirst = lastOf("first")
 check(luci.k == "boss" and luci.grp and luci.n == 3 and H.cdb.outbox[luci.id] and H.cdb.outbox[luci.id].rank == 1,
   "raid kill = group report, 3 guildies, my rank 1")
-advance(4 * 3600)
+advance(20)
+recv("Cara Moss", ("1;b;%d;9;Cara Moss;31;7;663;0;1;Lucifron;Geschmolzener Kern;3"):format(luci.t + 30))
+for _ = 1, 60 do advance(10); echoAll() end
+advance(4 * 3600 - 600)
 fire("ENCOUNTER_END", 664, "Magmadar", 9, 40, 1)
 local mag = lastOf("boss")
 check(not printedSince(raidMark):find("– mit 2 aus der Gilde", 1, true) and not H:Shown(luci) and not H:Shown(mag),
@@ -307,7 +310,6 @@ check(luciFirst and luciFirst.what == "boss" and luciFirst.enc == 663 and luciFi
 G.inInstance, G.itype, G.raid, G.group, G.instName = false, "none", false, {}, "Burgschmied"
 fire("PLAYER_ENTERING_WORLD")
 advance(20)
-recv("Cara Moss", ("1;b;%d;9;Cara Moss;31;7;663;0;1;Lucifron;Geschmolzener Kern;3"):format(luci.t + 30))
 for _ = 1, 20 do advance(10); echoAll() end
 check(sentKind("b") == 1 and sentKind("o") == 1 and sentKind("d") == 1,
   "after a 4 h raid: the guild group, Me's first Deadmines and Magmadar sent, Lucifron left to Cara")
@@ -1247,18 +1249,21 @@ do
   local kills = {}
   for i = 1, 8 do
     c.fire("ENCOUNTER_END", 610 + i, "Boss " .. i, 9, 40, 1)
-    for _, e in ipairs((c.H:Log())) do if e.k == "boss" and e.enc == 610 + i then kills[i] = e end end
-    advance(300)
+    local k
+    for _, e in ipairs((c.H:Log())) do if e.k == "boss" and e.enc == 610 + i then k = e end end
+    kills[i] = k
+    advance(20)
+    c.fire("CHAT_MSG_ADDON", "RQE1", ("H;1;b;%d;%d;Bud Stone;60;9;%d;0;1;%s;Pechschwingenhort;2"):format(k.t + 5, i, k.enc, k.boss),
+      "GUILD", "Bud Stone")
+    if k.enc == 617 then
+      c.fire("CHAT_MSG_ADDON", "RQE1", ("H;1;c;%d;10;Bud Stone;60;9;617;2;Pechschwingenhort"):format(k.t + 5), "GUILD", "Bud Stone")
+    end
+    advance(280)
   end
   G.items[324] = { name = "Lila Klinge", q = 4, il = 70 }
   c.fire("CHAT_MSG_LOOT", "Ihr erhaltet Beute: " .. link(324) .. ".", "Me Smith")
   G.inInstance, G.itype, G.raid, G.group, G.instName = false, "none", false, {}, "Burgschmied"
   c.fire("PLAYER_ENTERING_WORLD"); advance(5)
-  for _, k in ipairs(kills) do
-    c.fire("CHAT_MSG_ADDON", "RQE1", ("H;1;b;%d;9;Bud Stone;60;9;%d;0;1;%s;Pechschwingenhort;2"):format(k.t + 5, k.enc, k.boss),
-      "GUILD", "Bud Stone")
-  end
-  c.fire("CHAT_MSG_ADDON", "RQE1", ("H;1;c;%d;10;Bud Stone;60;9;617;2;Pechschwingenhort"):format(kills[7].t + 5), "GUILD", "Bud Stone")
   for _ = 1, 30 do advance(10); EchoTo(c) end
   check(Kinds(c, "boss") == 8 and Kinds(c, "clear") == 1 and sendsOf(";Me Smith;60;4;61") == 0,
     "setup: Bud reported all 8 kills and the clear, I sent none of them")

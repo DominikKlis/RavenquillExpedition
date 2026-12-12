@@ -324,7 +324,7 @@ end
 function H:OutboxPump()
   if not (self.db and self:Settings().share) then return end
   local any
-  if GS:CanSend() then any = PumpDue(self) else any = HasUnheldOutbox(self) end
+  if GS:CanSend(true) then any = PumpDue(self) else any = HasUnheldOutbox(self) end
   if any then self:SchedulePump(self.PUMP_EVERY) end
 end
 

@@ -368,7 +368,10 @@ do
   for _, c in ipairs(party) do
     check(#ChatAbout(c, marks[c], "Scholomance") == 1, c.name .. ": the run is in chat a few seconds after the last boss, still inside")
   end
-  w.settle(300)
+  w.settle(120)
+  check(Sent(w, "o") == 1 and Count(lyra.H:Log(), OfKind("group")) == 1,
+    "the group's report reaches Lyra while Ole and Hanne are still inside (" .. Sent(w, "o") .. " o)")
+  w.settle(180)
   w.kill(party, 2813, "Vectus")
   w.settle(300)
   w.kill(party, 2809, "Marduk Schwarzborn")
