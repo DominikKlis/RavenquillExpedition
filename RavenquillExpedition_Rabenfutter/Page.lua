@@ -292,11 +292,11 @@ function K:BuildPage(parent)
   parent.note:SetJustifyV("MIDDLE")
   parent.add:SetScript("OnClick", function() K:AskName() end)
   parent.view = "list"
-  parent:SetScript("OnShow", function(self)
-    GS:Call(Page.FitLists, self)
+  parent:SetScript("OnShow", function(frame)
+    GS:Call(Page.FitLists, frame)
     GS:Call(K.RenderPage, K)
   end)
-  parent:SetScript("OnSizeChanged", function(self) GS:Call(Page.FitLists, self) end)
+  parent:SetScript("OnSizeChanged", function(frame) GS:Call(Page.FitLists, frame) end)
   self.page = parent
 end
 
