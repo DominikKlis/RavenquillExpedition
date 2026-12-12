@@ -58,9 +58,17 @@ local function AddKill(run, boss, new)
   run.at, run.left = GS:Now(), nil
 end
 
+local function RunPlace(run, inst, enc)
+  local wing = H.WingOf(inst, enc)
+  if wing then return wing end
+  if run and H.BaseDungeon(run.inst) == H.BaseDungeon(inst) then return run.inst end
+  return inst
+end
+
 function H:NoteDungeonKill(inst, boss, new, enc)
   if not inst then return end
   local run = self.cdb.run
+  inst = RunPlace(run, inst, enc)
   if run and run.inst ~= inst then FinishRun(self) end
   run = self.cdb.run or { inst = inst }
   if run.done then return end
@@ -79,7 +87,7 @@ end
 
 local function ReturnedTo(self, run)
   local inst = CurrentInstance()
-  if inst == run.inst then run.left = nil else FinishRun(self) end
+  if H.BaseDungeon(inst) == H.BaseDungeon(run.inst) then run.left = nil else FinishRun(self) end
 end
 
 function H:OnRunZone(inside)
