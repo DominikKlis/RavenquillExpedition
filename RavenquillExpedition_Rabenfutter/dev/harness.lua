@@ -1368,9 +1368,9 @@ check(unlistedBefore == nil and ka:Store()["Never Listed"] == nil, "killing some
 sched:advance(200)
 ka:Unmark("Killable Kurt")
 ka:Mark("Killable Kurt", "back")
-local again
-for _, row in ipairs(ka:Entries()) do if row.key == "Killable Kurt" then again = row end end
-check(again and again.kills == 0, "taken off and listed again, he starts from zero")
+local relisted
+for _, row in ipairs(ka:Entries()) do if row.key == "Killable Kurt" then relisted = row end end
+check(relisted and relisted.kills == 0, "taken off and listed again, he starts from zero")
 end
 
 section("Sorting the list by its columns")
@@ -1378,10 +1378,10 @@ do
 ka:Apply("Many Deaths", { t = a.env.time() + 30, by = "Cora Vale", on = true, note = "", kills = 7, killed = a.env.time() })
 local function Ordered(data, value, desc)
   for i = 2, #data do
-    local before, after = value(data[i - 1]), value(data[i])
-    if before ~= after and (before == "" or after == "") then
-      if before == "" then return false end
-    elseif desc and before < after or (not desc and before > after) then
+    local earlier, later = value(data[i - 1]), value(data[i])
+    if earlier ~= later and (earlier == "" or later == "") then
+      if earlier == "" then return false end
+    elseif desc and earlier < later or (not desc and earlier > later) then
       return false
     end
   end
