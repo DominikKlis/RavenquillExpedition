@@ -144,15 +144,21 @@ local function NewestBounty(...)
   return best
 end
 
+local function KillsOf(from)
+  local n = type(from) == "table" and InRange(from.kills, K.C.KILLS_MAX)
+  if n then return { kills = n, killed = Plain(from.killed, "number") } end
+end
+
+local function MoreKills(a, b)
+  if a.kills ~= b.kills then return a.kills > b.kills end
+  return (a.killed or 0) > (b.killed or 0)
+end
+
 local function MostKills(...)
   local best
   for i = 1, select("#", ...) do
-    local from = select(i, ...)
-    local n = type(from) == "table" and InRange(from.kills, K.C.KILLS_MAX)
-    local at = n and Plain(from.killed, "number")
-    if n and (not best or n > best.kills or (n == best.kills and (at or 0) > (best.killed or 0))) then
-      best = { kills = n, killed = at }
-    end
+    local kills = KillsOf(select(i, ...))
+    if kills and (not best or MoreKills(kills, best)) then best = kills end
   end
   return best
 end
@@ -174,16 +180,20 @@ local function OwnerOf(by, on, info, old)
   return by
 end
 
+local function CarryOver(e, info, old, bounty)
+  local kept = NewestBounty(bounty, old)
+  if kept then e.bounty, e.bountyBy, e.hunted = kept.bounty, kept.bountyBy, kept.hunted end
+  local killed = MostKills(info, bounty, old)
+  if killed then e.kills, e.killed = killed.kills, killed.killed end
+end
+
 local function NewEntry(t, by, on, note, info, old, bounty)
   on = on and true or false
   local e = { t = t, by = by, on = on, note = on and K.CleanNote(note) or "", owner = OwnerOf(by, on, info, old) }
   e.note, e.place = SplitKillNote(e.note, PlaceOf(info, old))
   local known = K.CleanInfo(info)
   for _, f in ipairs(K.INFO) do e[f] = known[f] or (old and old[f]) end
-  local kept = on and NewestBounty(bounty, old)
-  if kept then e.bounty, e.bountyBy, e.hunted = kept.bounty, kept.bountyBy, kept.hunted end
-  local killed = on and MostKills(info, bounty, old)
-  if killed then e.kills, e.killed = killed.kills, killed.killed end
+  if on then CarryOver(e, info, old, bounty) end
   return e
 end
 
