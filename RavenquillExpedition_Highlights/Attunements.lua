@@ -96,9 +96,11 @@ function H.Readiness(facts, raids)
   return out
 end
 
+function H.TooLowToAttune(level) return type(level) == "number" and level < GS.RAID_LEVEL end
+
 local FACT = {
   quest = function(e) return H.ATTUNEMENT_QUESTS[e.qid] and e.qid or nil end,
-  attune = function(e) return RAID[e.raid] and e.raid or nil end,
+  attune = function(e) return RAID[e.raid] and not H.TooLowToAttune(e.lvl) and e.raid or nil end,
 }
 
 local function FactOf(e)
@@ -121,12 +123,22 @@ function H:KeepAttunement(gkey, e)
   Note(g.attuned, e)
 end
 
-local function CopyKept(kept)
+local function LowDeclarations(events)
+  local out = {}
+  for _, e in ipairs(events) do
+    if e.k == "attune" and H.TooLowToAttune(e.lvl) then out[tostring(e.who) .. "#" .. tostring(e.raid) .. "#" .. tostring(e.t)] = true end
+  end
+  return out
+end
+
+local function CopyKept(kept, low)
   local out = {}
   for who, facts in pairs(type(kept) == "table" and kept or {}) do
     if type(facts) == "table" then
       out[who] = {}
-      for fact, t in pairs(facts) do out[who][fact] = t end
+      for fact, t in pairs(facts) do
+        if not low[tostring(who) .. "#" .. tostring(fact) .. "#" .. tostring(t)] then out[who][fact] = t end
+      end
     end
   end
   return out
@@ -147,11 +159,11 @@ local function NoteStatus(facts, rec)
   for raid in pairs(rec.d or {}) do own[raid] = own[raid] or rec.t end
 end
 
-function H:AttunementFacts()
+function H:AttunementFacts(without)
   local events = self:Log()
-  local facts = CopyKept(self.db.guilds[self:GuildKey()].attuned)
+  local facts = CopyKept(self.db.guilds[self:GuildKey()].attuned, LowDeclarations(events))
   for _, e in ipairs(events) do Note(facts, e) end
-  for _, rec in pairs(self:Statuses()) do NoteStatus(facts, rec) end
+  for who, rec in pairs(self:Statuses()) do if who ~= without then NoteStatus(facts, rec) end end
   return facts
 end
 
@@ -206,7 +218,7 @@ end
 local function OwnFacts(self, me)
   local q, d = {}, {}
   for qid in pairs(H.ATTUNEMENT_QUESTS) do if QuestDone(qid) or (H.cdb and H.cdb.quests or {})[qid] then q[qid] = true end end
-  for fact in pairs(self:AttunementFacts()[me] or {}) do
+  for fact in pairs(self:AttunementFacts(me)[me] or {}) do
     if type(fact) == "number" then q[fact] = true elseif RAID[fact] then d[fact] = true end
   end
   return q, d
@@ -257,6 +269,7 @@ function H:CompleteStep(e)
 end
 
 function H:DeclareAttuned(raid)
+  if H.TooLowToAttune(GS:PlayerLevel()) then return end
   local status = self.db and self:MyRaidStatus(raid)
   if not status or status.state == "done" then return end
   local e = self:Add(ns.Own("attune", { raid = raid }), "self")

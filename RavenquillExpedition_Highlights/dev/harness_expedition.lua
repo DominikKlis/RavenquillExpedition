@@ -116,4 +116,26 @@ do
   check(#lyra.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1]) .. ")")
 end
 
+section("Attuned by hand: only at raid level, and a declaration made below it no longer counts")
+do
+  local w = World(At(22, 18))
+  local lyra, low = w.join("Lyra Distelbach"), w.join("Ängis Eisenbach", nil, 42)
+  w.start()
+  check(low.H:DeclareAttuned("ony") == nil and low.H:MyRaidStatus("ony").state ~= "done",
+    "at level 42 ticking 'Abgeschlossen' declares nothing")
+  local me = "Ängis Eisenbach"
+  local old = { k = "attune", raid = "ony", who = me, t = At(2, 19), lvl = 42, id = me .. "#" .. At(2, 19) .. "#13" }
+  low.H:Add(old, "self")
+  low.H.db.guilds[low.H:GuildKey()].attuned = { [me] = { ony = old.t } }
+  low.H:Statuses()[me] = { who = me, t = At(2, 19), q = {}, d = { ony = true } }
+  local rec = low.H:RefreshOwnStatus()
+  check(rec and next(rec.d) == nil and low.H:MyRaidStatus("ony").state ~= "done",
+    "an old declaration from level 42 (log, kept copy and own status) is dropped, and the new status says so")
+  Heard(lyra, old)
+  check((lyra.H:AttunementFacts()[me] or {}).ony == nil, "a guildmate hearing that old declaration does not count it either")
+  lyra.H:DeclareAttuned("ony")
+  check(lyra.H:MyRaidStatus("ony").state == "done", "at level 60 the tick still declares the attunement")
+  check(#lyra.errors + #low.errors == 0, "no Lua errors (" .. tostring(lyra.errors[1] or low.errors[1]) .. ")")
+end
+
 Kit.finish()
