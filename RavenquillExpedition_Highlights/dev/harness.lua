@@ -347,7 +347,7 @@ do
   advance(30)
   fire("ENCOUNTER_END", 2755, "Archmage Arugal", 1, 5, 1)
   local group, first = lastOf("group"), lastOf("run")
-  check(count() == before + 2 and H.cdb.run == nil and group.inst == "Burg Shadowfang" and group.with[1] == "Dora Dunn"
+  check(count() == before + 2 and H.cdb.run.done and group.inst == "Burg Shadowfang" and group.with[1] == "Dora Dunn"
     and first.inst == "Burg Shadowfang" and first.boss == "Archmage Arugal" and first.n == 2,
     "the last boss of a dungeon ends the run at once, still inside: the group line and the first run")
   G.inInstance, G.itype, G.instName, G.group = false, "none", "Silberwald", {}

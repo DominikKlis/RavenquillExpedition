@@ -204,6 +204,7 @@ function H:Share(e, opts)
   if gkey == "-" then return end
   local o ={ g = gkey, t = e.t, nb = GS:Now() + (opts.group and Delay(opts.rank) or 0) }
   if opts.group then o.grp, o.rank = true, opts.rank or 0 end
+  o.after = opts.after
   self.cdb.outbox[e.id] = o
   self:SchedulePump(1)
   return true
@@ -247,6 +248,7 @@ function H:Supersede(r)
   for i = #events, 1, -1 do
     local o = events[i]
     if MyGroupReport(self, o, r) and self.cdb.outbox[o.id] and not inflight[o.id] then
+      if self:WasTold(o.id) then self:MarkTold(r.id) end
       self:Remove(o.id)
     end
   end
@@ -274,12 +276,14 @@ function H:Send(e)
   end })
 end
 
+local function Waiting(self, id, o) return inflight[id] or (o.after ~= nil and self.cdb.outbox[o.after] ~= nil) end
+
 local function CollectDue(self, now, gkey)
   local due, pending = {}, false
   for id, o in pairs(self.cdb.outbox) do
     if type(o) ~= "table" or now - (o.t or 0) > self.OUTBOX_MAX_AGE then
       self.cdb.outbox[id] = nil
-    elseif o.g == gkey and inflight[id] then
+    elseif o.g == gkey and Waiting(self, id, o) then
       pending = true
     elseif o.g == gkey and not o.hold then
       if now >= (o.nb or 0) then due[#due + 1] = id else pending = true end

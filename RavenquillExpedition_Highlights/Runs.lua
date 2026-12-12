@@ -41,11 +41,11 @@ end
 local function FinishRun(self)
   local run = self.cdb.run
   self.cdb.run = nil
-  if not run then return end
+  if not run or run.done then return end
   local first, with = FirstRun(self, run), Guildmates(run.with)
   local group = with[1] and ns.Own("group", { inst = run.inst, with = with, grp = true }, run.at)
-  if group then self:Add(group, "self", { group = true, rank = (GS:ElectionRank(with)) }) end
-  if first then self:Add(first, "self") end
+  if group then group = self:Add(group, "self", { group = true, rank = (GS:ElectionRank(with)) }) end
+  if first then self:Add(first, "self", group and { after = group.id } or nil) end
 end
 
 local function AddGuildmates(run)
@@ -63,10 +63,13 @@ function H:NoteDungeonKill(inst, boss, new, enc)
   local run = self.cdb.run
   if run and run.inst ~= inst then FinishRun(self) end
   run = self.cdb.run or { inst = inst }
+  if run.done then return end
   AddGuildmates(run)
   AddKill(run, boss, new)
   self.cdb.run = run
-  if self.DUNGEON_FINALE[enc or 0] then FinishRun(self) end
+  if not self.DUNGEON_FINALE[enc or 0] then return end
+  FinishRun(self)
+  self.cdb.run = { inst = inst, done = true }
 end
 
 function H:CheckRun()

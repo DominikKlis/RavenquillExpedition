@@ -318,11 +318,17 @@ do
   Through(w, { ole }, DEADMINES, DEADMINES_BOSSES)
   local marks = ChatMarks(w)
   Through(w, { ole, hanne }, DEADMINES, DEADMINES_BOSSES)
-  for _, c in ipairs({ lyra, ole, hanne }) do
+  for _, c in ipairs({ lyra, hanne }) do
     local said, lines = ChatAbout(c, marks[c], "Die Todesminen"), DungeonLines(c)
     check(#said == 1 and said[1]:find(lines[#lines], 1, true) ~= nil,
       c.name .. ": one chat line, the one the Chronik shows (" .. #said .. "): " .. table.concat(said, " / "))
   end
+  local oleSaid = ChatAbout(ole, marks[ole], "Die Todesminen")
+  check(#oleSaid == 1 and oleSaid[1]:find("Ole Fichtental und Hanne Moosgrund  ·  |cffffd100Die Todesminen|r geschafft", 1, true),
+    "Ole's chat tells the group right after the last boss, before Hanne's first run reaches him (" .. #oleSaid .. "): "
+    .. table.concat(oleSaid, " / "))
+  check(DungeonLines(ole)[#DungeonLines(ole)]:find("für Hanne Moosgrund zum ersten Mal", 1, true),
+    "his Chronik line names Hanne's first once it arrives: " .. tostring(DungeonLines(ole)[#DungeonLines(ole)]))
   marks = ChatMarks(w)
   local tamo = { name = "Tamo Eichengrund" }
   w.bus:member(tamo.name, "HUNTER", 60)
@@ -338,6 +344,44 @@ do
     local said = ChatAbout(c, marks[c], "Uldaman")
     check(#said == 1, c.name .. ": Hanne leaves ten minutes after Ole and her first run arrives after the group's report: "
       .. "still one chat line (" .. #said .. "): " .. table.concat(said, " / "))
+  end
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
+local SCHOLOMANCE = { name = "Scholomance", itype = "party", id = 289 }
+
+section("Last boss: chat tells the run within seconds; bosses killed after it start no second run")
+do
+  local w = World()
+  local lyra = w.join("Lyra Distelbach")
+  local ole, hanne = w.join("Ole Fichtental"), w.join("Hanne Moosgrund")
+  w.start()
+  for _, c in ipairs(w.list) do c.H:Settings().chat = true end
+  local marks = ChatMarks(w)
+  local party = { ole, hanne }
+  w.group(party)
+  w.go(party, SCHOLOMANCE)
+  w.kill(party, 2808, "Hüter des Wissens Polkelt")
+  w.settle(240)
+  w.kill(party, 2801, "Dunkelmeister Gandling")
+  w.settle(10)
+  for _, c in ipairs(party) do
+    check(#ChatAbout(c, marks[c], "Scholomance") == 1, c.name .. ": the run is in chat a few seconds after the last boss, still inside")
+  end
+  w.settle(300)
+  w.kill(party, 2813, "Vectus")
+  w.settle(300)
+  w.kill(party, 2809, "Marduk Schwarzborn")
+  w.settle(300)
+  w.go({ ole }, TOWN)
+  w.settle(900)
+  w.go({ hanne }, TOWN)
+  w.settle(1200)
+  check(Sent(w, "o") == 1, "one group message for the evening, Vectus and Marduk after Gandling add none (" .. Sent(w, "o") .. ")")
+  for _, c in ipairs({ lyra, ole, hanne }) do
+    local said = ChatAbout(c, marks[c], "Scholomance")
+    check(#said == 1 and #DungeonLines(c) == 1, c.name .. ": one chat line and one Chronik line, also when the group's report "
+      .. "replaces the own one later (" .. #said .. " chat, " .. #DungeonLines(c) .. " lines): " .. table.concat(said, " / "))
   end
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
