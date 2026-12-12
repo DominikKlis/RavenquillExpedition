@@ -1332,6 +1332,42 @@ sched:advance(20)
 check(ka.Owner(ka:Store()["Rude Rick"]) == "Bert Hill" and kb:CanRemove("Rude Rick") and not ka:CanRemove("Rude Rick"),
   "listed again, he belongs to whoever listed him this time")
 
+section("How often a listed player was killed")
+ka:Mark("Killable Kurt", "ganks herbalists")
+sched:advance(20)
+local function KurtKills(k) return (k:Store()["Killable Kurt"] or {}).kills end
+Kill(a, "Killable Kurt", 20)
+sched:advance(30)
+check(KurtKills(ka) == 1 and KurtKills(kb) == 1, "Anna killing him counts once, for the guild too")
+Kill(b, "Killable Kurt", 20)
+sched:advance(30)
+check(KurtKills(ka) == 1 and KurtKills(kb) == 1, "Bert getting honor for the same kill doesn't count it again")
+sched:advance(200)
+Kill(b, "Killable Kurt", 20)
+sched:advance(30)
+local kurt = ka:Store()["Killable Kurt"]
+check(KurtKills(ka) == 2 and KurtKills(kb) == 2 and kurt.note == "ganks herbalists" and ka.Owner(kurt) == "Anna Stone",
+  "a later kill counts again, and the note and who listed him stay")
+local kurtWire
+for _, e in ipairs(bus.log) do if e.prefix == "RQE1" and e.msg:find(";Killable Kurt;", 1, true) then kurtWire = e.msg end end
+check(kurtWire and kurtWire:find(";Anna Stone;2;" .. kurt.killed .. "$") ~= nil, "the count rides at the end of the entry message")
+ka:Apply("Killable Kurt", { t = a.env.time() + 10, by = "Cora Vale", on = true, note = "edited", kills = 1, killed = kurt.killed - 300 })
+check(KurtKills(ka) == 2 and ka:Store()["Killable Kurt"].note == "edited", "an edit that missed a kill keeps the higher count")
+ka:Apply("Killable Kurt", { t = a.env.time() + 11, by = "Cora Vale", on = true, note = "older version" })
+check(KurtKills(ka) == 2, "an edit from an older version without the count keeps it")
+local kurtRow
+for _, row in ipairs(ka:Entries()) do if row.key == "Killable Kurt" then kurtRow = row end end
+check(kurtRow and kurtRow.kills == 2, "the list knows how often he was killed")
+local unlistedBefore = ka:Store()["Never Listed"]
+Kill(a, "Never Listed", 20)
+check(unlistedBefore == nil and ka:Store()["Never Listed"] == nil, "killing someone not on the list counts nothing")
+sched:advance(200)
+ka:Unmark("Killable Kurt")
+ka:Mark("Killable Kurt", "back")
+local again
+for _, row in ipairs(ka:Entries()) do if row.key == "Killable Kurt" then again = row end end
+check(again and again.kills == 0, "taken off and listed again, he starts from zero")
+
 section("A store that stays small")
 local store = ka:Store()
 store["Ancient Gone"] = { t = a.env.time() - 100 * 86400, by = "Anna Stone", on = false, note = "" }

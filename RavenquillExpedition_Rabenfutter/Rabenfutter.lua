@@ -57,7 +57,7 @@ local K = GS:NewModule("Rabenfutter", {
 ns.K = K
 
 K.C = { NOTE_MAX = 120, PLACE_MAX = PLACE_MAX, MAX_ENTRIES = 500, TOMBSTONE_DAYS = 90, LEVEL_MAX = 100, RACE_MAX = 255,
-  BOUNTY_DAYS = 30, BOUNTY_REWARD = 1, PURSE_MAX = 1000000 }
+  BOUNTY_DAYS = 30, BOUNTY_REWARD = 1, PURSE_MAX = 1000000, KILLS_MAX = 100000, KILL_SAME = 120 }
 K.INFO = { "class", "race", "level" }
 
 local listeners = {}
@@ -144,6 +144,19 @@ local function NewestBounty(...)
   return best
 end
 
+local function MostKills(...)
+  local best
+  for i = 1, select("#", ...) do
+    local from = select(i, ...)
+    local n = type(from) == "table" and InRange(from.kills, K.C.KILLS_MAX)
+    local at = n and Plain(from.killed, "number")
+    if n and (not best or n > best.kills or (n == best.kills and (at or 0) > (best.killed or 0))) then
+      best = { kills = n, killed = at }
+    end
+  end
+  return best
+end
+
 local function PlaceOf(info, old)
   return CleanPlace(type(info) == "table" and info.place) or (old and old.place)
 end
@@ -165,10 +178,12 @@ local function NewEntry(t, by, on, note, info, old, bounty)
   on = on and true or false
   local e = { t = t, by = by, on = on, note = on and K.CleanNote(note) or "", owner = OwnerOf(by, on, info, old) }
   e.note, e.place = SplitKillNote(e.note, PlaceOf(info, old))
-  info = K.CleanInfo(info)
-  for _, f in ipairs(K.INFO) do e[f] = info[f] or (old and old[f]) end
+  local known = K.CleanInfo(info)
+  for _, f in ipairs(K.INFO) do e[f] = known[f] or (old and old[f]) end
   local kept = on and NewestBounty(bounty, old)
   if kept then e.bounty, e.bountyBy, e.hunted = kept.bounty, kept.bountyBy, kept.hunted end
+  local killed = on and MostKills(info, bounty, old)
+  if killed then e.kills, e.killed = killed.kills, killed.killed end
   return e
 end
 
@@ -252,6 +267,13 @@ function K:WithdrawBounty(key)
   return true
 end
 
+function K:CountKill(key)
+  local e = self:Entry(key)
+  if not e or (e.killed and GS:Now() - e.killed < self.C.KILL_SAME) then return false end
+  self:Write(key, true, e.note, nil, { kills = math.min(self.C.KILLS_MAX, (e.kills or 0) + 1), killed = GS:Now() })
+  return true
+end
+
 function K:GuildBounty(by, key) self:PrintGuild(L.BOUNTY_SET:format(by, key, K.Pennies(self.C.BOUNTY_REWARD))) end
 
 K.REMOVERS = { ["Melee Ampere"] = true, ["Shabobs Botten"] = true, ["Ängis Aschenbach"] = true,
@@ -305,7 +327,7 @@ function K:Entries()
   for key, e in pairs(self:Store()) do
     if e.on then
       out[#out + 1] = { key = key, t = e.t, by = e.by, owner = K.Owner(e), note = e.note, place = e.place, class = e.class, race = e.race,
-        level = e.level, bounty = e.bounty, bountyBy = e.bountyBy, hunted = e.hunted }
+        level = e.level, bounty = e.bounty, bountyBy = e.bountyBy, hunted = e.hunted, kills = e.kills or 0, killed = e.killed }
     end
   end
   table.sort(out, function(a, b)
