@@ -105,38 +105,16 @@ local function FooterRule(host, nav)
   return rule
 end
 
-local function OpenChronicle(f)
-  f:Hide()
-  GS:ShowModulePage(H.name)
-end
-
-function H.SpreadNav(f)
-  local nav, items, used = f.nav, { f.prev, f.issueLabel, f.next, f.chronicle }, 0
-  f.issueLabel:SetWidth(math.ceil(GS.Plain(f.issueLabel:GetStringWidth(), "number") or 0) + 4)
-  for _, item in ipairs(items) do used = used + (GS.Plain(item:GetWidth(), "number") or 0) end
-  local x = nav[1]
-  local gap = ((GS.Plain(f:GetWidth(), "number") or H.WINDOW_W) - 2 * nav[1] - used) / 3
-  for _, item in ipairs(items) do
-    item:ClearAllPoints()
-    item:SetPoint("LEFT", f, "BOTTOMLEFT", x, nav[2] + (nav.size + 8) / 2)
-    x = x + (GS.Plain(item:GetWidth(), "number") or 0) + gap
-  end
-end
-
 function H.NavButtons(f, nav, ink)
   f.nav = nav
   f.prev = H.InkButton(ink, T.PREV, nav.size)
   f.next = H.InkButton(ink, T.NEXT, nav.size)
-  f.chronicle = H.InkButton(ink, T.CHRONICLE, nav.size)
-  f.issueLabel = ink:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  H.SetFontSize(f.issueLabel, nav.size)
-  f.issueLabel:SetShadowOffset(0, 0)
-  f.issueLabel:SetTextColor(H.INK[1], H.INK[2], H.INK[3])
+  local y = nav[2] + (nav.size + 8) / 2
+  f.prev:SetPoint("LEFT", f, "BOTTOMLEFT", nav[1], y)
+  f.next:SetPoint("RIGHT", f, "BOTTOMRIGHT", -nav[1], y)
   f.footerRule = FooterRule(ink, nav)
-  H.SpreadNav(f)
   f.prev:SetScript("OnClick", function() GS:Call(H.StepIssue, H, f, -1) end)
   f.next:SetScript("OnClick", function() GS:Call(H.StepIssue, H, f, 1) end)
-  f.chronicle:SetScript("OnClick", function() GS:Call(OpenChronicle, f) end)
 end
 
 local function ShadowStrip(f, alpha, rel1, x1, y1, rel2, x2, y2)

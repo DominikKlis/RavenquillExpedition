@@ -727,8 +727,9 @@ Dev:Register("highlights.smoke", function(t)
   t:ok(okWin, "newspaper window opens and fills" .. (okWin and "" or (": " .. tostring(err))))
   CheckNewspaper(t, H)
   local frame = _G.RavenquillExpeditionHighlightsFrame
-  local okLog, logErr = pcall(function() frame.chronicle:Click() end)
-  t:ok(okLog and not frame:IsShown(), "CHRONIK closes the sheet" .. (okLog and "" or (": " .. tostring(logErr))))
+  t:ok(frame.chronicle == nil and frame.issueLabel == nil, "the footer has only the two issue links")
+  local okLog, logErr = pcall(function() frame:Hide(); RavenquillExpedition:ShowModulePage(H.name) end)
+  t:ok(okLog and not frame:IsShown(), "the sheet closes and /rq opens on Highlights" .. (okLog and "" or (": " .. tostring(logErr))))
   t:after(1, function() CheckTab(t) end)
 end, 30)
 

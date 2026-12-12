@@ -651,18 +651,15 @@ end
 local function Darker(a, b) return a[1] + a[2] + a[3] < b[1] + b[2] + b[3] end
 
 local function InkFooter(f)
-  for _, b in ipairs({ f.prev, f.next, f.chronicle }) do
+  for _, b in ipairs({ f.prev, f.next }) do
     if not (b.label and b.underline and b.label._ink and b.label._fontSize == 13) then return false end
   end
-  return f.issueLabel._fontSize == 13
+  return f.chronicle == nil and f.issueLabel == nil
 end
 
 local function Spread(f)
-  local items = { R(f.prev.label), R(f.issueLabel), R(f.next.label), R(f.chronicle.label) }
-  local fr = R(f)
-  local g1, g2, g3 = items[2].left - items[1].right, items[3].left - items[2].right, items[4].left - items[3].right
-  return g1 > 24 and math.abs(g1 - g2) < 9 and math.abs(g2 - g3) < 9 and items[1].left - fr.left < SPEC.side + 4
-    and fr.right - items[4].right < SPEC.side + 4 and Near(items[1].top, items[4].top) and Near(items[2].top, items[3].top)
+  local fr, prev, nxt = R(f), R(f.prev), R(f.next)
+  return Near(prev.left, fr.left + SPEC.side) and Near(nxt.right, fr.right - SPEC.side) and Near(prev.top, nxt.top)
 end
 
 local function Live(b) return b:IsEnabled() and not b.underline:IsShown() end
@@ -697,11 +694,10 @@ do
     "every text of the issue stays on the paper, above the footer (" .. (off[1] or "none") .. ")")
   check(rule.height == 2 and Same(f.footerRule._color, c.H.INK) and rule.bottom >= R(f.prev).top - 8 and f.footerRules == nil,
     "one 2 px ink rule runs between the issue and the footer")
-  check(InkFooter(f) and templates[f.prev] == false and templates[f.chronicle] == false and f.prev:GetText() == "« Vorherige Ausgabe"
-    and f.next:GetText() == "Nächste Ausgabe »" and f.chronicle:GetText() == "Chronik"
-    and f.issueLabel:GetText() == "Ausgabe vom 20. November", "the footer links are 13 px ink text: no red buttons")
-  check(Same(f.issueLabel._ink, c.H.INK) and Spread(f), "previous, issue date, next and Chronik spread evenly across the footer")
-  check(not f.next:IsEnabled() and not f.next.underline:IsShown() and Live(f.prev) and Live(f.chronicle)
+  check(InkFooter(f) and templates[f.prev] == false and templates[f.next] == false and f.prev:GetText() == "« Vorherige Ausgabe"
+    and f.next:GetText() == "Nächste Ausgabe »", "the footer has just the two links, 13 px ink text: no red buttons, no Chronik")
+  check(Spread(f), "'Vorherige Ausgabe' sits at the left margin, 'Nächste Ausgabe' at the right; the date is only in the top line")
+  check(not f.next:IsEnabled() and not f.next.underline:IsShown() and Live(f.prev)
     and Darker(f.prev.label._ink, f.next.label._ink), "on the newest issue 'Nächste Ausgabe' is greyed, the live links in ink")
   check(R(f.prev).width >= utf8.len("« Vorherige Ausgabe") * 13 * Layout.CHAR_EM - 0.5, "each link is as wide as its words")
   local idle = f.prev.label._ink
@@ -710,16 +706,11 @@ do
   f.prev:GetScript("OnLeave")(f.prev)
   check(not f.prev.underline:IsShown() and not Darker(f.prev.label._ink, idle), "leaving it gives back the plain ink")
   Click(f.prev)
-  check(f.issueLabel:GetText() == "Ausgabe vom 18. November" and Live(f.next) and not f.prev:IsEnabled()
+  check(f.paper.meta.mid:GetText() == "Mittwoch, 18. November" and Live(f.next) and not f.prev:IsEnabled()
     and Darker(f.next.label._ink, f.prev.label._ink) and Spread(f), "the links page back an issue, and the greyed one follows")
   Click(f.next)
-  check(f.issueLabel:GetText() == "Ausgabe vom 20. November", "and forward again")
+  check(f.paper.meta.mid:GetText() == "Freitag, 20. November", "and forward again")
   check(f.msg == nil and f.logPanel == nil, "the sheet holds the newspaper only: no log and no dark log panel")
-  Click(f.chronicle)
-  local page = c.env.RavenquillExpeditionOverview.optView.pages.Highlights
-  check(not f:IsShown() and c.env.RavenquillExpedition.optionsModule == "Highlights" and page:IsShown() and page.msg ~= nil,
-    "Chronik closes the sheet and opens the Chronik in the /rq Highlights tab")
-  c.H:ShowWindow()
   Click(close)
   check(not f:IsShown(), "the × closes the sheet")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")

@@ -461,7 +461,9 @@ do
 
   local function SetMeta(meta, issue, when)
     meta.left:SetText(T.META_LEFT)
-    meta.mid:SetText(when.weekday .. ", " .. News.Fill(T.SHORT_DATE, when))
+    local date = when.weekday .. ", " .. News.Fill(T.SHORT_DATE, when)
+    local week = issue and issue.week
+    meta.mid:SetText(week and (date .. " · " .. News.Fill(T.META_WEEK, { week = week.no })) or date)
     meta.right:SetText(News.Fill(T.EAR_NO, { no = issue and issue.no or 0 }) .. " · " .. T.EAR_COST)
   end
 
@@ -482,13 +484,9 @@ local function IssueIndex(days, day)
   return #days
 end
 
-local function SetNav(f, i, n, issue)
+local function SetNav(f, i, n)
   H.SetEnabled(f.prev, i > 1)
   H.SetEnabled(f.next, i < n)
-  local label = issue and News.Fill(issue.week and T.SUNDAY_EDITION or T.ISSUE_OF,
-    { date = News.Fill(T.SHORT_DATE, DateVars(issue.t)), week = issue.week and issue.week.no })
-  f.issueLabel:SetText(label or T.NO_ISSUE)
-  H.SpreadNav(f)
 end
 
 function H:RenderPaper(f)
@@ -497,7 +495,7 @@ function H:RenderPaper(f)
   local issue = News.Edition(days, i, T, self:NewsContext())
   FillPaper(f.paper, issue)
   if f.fit then f.fit(f) end
-  SetNav(f, i, #days, issue)
+  SetNav(f, i, #days)
 end
 
 function H:PaperLead()
