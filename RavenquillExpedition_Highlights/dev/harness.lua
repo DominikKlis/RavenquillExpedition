@@ -1246,12 +1246,10 @@ do
   G.level, G.inInstance, G.itype, G.instName, G.raid = 60, true, "raid", "Pechschwingenhort", true
   G.group = { raid1 = { "Me", "Smith" }, raid2 = { "Bud", "Stone" } }
   c.fire("PLAYER_ENTERING_WORLD")
-  local kills = {}
   for i = 1, 8 do
     c.fire("ENCOUNTER_END", 610 + i, "Boss " .. i, 9, 40, 1)
     local k
     for _, e in ipairs((c.H:Log())) do if e.k == "boss" and e.enc == 610 + i then k = e end end
-    kills[i] = k
     advance(20)
     c.fire("CHAT_MSG_ADDON", "RQE1", ("H;1;b;%d;%d;Bud Stone;60;9;%d;0;1;%s;Pechschwingenhort;2"):format(k.t + 5, i, k.enc, k.boss),
       "GUILD", "Bud Stone")
