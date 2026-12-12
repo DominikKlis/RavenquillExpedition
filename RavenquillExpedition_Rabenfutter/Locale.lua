@@ -41,8 +41,7 @@ local L = {
 
   ALERT = "Raven food: %s",
   ALERT_NOTE = "Raven food: %s (%s)",
-  SEEN_TARGET = "your target", SEEN_MOUSEOVER = "under your mouse", SEEN_NAMEPLATE = "nameplate",
-  ALERT_WHERE = "%s spotted (%s)",
+  ALERT_WHERE = "%s spotted", ALERT_BY = "%s · %s",
 
   COL_NAME = "Name", COL_LEVEL = "Lvl", COL_WHO = "Race / class", COL_NOTE = "Note", COL_BY = "By", COL_WHEN = "When",
   COL_WHERE = "Place", TIP_WHERE = "Place: %s",
@@ -115,8 +114,7 @@ local deDE = {
 
   ALERT = "Rabenfutter: %s",
   ALERT_NOTE = "Rabenfutter: %s (%s)",
-  SEEN_TARGET = "dein Ziel", SEEN_MOUSEOVER = "unter der Maus", SEEN_NAMEPLATE = "Namensplakette",
-  ALERT_WHERE = "%s gesichtet (%s)",
+  ALERT_WHERE = "%s gesichtet", ALERT_BY = "%s · %s",
 
   COL_NAME = "Name", COL_LEVEL = "Lvl", COL_WHO = "Volk / Klasse", COL_NOTE = "Notiz", COL_BY = "Von", COL_WHEN = "Wann",
   COL_WHERE = "Ort", TIP_WHERE = "Ort: %s",

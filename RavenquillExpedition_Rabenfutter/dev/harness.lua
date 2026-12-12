@@ -208,10 +208,15 @@ check(kd:GuildStore("sync").ready == true and (kd:GuildStore("sync").upto or 0) 
 
 section("A listed player shows up")
 a.units.target = { name = "Evil Guy", class = "ROGUE" }
+a.env.RAID_CLASS_COLORS = { SHAMAN = { r = 0, g = 0.44, b = 0.87 } }
 local soundsBefore = #a.sounds
 a.fire("PLAYER_TARGET_CHANGED")
-check(a.printedMatch("[Raven Food]:|r |cffff3030Evil Guy (camps the flight master in Goldshire) spotted (your target)") ~= nil, "chat warning with the note")
+local annaInBlue = "|cff0070deAnna Stone|r|cffff3030"
+check(a.printedMatch("[Raven Food]:|r |cffff3030Evil Guy (camps the flight master in Goldshire) · " .. annaInBlue .. " spotted|r") ~= nil,
+  "chat warning with the note and who listed him in her class color, without how he was seen")
 check(#a.banners == 1 and #a.sounds == soundsBefore + 1, "warning on screen and a sound")
+check(a.banners[1] == "|cffff3030Raven food: Evil Guy (camps the flight master in Goldshire) · " .. annaInBlue .. "|r",
+  "the warning on screen names who listed him, in her class color")
 a.fire("PLAYER_TARGET_CHANGED")
 a.units.mouseover = { name = "Evil Guy" }
 a.fire("UPDATE_MOUSEOVER_UNIT")
@@ -219,7 +224,7 @@ check(#a.banners == 1, "the same player doesn't warn again within 5 minutes")
 sched:advance(301)
 a.units.nameplate3 = { name = "Evil Guy" }
 a.fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
-check(#a.banners == 2 and a.printedMatch("(nameplate)") ~= nil, "after the gap a nameplate warns again")
+check(#a.banners == 2 and a.printedMatch("(nameplate)") == nil, "after the gap a nameplate warns again, without saying it was a nameplate")
 a.units.target = { name = "Friendly Fred" }
 a.fire("PLAYER_TARGET_CHANGED")
 check(#a.banners == 2, "unlisted players don't warn")
@@ -233,7 +238,7 @@ for _, f in ipairs(a.frames) do listensToCombatLog = listensToCombatLog or f._ev
 check(not listensToCombatLog, "never listens to the combat log: registering it is forbidden on Forever")
 a.units.target = { name = "Evil Guy" }
 a.fire("PLAYER_TARGET_CHANGED")
-check(#a.printed == printedBefore + 1 and a.printed[#a.printed].text:find("your target", 1, true) and #a.banners == 2 and #a.sounds == soundsBefore,
+check(#a.printed == printedBefore + 1 and a.printed[#a.printed].text:find("Evil Guy", 1, true) and #a.banners == 2 and #a.sounds == soundsBefore,
   "with banner and sound off a sighting warns in chat only")
 ka:Option("banner").set(true)
 ka:Option("sound").set(true)
@@ -562,6 +567,10 @@ a.units.target = { name = "Ganker Gus" }
 a.fire("PLAYER_TARGET_CHANGED")
 check(a.banners[#a.banners]:find("Bounty: 1 blood penny", 1, true) and a.printedMatch("Ganker Gus") ~= nil,
   "spotting a player with a bounty names the bounty in the warning")
+check(a.banners[#a.banners]:find("|cff0070deAnna Stone|r|cffff3030 · Bounty: 1 blood penny", 1, true) ~= nil,
+  "the bounty comes after who listed him")
+check(ka.Author("Stranger Sam") == "Stranger Sam" and ka.Author(nil) == nil and ka.Author("") == nil,
+  "someone not in the roster is named without a color, and an entry without an author names nobody")
 a.units.target = nil
 ka:Unmark("Ganker Gus")
 sched:advance(30)
