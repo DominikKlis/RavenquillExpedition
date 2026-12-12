@@ -43,8 +43,10 @@ end
 
 local function ShowNote(popup, data)
   local box = EditBoxOf(popup)
+  if not box then return end
   local e = data and K:Entry(data.key)
-  if box then box:SetText(e and e.note or ""); box:HighlightText() end
+  box:SetText(e and e.note or "")
+  box:HighlightText()
 end
 
 local function ShowEmpty(popup)
@@ -56,9 +58,17 @@ if type(StaticPopupDialogs) == "table" then
   StaticPopupDialogs[NOTE_POPUP] = Popup(L.POPUP_NOTE, AcceptNote, function(p) ShowNote(p, p.data) end)
   StaticPopupDialogs[NAME_POPUP] = Popup(L.POPUP_NAME, AcceptName, ShowEmpty)
 end
-K.popups = { note = NOTE_POPUP, name = NAME_POPUP, AcceptNote = AcceptNote, AcceptName = AcceptName }
+K.popups = { note = NOTE_POPUP, name = NAME_POPUP, AcceptNote = AcceptNote, AcceptName = AcceptName, ShowNote = ShowNote }
+
+local function WithPlace(info)
+  local out = {}
+  for f, v in pairs(type(info) == "table" and info or {}) do out[f] = v end
+  out.place = K.Place()
+  return out
+end
 
 function K:AskNote(key, info)
+  if not K:IsListed(key) then info = WithPlace(info) end
   SafeCall(StaticPopup_Show, NOTE_POPUP, key, nil, { key = key, info = info })
 end
 
@@ -90,12 +100,13 @@ end
 function K.FillMenu(root, key, info)
   root:CreateDivider()
   if not K:IsListed(key) then
-    root:CreateButton(L.MENU_ADD, function() K:Mark(key, "", info) end)
+    root:CreateButton(L.MENU_ADD, function() K:AskNote(key, info) end)
   else
     root:CreateButton(L.MENU_EDIT, function() K:AskNote(key, info) end)
-    root:CreateButton(L.MENU_REMOVE, function() K:Unmark(key) end)
+    if K:CanRemove(key) then root:CreateButton(L.MENU_REMOVE, function() K:Unmark(key) end) end
   end
   if not K:Bounty(key) then root:CreateButton(L.LINK_BOUNTY, function() K:SetBounty(key, "", info) end) end
+  if K:CanWithdraw(key) then root:CreateButton(L.MENU_WITHDRAW, function() K:WithdrawBounty(key) end) end
 end
 
 local function ExtendMenu(_, root, context)

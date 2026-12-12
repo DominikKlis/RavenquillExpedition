@@ -17,6 +17,9 @@ CurseForge install or this clone, chosen with `scripts/switch-addons.ps1 dev|cur
   with `feat:` bumps the minor version (0.17.0-beta), `fix:`/`perf:` the patch (0.16.1-beta); `chore:`, `docs:`, `ci:`,
   `refactor:`, `test:` publish nothing (`.github/workflows/auto-release.yml`). Still beta: every version ends in
   `-beta` and a breaking change (`!` or `BREAKING CHANGE:`) only bumps the minor. Never push a `v*` tag by hand.
+  **Small things are `fix:`, not `feat:`**, even when they add something: a column, a tab, a popup, sorting, wording.
+  Keep `feat:` for a new module or a big new feature. Every commit in the PR counts, so a single `feat:` commit
+  bumps the minor. Put related changes in one PR, so one merge makes one release.
 - `RavenquillExpedition_Workshop` ships. Its recipe data in `Data/` is maintained by hand: no generator, and no
   addon other than Auctionator may be needed at runtime or to build or test it (SimGear only for the optional score
   tests). `dev/harness_data.lua` checks the data.
