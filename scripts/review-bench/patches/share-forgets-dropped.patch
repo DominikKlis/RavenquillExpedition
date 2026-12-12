@@ -1,0 +1,27 @@
+diff --git a/RavenquillExpedition_Rabenfutter/Sync.lua b/RavenquillExpedition_Rabenfutter/Sync.lua
+index a59a348..a2f995d 100644
+--- a/RavenquillExpedition_Rabenfutter/Sync.lua
++++ b/RavenquillExpedition_Rabenfutter/Sync.lua
+@@ -34,16 +34,13 @@ local function NextPending()
+ end
+ 
+ local function Flush()
+-  if S.sending or not K.settings.share then return end
++  if not K.settings.share then return end
+   local key, e = NextPending()
+-  if not key then return end
+-  S.sending = true
+-  ch:Send("e", Message(key, e), { onResult = function(status)
+-    S.sending = false
+-    if status ~= "delivered" then return end
+-    if K:Store()[key] == e then S.pending[key] = nil end
+-    Flush()
+-  end })
++  while key do
++    S.pending[key] = nil
++    ch:Send("e", Message(key, e))
++    key, e = NextPending()
++  end
+ end
+ 
+ function K:Share(key)

@@ -1,0 +1,15 @@
+diff --git a/RavenquillExpedition_Rabenfutter/Focus.lua b/RavenquillExpedition_Rabenfutter/Focus.lua
+index e1d92ad..4714860 100644
+--- a/RavenquillExpedition_Rabenfutter/Focus.lua
++++ b/RavenquillExpedition_Rabenfutter/Focus.lua
+@@ -62,6 +62,10 @@ end
+ function K:OfferFocus(key, unit)
+   if not self.settings.focusButton then return end
+   F.pending, F.pendingAt = { key = key, name = TargetName(unit, key) }, GetTime()
++  if F.button and F.button:IsShown() and F.button:GetAttribute("macrotext") ~= FocusMacro(F.pending.name) then
++    F.shownToken = F.shownToken + 1
++    F.button:Hide()
++  end
+   if InCombat() then return end
+   ShowPending()
+ end

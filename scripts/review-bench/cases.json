@@ -1,0 +1,172 @@
+[
+  {
+    "id": "focus-hide-in-combat",
+    "kind": "planted",
+    "base": "1fbe9093b8fab5dbd8684058f381e918a6a9b0c9",
+    "head": "995ff67209bdd39da86075ab4964b2ed64aa81b1",
+    "patch": "focus-hide-in-combat.patch",
+    "title": "feat(rabenfutter): a button to focus a listed player when one shows up",
+    "bug": "K:OfferFocus now hides the focus button when a different listed player shows up, before its in-combat check. The button is a SecureActionButtonTemplate frame, so calling Hide() on it during combat lockdown is a blocked action (ADDON_ACTION_BLOCKED, taint). It happens exactly when two listed players are seen in a fight, the main use case. Hiding must wait for PLAYER_REGEN_ENABLED like HideNowOrAfterCombat does.",
+    "files": [
+      "RavenquillExpedition_Rabenfutter/Focus.lua"
+    ]
+  },
+  {
+    "id": "share-forgets-dropped",
+    "kind": "planted",
+    "base": "f7549f2b5aa2a4247bae6e25e0cd00618a5f173e",
+    "head": "f685631deeddcde647ee25e5a8f27f90462903e4",
+    "patch": "share-forgets-dropped.patch",
+    "title": "feat(core): pace guild sync to the game's measured limits, also in dungeons and combat",
+    "bug": "Rabenfutter's Flush now removes each entry from S.pending before sending and no longer waits for the send result. A send the core drops (channel throttled, offline, queue full) is never retried, so that list change never reaches the guild until the entry changes again; the 60 s Retry ticker has nothing left to send. It also queues every pending entry at once instead of one at a time.",
+    "files": [
+      "RavenquillExpedition_Rabenfutter/Sync.lua"
+    ]
+  },
+  {
+    "id": "catchup-without-margin",
+    "kind": "planted",
+    "base": "fd0d6f870fb6c66df8c85e7d878ccdb73f6fc8a6",
+    "head": "af0ac862c4036d6a52534e340c37f9668f35a099",
+    "patch": "catchup-without-margin.patch",
+    "title": "feat(rabenfutter): death traces, green line for a shared add",
+    "bug": "The login catch-up ask now starts exactly at the stored upto time instead of upto minus a 300 s margin. Entry times come from other players' clocks and an answer's upto from the answerer, so entries written with a time at or slightly before upto (clock skew between players, or entries that arrived while the last page was being answered) are never asked for again and stay missing for that player.",
+    "files": [
+      "RavenquillExpedition_Rabenfutter/Sync.lua"
+    ]
+  },
+  {
+    "id": "page-splits-equal-times",
+    "kind": "planted",
+    "base": "1e8109b3a5c2f5f4b309ea9892a035162011329b",
+    "head": "9a5df217731e0d2cb040ad06cec827700e6d2b08",
+    "patch": "page-splits-equal-times.patch",
+    "title": "feat(rabenfutter): a skull over listed players",
+    "bug": "K:Since now cuts a catch-up page at exactly the limit even when the next entries have the same time t as the last one sent. The next page is asked with since = that t and Since only returns entries with e.t > since, so the remaining entries sharing that timestamp are skipped for good. A guild with more than 40 entries written in the same second (an import, or a batch of adds) never fully syncs.",
+    "files": [
+      "RavenquillExpedition_Rabenfutter/Rabenfutter.lua"
+    ]
+  },
+  {
+    "id": "workshop-orders-rows-without-height",
+    "kind": "history",
+    "base": "6cd18f432f76ed90a5fc9d2f8768437438d0342e",
+    "head": "5035bc055f626deed8e6959ce8ba40a332a6b903",
+    "title": "feat(workshop): an Orders tab for the work order board, and Request beside every recipe",
+    "bug": "In UI/Orders.lua the list header rows (CreateHead) and the empty-list rows (CreateEmpty) are plain frames that never get a height, unlike CreateCard which calls SetHeight(UI.ORDER_CARD_H - 6). The scroll list only anchors them, so they stay 0 px tall: their title/subtitle and the 'no orders' text hang outside the frame and overlap the neighbouring rows of the board.",
+    "files": [
+      "RavenquillExpedition_Workshop/UI/Orders.lua"
+    ],
+    "fix": "0a516ea6d1ed161d65e6b421f8d42fa8241e0a23"
+  },
+  {
+    "id": "core-pacing-overruns-old-client-intake",
+    "kind": "history",
+    "base": "f7549f2b5aa2a4247bae6e25e0cd00618a5f173e",
+    "head": "6dfb6533a7158ed9ba71b2bde549bb83dcb1a8fb",
+    "title": "feat(core): pace the guild channel to the game's measured limits, also in dungeons and combat",
+    "bug": "The new token-bucket pacing sends a whole login queue (about 27 messages) in roughly 2 s, and the receive-side INTAKE_PER_MIN is raised from 15 to GUILD_BURST + 60 * GUILD_RATE. Guildmates still running an older release (up to 0.14.3) keep the old intake cap of 15 messages per sender per minute and silently drop everything above it ('intake limit'), so a mixed-version guild loses most of an updated client's sync messages. The sender needs to stay at 15/min while such peers are online (or the change needs a compatibility plan).",
+    "files": [
+      "RavenquillExpedition/Comm.lua"
+    ],
+    "fix": "e7d45c44f201d0e03895a543a99c239db85dc1ef"
+  },
+  {
+    "id": "highlights-relay-crossing-duplicates",
+    "kind": "history",
+    "base": "f7549f2b5aa2a4247bae6e25e0cd00618a5f173e",
+    "head": "6dfb6533a7158ed9ba71b2bde549bb83dcb1a8fb",
+    "title": "feat(core): pace the guild channel to the game's measured limits, also in dungeons and combat",
+    "bug": "In Highlights/Sync.lua NextRelay now skips a queued relay only if S.heard[id] >= offeredAt, replacing the old 15-minute Fresh(S.heard[id], C.OPEN) window, and Offer no longer checks heard at all. A key list or want that a guildmate sent before hearing someone else's relay arrives just after that relay, gets offered again with a later offeredAt, and the entry is relayed a second time; with the faster pacing these crossings are common, so a four-member login sends far more relays than entries (75 for 57).",
+    "files": [
+      "RavenquillExpedition_Highlights/Sync.lua"
+    ],
+    "fix": "93c575bd57f707dc9ef65f67e3839d91160d384d"
+  },
+  {
+    "id": "core-refused-send-retried-forever",
+    "kind": "history",
+    "base": "f7549f2b5aa2a4247bae6e25e0cd00618a5f173e",
+    "head": "d5bfb721d549e15bbe9bf463c63b4a111e841756",
+    "title": "feat(core): the guild channel keeps sending inside dungeons, battlegrounds and combat",
+    "bug": "The instance/combat gate is removed from the event and record lanes, and a send the game refuses ('error') now just stays at the head of the queue and is retried on every pump tick, still spending a token each time, instead of a hold or a drop. During a boss encounter the game refuses every SendAddonMessage (code 11) for the whole fight, so the pump keeps hammering the refused head item, burns the bucket, and blocks every queued message behind it with no backoff or lock state until the fight ends or the item expires.",
+    "files": [
+      "RavenquillExpedition/Comm.lua"
+    ],
+    "fix": "4f1bf072b2f273a4892c43bc69d6b320d9cc5054"
+  },
+  {
+    "id": "synced-store-never-prunes",
+    "kind": "history",
+    "base": "09bfdc6e74e5753f92c5b64d6c64786155a4e128",
+    "head": "cf6e8a1de4ce17dec98a46be1db160460d956751",
+    "title": "feat(core): mod:NewSyncedStore, a guild-synced keyed store with catch-up",
+    "bug": "Store:Prune is only ever called by a module by hand: Store:Login asks for catch-up without pruning first, and Prune does not drop entries the module's accept hook would refuse. Expired or refused records therefore stay in SavedVariables across sessions and keep being sent out in catch-up answers to every guildmate who asks (receivers reject them, but the bandwidth and the stale data remain).",
+    "files": [
+      "RavenquillExpedition/SyncedStore.lua"
+    ],
+    "fix": "14f5786ba7373ac75a85a3ea74cfd57e9dcb539f"
+  },
+  {
+    "id": "highlights-first-kills-fold-other-groups",
+    "kind": "history",
+    "base": "49a1eedb398583fd7fc5d63a03ddbbd932496b73",
+    "head": "603a680fa4358c4886ed70ee12d58202cc33c47e",
+    "title": "feat(highlights): guildmates' old first kills at one boss are one line",
+    "bug": "The new SameVisit folds a first kill into an existing line when any kill in that line, by anyone, came within KILL_SLACK (60 s) in the same dungeon, without checking it was the same encounter. Two separate guild groups in the same dungeon who each kill a (different) boss within a minute of each other are merged into one 'Hanne, Tamo und Ole' line, naming people who were never in a group together.",
+    "files": [
+      "RavenquillExpedition_Highlights/Kinds.lua"
+    ],
+    "fix": "d8076390627cce61caffe4687bd2ecf15a2699ec"
+  },
+  {
+    "id": "highlights-sunday-epic-shown-twice",
+    "kind": "history",
+    "base": "4804286f36f48908cf9e8e47e729365e79b43308",
+    "head": "e59f8dd63db7b8c2dcb641585e32c63fefe4f4fd",
+    "title": "feat(highlights): the Sunday edition leads with the week's biggest stories",
+    "bug": "The Sunday issue now picks its lead, second and extra stories from the whole week (Ranked), but the week review built by News.Week/Finds still counts every epic of the week for 'Glückspilz der Woche'. An epic loot from earlier in the week that becomes a Sunday story is therefore shown twice on the same page: once as a story and again as the find of the week. The review needs to know which groups the issue already tells.",
+    "files": [
+      "RavenquillExpedition_Highlights/News.lua",
+      "RavenquillExpedition_Highlights/Week.lua"
+    ],
+    "fix": "837a3159023a1fe9571c43c7243aa61143499ae5"
+  },
+  {
+    "id": "rabenfutter-focus-button-hides-on-press",
+    "kind": "history",
+    "base": "1fbe9093b8fab5dbd8684058f381e918a6a9b0c9",
+    "head": "995ff67209bdd39da86075ab4964b2ed64aa81b1",
+    "title": "feat(rabenfutter): a button to focus a listed player when one shows up",
+    "bug": "The secure focus button registers for both 'AnyUp' and 'AnyDown' and its PostClick handler hides the button unconditionally. PostClick already fires on the mouse-down, so the button hides before the release; when the client runs actions on key up (the default), the up-click lands on a hidden button and the /focus macro never runs. PostClick must only hide on the up event (or the button register only one direction).",
+    "files": [
+      "RavenquillExpedition_Rabenfutter/Focus.lua"
+    ],
+    "fix": "0c370cb6aa2824f76f3cf0f30c80dc6dbe205aed"
+  },
+  {
+    "id": "rabenfutter-purses-no-catchup",
+    "kind": "history",
+    "base": "c0db0e3b6bbd62ab7244319107010737a55d1d20",
+    "head": "f334b69aedabde29a187f55139595153c7b63d57",
+    "title": "feat(rabenfutter): bounties, blood pennies and hunter titles",
+    "bug": "Hunter purses are synced only as fire-and-forget 'h' broadcasts (K:SendPurse in Sync.lua, sent from Hunt.lua at the owner's login, on claims and after honor kills); the ask/done catch-up only pages list entries. A guildmate who was offline when a purse went out never learns it, so the /rq bounty hunter ranking and tooltip titles differ between players until that hunter sends again; H.sentT is also set before sending with no onResult, so a dropped purse is never resent. Core's mod:NewSyncedStore already provides catch-up for this.",
+    "files": [
+      "RavenquillExpedition_Rabenfutter/Sync.lua",
+      "RavenquillExpedition_Rabenfutter/Hunt.lua"
+    ],
+    "fix": null
+  },
+  {
+    "id": "rabenfutter-push-buttons-as-tabs",
+    "kind": "history",
+    "base": "c0db0e3b6bbd62ab7244319107010737a55d1d20",
+    "head": "f334b69aedabde29a187f55139595153c7b63d57",
+    "title": "feat(rabenfutter): bounties, blood pennies and hunter titles",
+    "bug": "The Raven Food page switches between its List, Bounties and Bounty Hunters views with three UIPanelButtonTemplate push buttons (Tab() in Page.lua) and marks the current view by disabling its button. In Blizzard's UI a disabled push button means 'unavailable', not 'selected'; DESIGN.md requires tabs the way Blizzard (and the Workshop's UI/Views.lua) build them, e.g. PanelTabButtonTemplate with PanelTemplates_SelectTab/DeselectTab, or extra mod.pages entries.",
+    "files": [
+      "RavenquillExpedition_Rabenfutter/Page.lua"
+    ],
+    "fix": null
+  }
+]
