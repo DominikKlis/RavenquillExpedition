@@ -6,10 +6,6 @@ local T = GS.NewLocale(ns.NewsLocales)
 
 local MEDIA = "Interface\\AddOns\\RavenquillExpedition_Highlights\\Media\\"
 H.MASTHEAD, H.VIGNETTE = MEDIA .. "masthead", MEDIA .. "vignette"
-H.PARCHMENT_ATLAS = "spellbook-Page-Left-C60-2x"
-H.PARCHMENT_ATLAS_CROP = { 0.07, 0.95, 0.13, 0.94 }
-H.PARCHMENT = "Interface\\QuestFrame\\QuestBG"
-H.PARCHMENT_CROP = { 0.03, 0.54, 0.03, 0.6 }
 H.FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 H.TITLE_FONT, H.BASE_FONT = "Fonts\\MORPHEUS.TTF", "Fonts\\FRIZQT__.TTF"
 local INK, INK_SOFT, RULE = { 0.114, 0.078, 0.047 }, { 0.29, 0.227, 0.165 }, { 0.44, 0.33, 0.22 }
@@ -17,10 +13,10 @@ local ACCENT, PAPER = { 0.478, 0.165, 0.078 }, { 0.937, 0.886, 0.765 }
 local WOODCUT = { tint = { 0.86, 0.68, 0.46 }, border = 3, crop = { 0.08, 0.92, 0.08, 0.92 } }
 H.INK, H.INK_SOFT, H.RULE, H.ACCENT, H.PAPER = INK, INK_SOFT, RULE, ACCENT, PAPER
 local SIZE = { designW = 900, designH = 780, minScale = 0.75, defaultW = 900, defaultH = 780, captionLines = 3.8,
-  top = 26, side = 34, mastW = 232, mastH = 58, metaGap = 8, metaPad = 5, headGap = 14, sideW = 250, gap = 22, leadGap = 10,
+  top = 26, side = 34, mastW = 232, mastH = 58, metaGap = 8, headGap = 14, sideW = 250, gap = 22, leadGap = 10,
   dekPad = 8, icon = 110, colGap = 18, captionGap = 4, lowerGap = 12, lowerPad = 10, storyHeadTop = 2, storyHeadGap = 6,
   sidePad = 18, titleGap = 10, itemPad = 8, secondMin = 110, boxPadX = 14, boxPadY = 8 }
-local ROLES = { masthead = { 44, 1, true }, meta = { 13, 1 }, caption = { 12, 1.2 }, kicker = { 12, 1 },
+local ROLES = { masthead = { 44, 1, true }, caption = { 12, 1.2 }, kicker = { 12, 1 },
   head = { 34, 1.05, true }, dek = { 16, 1.35 }, body = { 15, 1.45 }, storyHead = { 20, 1.15, true }, story = { 14.5, 1.42 },
   briefTitle = { 22, 1, true }, time = { 12, 1 }, brief = { 14, 1.4 }, note = { 12, 1.3 }, figure = { 40, 1, true },
   figureLabel = { 16, 1.2 }, honor = { 24, 1.1, true } }
@@ -108,8 +104,7 @@ do
   end
 
   local function Meta(paper)
-    paper.meta = { top = Rule(paper, 2, INK), bottom = Rule(paper, 1), left = Text(paper, "meta", { color = INK_SOFT }),
-      mid = Text(paper, "meta", { color = INK_SOFT }), right = Text(paper, "meta", { color = INK_SOFT }) }
+    paper.headRule = Rule(paper, 2, INK)
   end
 
   local function Woodcut(paper)
@@ -191,17 +186,6 @@ local function Fit(set, paragraphs, maxH)
   set("")
 end
 
-local function MetaRow(paper, y, w)
-  local meta, side = paper.meta, SIZE.side
-  local wl, wm, wr = Unbounded(meta.left), Unbounded(meta.mid), Unbounded(meta.right)
-  local gap = (w - 2 * side - wl - wm - wr) / 2
-  Anchor(paper, meta.left, side, y)
-  Anchor(paper, meta.mid, side + wl + gap, y)
-  meta.right:ClearAllPoints()
-  meta.right:SetPoint("TOPRIGHT", paper, "TOPRIGHT", -side, -y)
-  return y + math.max(Height(meta.left), Height(meta.mid), Height(meta.right))
-end
-
 local function FlowHead(paper, w)
   local side, top, m = SIZE.side, SIZE.top, paper.masthead
   local mw, mh = U(paper, SIZE.mastW), U(paper, SIZE.mastH)
@@ -209,10 +193,8 @@ local function FlowHead(paper, w)
   Anchor(paper, m.texture, (w - mw) / 2, top)
   Anchor(paper, m.text, side, top, w - 2 * side)
   local y = top + mh + U(paper, SIZE.metaGap)
-  Anchor(paper, paper.meta.top, side, y, w - 2 * side)
-  y = MetaRow(paper, y + 2 + U(paper, SIZE.metaPad), w) + U(paper, SIZE.metaPad)
-  Anchor(paper, paper.meta.bottom, side, y, w - 2 * side)
-  return y + 1 + U(paper, SIZE.headGap)
+  Anchor(paper, paper.headRule, side, y, w - 2 * side)
+  return y + 2 + U(paper, SIZE.headGap)
 end
 
 local function SetCaption(paper, caption, text, width)
@@ -463,16 +445,16 @@ do
       offersTests = true }
   end
 
-  local function SetMeta(meta, issue, when)
-    meta.left:SetText(T.META_LEFT)
-    meta.mid:SetText(when.weekday .. ", " .. News.Fill(T.SHORT_DATE, when))
-    meta.right:SetText(News.Fill(T.EAR_NO, { no = issue and issue.no or 0 }) .. " · " .. T.EAR_COST)
+  local function DateLine(issue, when)
+    local date = when.weekday .. ", " .. News.Fill(T.SHORT_DATE, when)
+    local week = issue and issue.week
+    return week and (date .. " · " .. News.Fill(T.META_WEEK, { week = week.no })) or date
   end
 
   FillPaper = function(paper, issue)
     paper.issue = issue
     local when = DateVars(issue and issue.t or GS:Now())
-    SetMeta(paper.meta, issue, when)
+    paper.dateLine = DateLine(issue, when)
     SetLead(paper.lead, issue and issue.lead or EmptyStory())
     SetStory(paper.second, issue and issue.second or NoSecond())
     SetStory(paper.third, issue and issue.extra[1])
@@ -486,13 +468,10 @@ local function IssueIndex(days, day)
   return #days
 end
 
-local function SetNav(f, i, n, issue)
+local function SetNav(f, i, n)
   H.SetEnabled(f.prev, i > 1)
   H.SetEnabled(f.next, i < n)
-  local label = issue and News.Fill(issue.week and T.SUNDAY_EDITION or T.ISSUE_OF,
-    { date = News.Fill(T.SHORT_DATE, DateVars(issue.t)), week = issue.week and issue.week.no })
-  f.issueLabel:SetText(label or T.NO_ISSUE)
-  H.SpreadNav(f)
+  f.dateLabel:SetText(f.paper.dateLine or "")
 end
 
 function H:RenderPaper(f)
@@ -501,7 +480,7 @@ function H:RenderPaper(f)
   local issue = News.Edition(days, i, T, self:NewsContext())
   FillPaper(f.paper, issue)
   if f.fit then f.fit(f) end
-  SetNav(f, i, #days, issue)
+  SetNav(f, i, #days)
 end
 
 function H:PaperLead()
@@ -510,9 +489,35 @@ function H:PaperLead()
   return issue and issue.lead
 end
 
+local PAGE_TURN = { sound = 836, from = 0.15, seconds = 0.25 }
+
+local function InkFade(paper)
+  if paper.inkFade or not paper.CreateAnimationGroup then return paper.inkFade end
+  local group = GS.SafeCall(paper.CreateAnimationGroup, paper)
+  if not group then return end
+  local fade = group:CreateAnimation("Alpha")
+  fade:SetFromAlpha(PAGE_TURN.from)
+  fade:SetToAlpha(1)
+  fade:SetDuration(PAGE_TURN.seconds)
+  fade:SetSmoothing("OUT")
+  paper.inkFade = group
+  return group
+end
+
+local function TurnPage(f)
+  SafeCall(PlaySound, SOUNDKIT and SOUNDKIT.IG_ABILITY_PAGE_TURN or PAGE_TURN.sound)
+  local fade = InkFade(f.paper)
+  if not fade then return end
+  fade:Stop()
+  fade:Play()
+end
+
 function H:StepIssue(f, delta)
   local days = self:Issues()
   local target = days[IssueIndex(days, f.issueDay) + delta]
-  if target then f.issueDay = target.day end
+  if target then
+    f.issueDay = target.day
+    TurnPage(f)
+  end
   self:Refresh()
 end

@@ -436,4 +436,5 @@ function H:OnLogin()
   wasInInstance = GS:InInstance()
   self:OnLoginOutbox()
   self:OnLoginSync()
+  H.PreloadParchment()
 end

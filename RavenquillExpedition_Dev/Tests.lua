@@ -673,8 +673,8 @@ local function CheckNewspaper(t, H)
   if not paper then return end
   local m, p = paper.masthead, paper.parchment
   t:ok(m.loaded, ("masthead texture loaded (SetTexture returned %s; %s)"):format(tostring(m.result), TextureFacts(m.texture)))
-  t:ok(p.source == "texture", ("parchment texture loaded: %s (%s; %s)"):format(p.source, H.PARCHMENT, TextureFacts(p.texture)))
-  t:ok(p.vignette:IsShown(), ("vignette loaded (%s)"):format(TextureFacts(p.vignette)))
+  t:ok(p.torn and #p.pieces == 9, ("torn parchment sliced from %s (%s)"):format(H.PARCHMENT_ATLAS, TextureFacts(p.texture)))
+  t:ok(not p.base:IsShown() and not p.vignette:IsShown(), "no square paper base or vignette behind the torn edges")
   local font = paper.lead.head:GetFont()
   t:ok(type(font) == "string" and font:upper():find("MORPHEUS", 1, true) ~= nil, "headline font: " .. tostring(font))
   local off = Dev.TextOutside(paper)
@@ -727,8 +727,9 @@ Dev:Register("highlights.smoke", function(t)
   t:ok(okWin, "newspaper window opens and fills" .. (okWin and "" or (": " .. tostring(err))))
   CheckNewspaper(t, H)
   local frame = _G.RavenquillExpeditionHighlightsFrame
-  local okLog, logErr = pcall(function() frame.chronicle:Click() end)
-  t:ok(okLog and not frame:IsShown(), "CHRONIK closes the sheet" .. (okLog and "" or (": " .. tostring(logErr))))
+  t:ok(frame.chronicle == nil and frame.issueLabel == nil, "the footer has only the two issue links")
+  local okLog, logErr = pcall(function() frame:Hide(); RavenquillExpedition:ShowModulePage(H.name) end)
+  t:ok(okLog and not frame:IsShown(), "the sheet closes and /rq opens on Highlights" .. (okLog and "" or (": " .. tostring(logErr))))
   t:after(1, function() CheckTab(t) end)
 end, 30)
 

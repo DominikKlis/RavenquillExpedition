@@ -6,13 +6,25 @@ local check = Kit.check
 local SPEC = { side = 34, mainW = 560, col = 269, gap = 22, sideW = 250, sidePad = 18, icon = 110, colGap = 18, mastW = 232,
   mastH = 58, small = 0.75 }
 
-local ATLAS_UV = { leftTexCoord = 0, rightTexCoord = 0.791, topTexCoord = 0, bottomTexCoord = 0.666 }
+local BOOK = { file = 4343, width = 1620, height = 1364, leftTexCoord = 1 / 2048, rightTexCoord = 1621 / 2048,
+  topTexCoord = 1 / 2048, bottomTexCoord = 1365 / 2048 }
+local CARD = { file = 4242, width = 515, height = 438, leftTexCoord = 257 / 1024, rightTexCoord = 772 / 1024,
+  topTexCoord = 152 / 1024, bottomTexCoord = 590 / 1024 }
 
 local function LayoutClient(name, locale, extra)
   return NK.Client(name, locale, function(env, c)
     Layout.Install(c)
     Layout.Pin(env.UIParent, 0, 0, 1920, 1080)
-    env.C_Texture = { GetAtlasInfo = function(a) if a == "spellbook-Page-Left-C60-2x" then return ATLAS_UV end end }
+    env.C_Texture = { GetAtlasInfo = function(a)
+      if a == "ui-frame-neutral-cardparchmentwider" then return CARD end
+      if a == "spellbook-Page-Left-C60-2x" then return BOOK end
+    end }
+    c.frameMethods.CreateMaskTexture = function(s)
+      local m = s:CreateTexture(nil, "ARTWORK")
+      m._isMask = true
+      return m
+    end
+    c.frameMethods.AddMaskTexture = function(s, m) s._mask = m end
     c.frameMethods.SetAtlas = function(s, a) s._atlas, s._file, s._color = a, nil, nil; return true end
     c.frameMethods.SetDesaturated = function(s, on) s._desaturated = on end
     c.frameMethods.SetVertexColor = function(s, r, g, b) s._tint = { r, g, b } end
@@ -80,10 +92,6 @@ local function TextsOff(c, paper, rect)
   return off
 end
 
-local function AtlasGrain(c, owner, atlas)
-  for _, t in ipairs(PaperTextures(c, owner)) do if t._atlas == atlas then return t end end
-end
-
 local function ShadowSides(c, f)
   local fr, sides = R(f), {}
   for _, r in ipairs(c.regions) do
@@ -98,42 +106,93 @@ local function ShadowSides(c, f)
   return sides.left and sides.right and sides.top and sides.bottom
 end
 
-Kit.section("Paper: Blizzard's -c60 spellbook parchment fills the sheet over the paper base with a soft vignette")
+local function Near1(a, b) return math.abs(a - b) < 1e-9 end
+
+local function WithFile(c, owner, file)
+  local out = {}
+  for _, t in ipairs(PaperTextures(c, owner)) do if t._file == file then out[#out + 1] = t end end
+  return out
+end
+
+Kit.section("Paper: sharp 2x spellbook paper cut to the torn outline of Blizzard's card parchment, its burn only a faint rim")
 do
   local c, f, paper = Busy()
-  local base, rect = OpaqueBase(c, f)
-  check(base ~= nil and Same(base._color, c.H.PAPER), "the sheet has an opaque paper-coloured base covering the whole page")
-  local texts = Layout.Texts(c, paper)
-  local off = base and TextsOff(c, paper, rect) or { "no base" }
-  check(#texts >= 16 and #off == 0, "all " .. #texts .. " text regions sit on that base (" .. (off[1] or "none off") .. ")")
-  local grain = AtlasGrain(c, f, c.H.PARCHMENT_ATLAS)
-  local tc = grain and grain._tc
-  check(grain ~= nil and grain._sublevel > base._sublevel and tc and tc[1] > 0 and tc[2] < ATLAS_UV.rightTexCoord
-    and tc[3] > 0.05 and tc[4] < ATLAS_UV.bottomTexCoord,
-    "the parchment uses Blizzard's -c60 spellbook atlas cropped inside its clean middle, drawn over the base")
-  local vignette = Grain(c, f, c.H.VIGNETTE)
-  check(vignette ~= nil and vignette._sublevel > grain._sublevel and (vignette._alpha or 1) < 1
-    and Layout.Inside(R(vignette), R(f)) and Layout.Inside(R(f), R(vignette))
-    and paper.parchment == f.parchment and #PaperTextures(c, paper) == 0,
-    "a soft vignette lies over the parchment, and the paper reuses the frame's sheet with no duplicate background")
+  local sheet, rim = WithFile(c, f, BOOK.file), WithFile(c, f, CARD.file)
+  local fr = R(f)
+  local corner, far, middle = sheet[1] and R(sheet[1]), sheet[9] and R(sheet[9]), sheet[5] and R(sheet[5])
+  check(#sheet == 9 and #rim == 9 and paper.parchment.torn and paper.parchment.source == "texture",
+    "nine pieces of spellbook paper under nine pieces of the card parchment")
+  check(corner and Near(corner.width, 70) and Near(corner.height, 70) and Near(corner.left, fr.left) and Near(corner.top, fr.top)
+    and Near(far.right, fr.right) and Near(far.bottom, fr.bottom) and Near(middle.width, fr.width - 140),
+    "the 70 px torn corners stay their size, only the middle stretches to the window")
+  local faint = true
+  for _, t in ipairs(rim) do faint = faint and t._alpha == c.H.PARCHMENT_RIM_ALPHA and t._sublevel > sheet[1]._sublevel end
+  check(faint and c.H.PARCHMENT_RIM_ALPHA <= 0.4, "the card's burnt rim lies over the paper at only 35 %")
+  local tc, mid = sheet[1]._tc, sheet[5]._tc
+  local u0 = BOOK.leftTexCoord + (BOOK.rightTexCoord - BOOK.leftTexCoord) * 0.07
+  local u1 = BOOK.leftTexCoord + (BOOK.rightTexCoord - BOOK.leftTexCoord) * 0.95
+  check(Near1(tc[1], u0) and Near1(mid[1], u0 + (u1 - u0) * 70 / fr.width) and Near1(sheet[9]._tc[2], u1),
+    "the paper pieces together show the spellbook's clean middle once across the whole sheet, not stretched per piece")
+  local masked = 0
+  for i, t in ipairs(sheet) do
+    if i ~= 5 and t._mask and t._mask._atlas == c.H.PARCHMENT_ATLAS then masked = masked + 1 end
+  end
+  check(masked == 8 and sheet[5]._mask == nil, "every edge and corner piece is cut by the card's outline, the middle needs no cut")
+  local m1, m2 = R(sheet[1]._mask), R(sheet[2]._mask)
+  local k = (fr.width - 140) / (CARD.width - 140)
+  check(Near(m1.left, fr.left) and Near(m1.top, fr.top) and Near(m1.width, CARD.width) and Near(m1.height, CARD.height)
+    and Near(m2.left + 70 * k, corner.right) and Near(m2.width, CARD.width * k) and Near(m2.height, CARD.height),
+    "each cut lines up with the rim piece over it: corners at the card's size, edges stretched like the rim")
+  check(OpaqueBase(c, f) == nil and not Grain(c, f, c.H.VIGNETTE) and not ShadowSides(c, f),
+    "no square paper base, vignette or shadow shows around the torn edges, so nothing flashes before the art streams in")
+  check(paper.parchment == f.parchment and #PaperTextures(c, paper) == 0, "the paper reuses the frame's sheet")
+  f:SetHeight(600)
+  f:GetScript("OnSizeChanged")(f, R(f).width, 600)
+  check(Near1(sheet[9]._tc[4], BOOK.topTexCoord + (BOOK.bottomTexCoord - BOOK.topTexCoord) * 0.94)
+    and Near(R(sheet[4]._mask).height, CARD.height * (600 - 140) / (CARD.height - 140)),
+    "when the sheet changes height the paper and the cuts follow")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
-Kit.section("Paper: without the -c60 atlas it falls back to QuestBG, and without either to the paper-coloured base")
+Kit.section("Paper: a client without mask textures shows the card parchment itself, sliced, at full strength")
+do
+  local c, f = Busy("Lyra Distelbach", "deDE", function(_, cl) cl.frameMethods.CreateMaskTexture = nil end)
+  local rim = WithFile(c, f, CARD.file)
+  local tc = rim[1] and rim[1]._tc
+  check(#rim == 9 and #WithFile(c, f, BOOK.file) == 0 and (rim[1]._alpha or 1) == 1 and f.parchment.torn
+    and tc and Near1(tc[1], CARD.leftTexCoord) and Near1(tc[2], CARD.leftTexCoord + 70 / 1024),
+    "nine card pieces, the corner pixel for pixel, no spellbook paper")
+  check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
+end
+
+Kit.section("Paper: on a 1440 px high screen the torn edges are drawn one texture pixel per screen pixel, so they stay crisp")
+do
+  local c, f = Busy("Lyra Distelbach", "deDE", function(env)
+    env.GetPhysicalScreenSize = function() return 3440, 1440 end
+  end)
+  local fr, corner = R(f), R(f.parchment.pieces[1])
+  local far, middle = R(f.parchment.pieces[9]), R(f.parchment.pieces[5])
+  local exact = 70 * 768 / 1440
+  check(Near(corner.width, exact) and Near(corner.height, exact) and Near(far.right, fr.right) and Near(far.bottom, fr.bottom)
+    and Near(middle.width, fr.width - 2 * exact), "the 70 px corners take " .. exact .. " UI units: 70 screen pixels (" .. corner.width .. ")")
+  check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
+end
+
+Kit.section("Paper: without the card atlas it falls back to QuestBG, and without either to the paper-coloured base")
 do
   local c, f, paper = Busy("Tamo Eichengrund", "deDE", function(env)
     env.C_Texture = { GetAtlasInfo = function() return nil end }
   end)
   local grain = Grain(c, f, c.H.PARCHMENT)
   check(grain ~= nil and paper.parchment.source == "texture" and paper.parchment.vignette:IsShown(),
-    "without the -c60 atlas the sheet falls back to Blizzard's QuestBG texture with the vignette shown")
+    "without the card atlas the sheet falls back to Blizzard's QuestBG texture with the vignette shown")
   local plain, pf, ppaper = Busy("Tamo Eichengrund", "deDE", function(env)
     env.C_Texture = { GetAtlasInfo = function() return nil end }
     env.GetFileIDFromPath = function() return nil end
   end)
   local base, rect = OpaqueBase(plain, pf)
   check(base ~= nil and #TextsOff(plain, ppaper, rect) == 0 and not Grain(plain, pf, plain.H.PARCHMENT)
-    and not AtlasGrain(plain, pf, plain.H.PARCHMENT_ATLAS),
+    and not Grain(plain, pf, CARD.file),
     "without either parchment source the plain paper base covers all texts, no grain")
   check(ppaper.parchment.source == "color" and ppaper.parchment.vignette:IsShown(),
     "the smoke test sees the colour source and the vignette stays shown")
@@ -351,20 +410,10 @@ local function Bottom(c, paper)
   return low
 end
 
-local function MetaRow(paper)
-  local meta = paper.meta
-  local l, m, r, page = R(meta.left), R(meta.mid), R(meta.right), R(paper)
-  local gapL, gapR = m.left - l.right, r.left - m.right
-  return Near(l.top, m.top) and Near(m.top, r.top) and Near(l.left - page.left, SPEC.side)
-    and Near(page.right - r.right, SPEC.side) and gapL > 12 and Near(gapL, gapR)
-end
-
-local function MetaRules(paper, ink, rule)
-  local meta, mast = paper.meta, R(paper.masthead.texture)
-  local top, bottom, text = R(meta.top), R(meta.bottom), R(meta.left)
-  return top.height == 2 and Same(meta.top._color, ink) and bottom.height == 1 and Same(meta.bottom._color, rule)
-    and top.top <= mast.bottom and top.bottom >= text.top and bottom.top <= text.bottom and Near(top.width, 900 - 2 * SPEC.side)
-    and Near(bottom.width, top.width)
+local function HeadRule(paper, ink)
+  local rule, mast = R(paper.headRule), R(paper.masthead.texture)
+  return paper.meta == nil and rule.height == 2 and Same(paper.headRule._color, ink) and rule.top <= mast.bottom
+    and Near(rule.width, 900 - 2 * SPEC.side)
 end
 
 local function UsesArt(c, pattern)
@@ -373,7 +422,7 @@ local function UsesArt(c, pattern)
   end
 end
 
-Kit.section("Masthead: Rabenblatt centred, then one meta line between a 2 px ink rule and a 1 px rule")
+Kit.section("Masthead: Rabenblatt centred over one 2 px ink rule, no line of small print under it")
 do
   local c, _, paper = Busy()
   local H = c.H
@@ -381,21 +430,15 @@ do
   check(paper.masthead.texture._file == H.MASTHEAD and not paper.masthead.text:IsShown() and mast.width == SPEC.mastW
     and mast.height == SPEC.mastH and Near((mast.left + mast.right) / 2, R(paper).left + 450),
     ("the masthead is the texture, %dx%d px, centred on the sheet"):format(mast.width, mast.height))
-  local meta = paper.meta
-  check(meta.left:GetText() == "Gildenblatt der Ravenquill Expedition" and meta.mid:GetText() == "Freitag, 20. November"
-    and meta.right:GetText() == "Nr. 1 · 1 Kupfer", "the meta line: paper's name, weekday and date, number and price")
-  check(MetaRow(paper), "its three parts share one row: name flush left, number and price flush right, the date spaced between")
-  check(MetaRules(paper, H.INK, H.RULE), "a 2 px ink rule runs above the line, a 1 px rule under it, across the content width")
-  check(meta.left._fontSize == 13 and Same(meta.left._ink, H.INK_SOFT) and Same(meta.right._ink, H.INK_SOFT),
-    "the meta line is set at 13 px in the soft ink")
+  check(HeadRule(paper, H.INK), "a 2 px ink rule runs under the masthead across the content width, with no subtitle, date or price")
   check(paper.ears == nil and paper.mastRules == nil and paper.lead.cap == nil and paper.brief.dots == nil
     and H.DROP_CAPS == nil and H.DOTTED == nil and H.IN_BRIEF_ART == nil, "no ears, no double rules, no drop cap, no dotted rules")
   local art = UsesArt(c, "dropcaps") or UsesArt(c, "dotted") or UsesArt(c, "inbrief")
   check(art == nil, "no region draws the old drop cap, dotted rule or heading art (" .. tostring(art) .. ")")
   local en = Busy("Mira Sturmfeder", "enUS")
   local ep = en.env.RavenquillExpeditionHighlightsFrame.paper
-  check(ep.meta.left:GetText() == "Guild paper of the Ravenquill Expedition" and ep.meta.mid:GetText() == "Friday, November 20"
-    and ep.meta.right:GetText() == "No. 1 · 1 copper" and MetaRow(ep), "the English meta line")
+  local ef = en.env.RavenquillExpeditionHighlightsFrame
+  check(ef.dateLabel:GetText() == "Friday, November 20" and HeadRule(ep, H.INK), "the English footer date")
   check(ep.brief.title:GetText() == "In brief" and paper.brief.title:GetText() == "In Kürze", "each language's In Kürze heading")
   check(#c.errors == 0 and #en.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or en.errors[1]) .. ")")
 end
@@ -483,8 +526,8 @@ do
     "times are 12 px, item texts 14 px")
   check(Morpheus(H, { lead.head, paper.second.head, paper.third.head, paper.brief.title, paper.masthead.text }),
     "headlines and the In Kürze heading ask for Morpheus")
-  check(Body(H, { lead.text, lead.dek, lead.kicker, paper.second.body, item.text, item.time, paper.meta.left }),
-    "body, dek, kickers, brief and meta use the UI font")
+  check(Body(H, { lead.text, lead.dek, lead.kicker, paper.second.body, item.text, item.time }),
+    "body, dek, kickers and brief use the UI font")
   local twice = nil
   for _, it in ipairs(paper.brief.items) do
     if it.text:IsShown() and it.text:GetText():find(paper.third.head:GetText(), 1, true) then twice = it.text:GetText() end
@@ -538,14 +581,11 @@ do
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
-Kit.section("Window: 900 wide, at most 780 high and 90% of the screen, sized to the issue, smaller type on a small screen")
+Kit.section("Window: always 900x780 (at most 90% of the screen), whatever the issue holds, smaller type on a small screen")
 do
   local c, f = Busy()
   local r = R(f)
-  local gap = Bottom(c, f.paper) - R(f.footerRule).top
-  check(r.width == 900 and r.height <= 780 and r.height >= c.H.WINDOW_MIN_H and gap >= 0 and gap < 60,
-    ("on a 1920x1080 screen the sheet is 900 wide and ends just under its last text (%.0fx%.0f, %.0f px spare)"):format(r.width,
-      r.height, gap))
+  check(r.width == 900 and r.height == 780, ("on a 1920x1080 screen the sheet is 900x780 (%.0fx%.0f)"):format(r.width, r.height))
   local off, cut = Offenders(c, f.paper), Cut(f.paper)
   check(#off == 0 and cut == nil, "at 900x780 every text on the paper, none cut (" .. (off[1] or tostring(cut)) .. ")")
   check(ThirdShown(f.paper) == 1 and ShownBrief(f.paper) + 1 == #f.paper.issue.brief,
@@ -555,9 +595,8 @@ do
   quiet.H:ShowWindow()
   local qf = quiet.env.RavenquillExpeditionHighlightsFrame
   local qr = R(qf)
-  check(qr.width == 900 and qr.height < r.height and qr.height >= quiet.H.WINDOW_MIN_H and #Offenders(quiet, qf.paper) == 0
-    and Cut(qf.paper) == nil, ("a quiet day gives a shorter sheet, nothing cut (%.0fx%.0f against %.0f)"):format(qr.width, qr.height,
-      r.height))
+  check(qr.width == 900 and qr.height == r.height and #Offenders(quiet, qf.paper) == 0 and Cut(qf.paper) == nil,
+    ("a quiet day keeps the same sheet size, nothing cut (%.0fx%.0f)"):format(qr.width, qr.height))
   local full = 900 - 2 * SPEC.side
   check(not qf.paper.third.head:IsShown() and Near(R(qf.paper.second.body).width, full),
     "without a third story the second one takes both columns")
@@ -575,7 +614,7 @@ do
     ("there every size shrinks by one factor: headline and body %.1f/%.2f px, a %.1f px picture"):format(low.head._fontSize,
       low.text._fontSize, R(low.photo.frame).width))
   check(Beside(low, s) and SidebarRight(sf.paper) and SideBySide(sf.paper) and TimeAbove(sf.paper, small.H)
-    and Near(R(sf.paper).right - R(sf.paper.sideRule).left, SPEC.side + SPEC.sideW * s) and MetaRow(sf.paper),
+    and Near(R(sf.paper).right - R(sf.paper.sideRule).left, SPEC.side + SPEC.sideW * s) and HeadRule(sf.paper, small.H.INK),
     "and the same grid inside the same 34 px margins: the fixed parts scaled, the story columns share the rest")
   check(#c.errors == 0 and #small.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or small.errors[1]) .. ")")
 end
@@ -596,23 +635,20 @@ end
 local function Darker(a, b) return a[1] + a[2] + a[3] < b[1] + b[2] + b[3] end
 
 local function InkFooter(f)
-  for _, b in ipairs({ f.prev, f.next, f.chronicle }) do
+  for _, b in ipairs({ f.prev, f.next }) do
     if not (b.label and b.underline and b.label._ink and b.label._fontSize == 13) then return false end
   end
-  return f.issueLabel._fontSize == 13
+  return f.chronicle == nil and f.issueLabel == nil
 end
 
 local function Spread(f)
-  local items = { R(f.prev.label), R(f.issueLabel), R(f.next.label), R(f.chronicle.label) }
-  local fr = R(f)
-  local g1, g2, g3 = items[2].left - items[1].right, items[3].left - items[2].right, items[4].left - items[3].right
-  return g1 > 24 and math.abs(g1 - g2) < 9 and math.abs(g2 - g3) < 9 and items[1].left - fr.left < SPEC.side + 4
-    and fr.right - items[4].right < SPEC.side + 4 and Near(items[1].top, items[4].top) and Near(items[2].top, items[3].top)
+  local fr, prev, nxt = R(f), R(f.prev), R(f.next)
+  return Near(prev.left, fr.left + SPEC.side) and Near(nxt.right, fr.right - SPEC.side) and Near(prev.top, nxt.top)
 end
 
 local function Live(b) return b:IsEnabled() and not b.underline:IsShown() end
 
-Kit.section("Window: a frameless sheet of paper with a soft shadow, an inked close mark and an inked footer")
+Kit.section("Window: a frameless sheet of torn paper, an inked close mark and an inked footer")
 do
   local c, templates = InkClient()
   Heard(c, BUSY_DAY)
@@ -622,18 +658,19 @@ do
   local fr, pr = R(f), R(f.paper)
   check(templates[f] == false and not rawget(f, "NineSlice") and not rawget(f, "CloseButton") and not rawget(f, "portrait"),
     "the window is a plain frame: no template, no portrait, no title bar")
-  check(OpaqueBase(c, f) ~= nil and pr.left == fr.left and pr.right == fr.right and pr.top == fr.top and pr.bottom == fr.bottom,
-    "the whole window is paper: its own paper base and the newspaper cover it edge to edge")
-  check(ShadowSides(c, f), "translucent black shadow strips lie outside the sheet on all four sides")
+  check(#f.parchment.pieces == 9 and pr.left == fr.left and pr.right == fr.right and pr.top == fr.top and pr.bottom == fr.bottom,
+    "the whole window is paper: the torn parchment and the newspaper cover it edge to edge")
+  check(not ShadowSides(c, f), "no square shadow strips around the torn edges")
   local inUI = false
   for _, name in ipairs(c.env.UISpecialFrames) do inUI = inUI or name == "RavenquillExpeditionHighlightsFrame" end
   check(inUI and rawget(f, "_scripts").OnDragStart ~= nil, "Esc closes the sheet and it can be dragged")
   local close = f.close
   local cr = R(close)
   check(close:GetText() == "×" and templates[close] == false and cr.right <= fr.right and cr.top <= fr.top
-    and cr.left > fr.left + fr.width * 0.9 and cr.bottom > fr.top - 40 and not close.underline:IsShown()
-    and close.label._fontSize == 22, "a 22 px inked × sits at the paper's top right, not underlined")
-  check(cr.bottom > R(f.paper.meta.top).top, "the × keeps clear of the meta line")
+    and cr.left > fr.left + fr.width * 0.9 and cr.top <= fr.top - 12 and cr.right <= fr.right - 20 and cr.bottom > fr.top - 46
+    and not close.underline:IsShown()
+    and close.label._fontSize == 22, "a 22 px inked × sits at the paper's top right inside the torn edge, not underlined")
+  check(cr.bottom > R(f.paper.headRule).top, "the × keeps clear of the rule under the masthead")
   local off = Offenders(c, f.paper)
   local lowest = Bottom(c, f.paper)
   local rule = R(f.footerRule)
@@ -641,11 +678,14 @@ do
     "every text of the issue stays on the paper, above the footer (" .. (off[1] or "none") .. ")")
   check(rule.height == 2 and Same(f.footerRule._color, c.H.INK) and rule.bottom >= R(f.prev).top - 8 and f.footerRules == nil,
     "one 2 px ink rule runs between the issue and the footer")
-  check(InkFooter(f) and templates[f.prev] == false and templates[f.chronicle] == false and f.prev:GetText() == "« Vorherige Ausgabe"
-    and f.next:GetText() == "Nächste Ausgabe »" and f.chronicle:GetText() == "Chronik"
-    and f.issueLabel:GetText() == "Ausgabe vom 20. November", "the footer links are 13 px ink text: no red buttons")
-  check(Same(f.issueLabel._ink, c.H.INK) and Spread(f), "previous, issue date, next and Chronik spread evenly across the footer")
-  check(not f.next:IsEnabled() and not f.next.underline:IsShown() and Live(f.prev) and Live(f.chronicle)
+  check(InkFooter(f) and templates[f.prev] == false and templates[f.next] == false and f.prev:GetText() == "« Vorherige Ausgabe"
+    and f.next:GetText() == "Nächste Ausgabe »", "the footer links are 13 px ink text: no red buttons, no Chronik")
+  local date, fr2 = R(f.dateLabel), R(f)
+  check(Spread(f) and f.dateLabel:GetText() == "Freitag, 20. November" and f.dateLabel._fontSize == 13
+    and Same(f.dateLabel._ink, c.H.INK) and Near((date.left + date.right) / 2, (fr2.left + fr2.right) / 2)
+    and Near((date.top + date.bottom) / 2, (R(f.prev).top + R(f.prev).bottom) / 2),
+    "'Vorherige Ausgabe' at the left margin, the date centred, 'Nächste Ausgabe' at the right, all on one line")
+  check(not f.next:IsEnabled() and not f.next.underline:IsShown() and Live(f.prev)
     and Darker(f.prev.label._ink, f.next.label._ink), "on the newest issue 'Nächste Ausgabe' is greyed, the live links in ink")
   check(R(f.prev).width >= utf8.len("« Vorherige Ausgabe") * 13 * Layout.CHAR_EM - 0.5, "each link is as wide as its words")
   local idle = f.prev.label._ink
@@ -654,18 +694,55 @@ do
   f.prev:GetScript("OnLeave")(f.prev)
   check(not f.prev.underline:IsShown() and not Darker(f.prev.label._ink, idle), "leaving it gives back the plain ink")
   Click(f.prev)
-  check(f.issueLabel:GetText() == "Ausgabe vom 18. November" and Live(f.next) and not f.prev:IsEnabled()
+  check(f.dateLabel:GetText() == "Mittwoch, 18. November" and Live(f.next) and not f.prev:IsEnabled()
     and Darker(f.next.label._ink, f.prev.label._ink) and Spread(f), "the links page back an issue, and the greyed one follows")
   Click(f.next)
-  check(f.issueLabel:GetText() == "Ausgabe vom 20. November", "and forward again")
+  check(f.dateLabel:GetText() == "Freitag, 20. November", "and forward again")
   check(f.msg == nil and f.logPanel == nil, "the sheet holds the newspaper only: no log and no dark log panel")
-  Click(f.chronicle)
-  local page = c.env.RavenquillExpeditionOverview.optView.pages.Highlights
-  check(not f:IsShown() and c.env.RavenquillExpedition.optionsModule == "Highlights" and page:IsShown() and page.msg ~= nil,
-    "Chronik closes the sheet and opens the Chronik in the /rq Highlights tab")
-  c.H:ShowWindow()
   Click(close)
   check(not f:IsShown(), "the × closes the sheet")
+  check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
+end
+
+Kit.section("Window: turning to another issue plays Blizzard's page-turn sound and fades the new issue's ink in")
+do
+  local sounds, groups = {}, {}
+  local c = LayoutClient("Lyra Distelbach", "deDE", function(env, cl)
+    env.SOUNDKIT = { IG_ABILITY_PAGE_TURN = 836 }
+    env.PlaySound = function(kit) sounds[#sounds + 1] = kit end
+    cl.frameMethods.CreateAnimationGroup = function(owner)
+      local group = { owner = owner, plays = 0, anims = {} }
+      function group:CreateAnimation(kind)
+        local anim = { kind = kind }
+        function anim:SetFromAlpha(v) self.from = v end
+        function anim:SetToAlpha(v) self.to = v end
+        function anim:SetDuration(v) self.duration = v end
+        function anim:SetSmoothing(v) self.smoothing = v end
+        self.anims[#self.anims + 1] = anim
+        return anim
+      end
+      function group:Stop() end
+      function group:Play() self.plays = self.plays + 1 end
+      groups[#groups + 1] = group
+      return group
+    end
+  end)
+  Heard(c, BUSY_DAY)
+  Heard(c, { E("level", "Bodo Kesselring", At(18, 10), { lvl = 20 }) })
+  c.H:ShowWindow()
+  local f = c.env.RavenquillExpeditionHighlightsFrame
+  check(#sounds == 0 and #groups == 0, "opening the paper turns no page")
+  Click(f.prev)
+  local group = groups[1]
+  local fade = group and group.anims[1]
+  check(sounds[1] == 836 and group and group.owner == f.paper and group.plays == 1,
+    "'Vorherige Ausgabe' plays the page-turn sound and fades the issue in")
+  check(fade and fade.kind == "Alpha" and fade.from < 0.5 and fade.to == 1 and fade.duration <= 0.3,
+    "the ink comes up from faint to full in a quarter second; the parchment itself stays")
+  Click(f.next)
+  check(#sounds == 2 and #groups == 1 and group.plays == 2, "'Nächste Ausgabe' turns back the same way, reusing the fade")
+  Click(f.next)
+  check(#sounds == 2 and group.plays == 2, "on the newest issue there is no page to turn: no sound")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 

@@ -447,34 +447,34 @@ do
   c.H:ShowWindow()
   local f = Frame(c)
   local paper = f.paper
-  check(paper:IsShown() and f.msg == nil and f.chronicle:GetText() == "Chronik",
-    "the window opens as the newspaper with a Chronik link and no log of its own")
-  check(paper.meta.left:GetText() == "Gildenblatt der Ravenquill Expedition" and paper.meta.mid:GetText() == "Freitag, 20. November"
-    and paper.meta.right:GetText() == "Nr. 3 · 1 Kupfer", "meta line: the paper's name, weekday and date, issue number and price")
+  check(paper:IsShown() and f.msg == nil and f.chronicle == nil and f.issueLabel == nil,
+    "the window opens as the newspaper with no log of its own, no Chronik link and no second date in the footer")
+  check(paper.meta == nil and f.dateLabel:GetText() == "Freitag, 20. November",
+    "no line under the masthead: the footer names the weekday and date")
   check(paper.issue.lead.kind == "epic" and paper.lead.head:GetText() == paper.issue.lead.head and paper.second.head:GetText() == paper.issue.second.head,
     "the latest issue leads with the epic, the run is the second story")
-  check(f.issueLabel:GetText() == "Ausgabe vom 20. November" and f.prev:IsEnabled() and not f.next:IsEnabled(),
-    "footer: issue date, previous enabled, next disabled on the latest issue")
+  check(f.prev:IsEnabled() and not f.next:IsEnabled(), "footer: previous enabled, next disabled on the latest issue")
   check(not c.H:OverviewStatus():find("neu", 1, true), "opening the newspaper counts as looking: nothing new left")
   Click(f.prev)
-  check(paper.meta.right:GetText() == "Nr. 2 · 1 Kupfer" and f.issueLabel:GetText() == "Ausgabe vom 18. November"
+  check(paper.issue.no == 2 and f.dateLabel:GetText() == "Mittwoch, 18. November"
     and paper.issue.lead.kind == "mount" and f.next:IsEnabled(), "previous issue: the 18th with the mount")
   check(paper.second.head:GetText() == DE.NO_SECOND_HEAD and not paper.brief.box:IsShown() and not paper.sideRule:IsShown(),
     "a one-story day says so in the second column and leaves out the empty brief column")
   Click(f.prev)
-  check(paper.meta.right:GetText() == "Nr. 1 · 1 Kupfer" and not f.prev:IsEnabled(), "first issue: previous disabled")
+  check(paper.issue.no == 1 and not f.prev:IsEnabled(), "first issue: previous disabled")
   Click(f.next)
   Click(f.next)
-  check(paper.meta.right:GetText() == "Nr. 3 · 1 Kupfer" and not f.next:IsEnabled(), "next twice: back on the latest issue")
+  check(paper.issue.no == 3 and not f.next:IsEnabled(), "next twice: back on the latest issue")
   Click(f.prev)
-  Click(f.chronicle)
+  f:Hide()
+  c.env.RavenquillExpedition:ShowModulePage(c.H.name)
   local page = c.env.RavenquillExpeditionOverview.optView.pages.Highlights
   local lines = table.concat(page.msg._lines or {}, "\n")
   check(not f:IsShown() and page:IsShown() and lines:find("Zul'Farrak", 1, true)
     and not lines:find("neu seit deinem letzten Blick", 1, true),
-    "Chronik closes the sheet and shows the plain log in /rq; the paper was the last look, so no new-entries line")
+    "the Chronik in /rq shows the plain log; the paper was the last look, so no new-entries line")
   c.H:ShowWindow()
-  check(f:IsShown() and paper.meta.right:GetText() == "Nr. 3 · 1 Kupfer", "reopening starts on the latest issue again")
+  check(f:IsShown() and paper.issue.no == 3, "reopening starts on the latest issue again")
   Heard(c, E("level", "Mira Sturmfeder", At(20, 21, 15), { lvl = 60 }))
   sched:advance(1)
   local told = paper.lead.head:GetText() .. " " .. paper.brief.items[1].text:GetText() .. " " .. (paper.third.head:GetText() or "")
@@ -551,14 +551,14 @@ do
   check(not paper.masthead.loaded and paper.masthead.text:IsShown() and not paper.masthead.texture:IsShown()
     and paper.masthead.text:GetText() == "Rabenblatt", "a masthead texture that fails to load falls back to the Morpheus title")
   check(paper.parchment.source == "color", "a missing parchment texture falls back to a paper colour")
-  check(paper.lead.head:GetText() == DE.EMPTY_HEAD and f.issueLabel:GetText() == DE.NO_ISSUE and not f.prev:IsEnabled()
+  check(paper.lead.head:GetText() == DE.EMPTY_HEAD and not f.prev:IsEnabled()
     and not f.next:IsEnabled(), "an empty log prints the editors' note and disables both buttons")
   local plain = Client("Mira Sturmfeder", "enUS")
   plain.H:ShowWindow()
   local pf = Frame(plain)
   check(pf.paper.masthead.loaded and pf.paper.masthead.texture:IsShown() and not pf.paper.masthead.text:IsShown(),
     "with the texture available the masthead is the texture")
-  check(pf.chronicle:GetText() == "Chronicle" and pf.prev:GetText() == "« Previous issue" and pf.paper.lead.head:GetText() == EN.EMPTY_HEAD,
+  check(pf.next:GetText() == "Next issue »" and pf.prev:GetText() == "« Previous issue" and pf.paper.lead.head:GetText() == EN.EMPTY_HEAD,
     "English clients get the English paper")
   check(#c.errors == 0 and #plain.errors == 0, "no Lua errors")
 end
@@ -573,7 +573,7 @@ do
     and not table.concat(f.paper.lead.body, " "):find("/rq hl >", 1, true),
     "the empty paper offers a 'Testeinträge hinzufügen' button instead of a path into the settings")
   Click(tests)
-  check(#c.H:Log() == 13 and f.paper.lead.head:GetText() ~= DE.EMPTY_HEAD and f.issueLabel:GetText() ~= DE.NO_ISSUE
+  check(#c.H:Log() == 13 and f.paper.lead.head:GetText() ~= DE.EMPTY_HEAD
     and not tests:IsShown(), "one click adds the 13 test entries and the paper prints them as today's issue, without the button")
   local en = Client("Mira Sturmfeder", "enUS")
   en.H:ShowWindow()

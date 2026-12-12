@@ -9,13 +9,12 @@ local views = {}
 local WINDOW_NAV, PAGE_LOG = { 34, 14, reserve = 57, rule = 41, size = 13 }, { 4, -2, -18, 30 }
 local SHADOW_RINGS, SHADOW_ALPHA = 10, 0.4
 local INK_DARK, INK_FADED = { 0.04, 0.03, 0.02 }, { 0.40, 0.28, 0.18 }
-local VIGNETTE_ALPHA = 0.45
 local BOX = { outer = 2, inner = 1, gap = 3, hover = 0.08 }
 local BOX_EDGES = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT", tall = true },
   { "TOPRIGHT", "BOTTOMRIGHT", tall = true } }
 local GLOW = { 1, 0.82, 0, fill = 0.2, edge = 0.75, pad = 4 }
 local EMPTY_BUTTON, EMPTY_GAP = { 220, 22 }, 12
-H.WINDOW_W, H.WINDOW_H, H.WINDOW_SHARE, H.WINDOW_MIN_H = 900, 780, 0.9, 480
+H.WINDOW_W, H.WINDOW_H, H.WINDOW_SHARE = 900, 780, 0.9
 
 local function Within(size, room)
   room = GS.Plain(room, "number")
@@ -97,51 +96,6 @@ function H.InkLayer(f, paper)
   return layer
 end
 
-do
-  local function FileOK(path)
-    if type(GetFileIDFromPath) ~= "function" then return true end
-    local ok, id = pcall(GetFileIDFromPath, path)
-    return ok and GS.Plain(id) ~= nil
-  end
-
-  local function CropAtlas(tex, info, crop)
-    local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-    if not (crop and l and r and t and b) then return end
-    tex:SetTexCoord(l + (r - l) * crop[1], l + (r - l) * crop[2], t + (b - t) * crop[3], t + (b - t) * crop[4])
-  end
-
-  local function ApplyAtlasParchment(tex)
-    local atlas = H.PARCHMENT_ATLAS
-    local info = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
-    if type(info) ~= "table" or not GS.SetAtlas(tex, atlas) then return false end
-    CropAtlas(tex, info, H.PARCHMENT_ATLAS_CROP)
-    return true
-  end
-
-  local function ApplyFileParchment(tex)
-    if not (FileOK(H.PARCHMENT) and tex:SetTexture(H.PARCHMENT) ~= false) then return false end
-    local crop = H.PARCHMENT_CROP
-    tex:SetTexCoord(crop[1], crop[2], crop[3], crop[4])
-    return true
-  end
-
-  function H.PaperSheet(paper)
-    local base = paper:CreateTexture(nil, "BACKGROUND", nil, -8)
-    base:SetAllPoints()
-    base:SetColorTexture(H.PAPER[1], H.PAPER[2], H.PAPER[3], 1)
-    local grain = paper:CreateTexture(nil, "BACKGROUND", nil, -7)
-    grain:SetAllPoints()
-    local loaded = ApplyAtlasParchment(grain) or ApplyFileParchment(grain)
-    grain:SetShown(loaded)
-    local vignette = paper:CreateTexture(nil, "BACKGROUND", nil, -6)
-    vignette:SetAllPoints()
-    local vigLoaded = vignette:SetTexture(H.VIGNETTE) ~= false
-    if vigLoaded then vignette:SetAlpha(VIGNETTE_ALPHA) end
-    vignette:SetShown(vigLoaded)
-    paper.parchment = { base = base, texture = grain, vignette = vignette, source = loaded and "texture" or "color" }
-  end
-end
-
 local function FooterRule(host, nav)
   local rule = host:CreateTexture(nil, "ARTWORK")
   rule:SetColorTexture(H.INK[1], H.INK[2], H.INK[3], 1)
@@ -151,38 +105,21 @@ local function FooterRule(host, nav)
   return rule
 end
 
-local function OpenChronicle(f)
-  f:Hide()
-  GS:ShowModulePage(H.name)
-end
-
-function H.SpreadNav(f)
-  local nav, items, used = f.nav, { f.prev, f.issueLabel, f.next, f.chronicle }, 0
-  f.issueLabel:SetWidth(math.ceil(GS.Plain(f.issueLabel:GetStringWidth(), "number") or 0) + 4)
-  for _, item in ipairs(items) do used = used + (GS.Plain(item:GetWidth(), "number") or 0) end
-  local x = nav[1]
-  local gap = ((GS.Plain(f:GetWidth(), "number") or H.WINDOW_W) - 2 * nav[1] - used) / 3
-  for _, item in ipairs(items) do
-    item:ClearAllPoints()
-    item:SetPoint("LEFT", f, "BOTTOMLEFT", x, nav[2] + (nav.size + 8) / 2)
-    x = x + (GS.Plain(item:GetWidth(), "number") or 0) + gap
-  end
-end
-
 function H.NavButtons(f, nav, ink)
   f.nav = nav
   f.prev = H.InkButton(ink, T.PREV, nav.size)
   f.next = H.InkButton(ink, T.NEXT, nav.size)
-  f.chronicle = H.InkButton(ink, T.CHRONICLE, nav.size)
-  f.issueLabel = ink:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  H.SetFontSize(f.issueLabel, nav.size)
-  f.issueLabel:SetShadowOffset(0, 0)
-  f.issueLabel:SetTextColor(H.INK[1], H.INK[2], H.INK[3])
+  local y = nav[2] + (nav.size + 8) / 2
+  f.prev:SetPoint("LEFT", f, "BOTTOMLEFT", nav[1], y)
+  f.next:SetPoint("RIGHT", f, "BOTTOMRIGHT", -nav[1], y)
+  f.dateLabel = ink:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  H.SetFontSize(f.dateLabel, nav.size)
+  f.dateLabel:SetShadowOffset(0, 0)
+  f.dateLabel:SetTextColor(H.INK[1], H.INK[2], H.INK[3])
+  f.dateLabel:SetPoint("CENTER", f, "BOTTOM", 0, y)
   f.footerRule = FooterRule(ink, nav)
-  H.SpreadNav(f)
   f.prev:SetScript("OnClick", function() GS:Call(H.StepIssue, H, f, -1) end)
   f.next:SetScript("OnClick", function() GS:Call(H.StepIssue, H, f, 1) end)
-  f.chronicle:SetScript("OnClick", function() GS:Call(OpenChronicle, f) end)
 end
 
 local function ShadowStrip(f, alpha, rel1, x1, y1, rel2, x2, y2)
@@ -214,29 +151,22 @@ local function Chrome(f)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  Shadow(f)
   H.PaperSheet(f)
+  if not f.parchment.torn then Shadow(f) end
+  f:SetScript("OnSizeChanged", function() GS:Call(H.FitParchment, f) end)
   tinsert(UISpecialFrames, "RavenquillExpeditionHighlightsFrame")
 end
 
 local function FitSheet(f)
-  local w, full = WindowSize()
-  f:SetSize(w, full)
-  f.paper.room = full
-  local used, shape = H.FlowPaper(f.paper, w, full)
-  local h = math.min(full, math.max(H.WINDOW_MIN_H, math.ceil(used)))
-  if h >= full then return end
-  f:SetHeight(h)
-  local _, again = H.FlowPaper(f.paper, w, h)
-  if again ~= shape then
-    f:SetHeight(full)
-    H.FlowPaper(f.paper, w, full)
-  end
+  local w, h = WindowSize()
+  f:SetSize(w, h)
+  f.paper.room = h
+  H.FlowPaper(f.paper, w, h)
 end
 
 local function CloseMark(f)
   local close = H.InkButton(f.inkLayer, "×", 22)
-  close:SetPoint("TOPRIGHT", -12, -6)
+  close:SetPoint("TOPRIGHT", -20, -12)
   close:SetScript("OnClick", function() f:Hide() end)
   f.close = close
 end
@@ -370,6 +300,7 @@ function H:OpenLog(view)
 end
 
 local function OpenPaper(view)
+  H.FitParchment(view)
   view.issueDay = nil
   H:Refresh()
 end

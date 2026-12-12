@@ -606,10 +606,11 @@ H:Open()
 local hlFrame = env.RavenquillExpeditionHighlightsFrame
 check(H.openLabel == "Zeitung" and hlFrame:IsShown() and hlFrame.paper:IsShown() and hlFrame.msg == nil
   and hlFrame.mode == nil, "the card's 'Zeitung' entry opens the sheet: the newspaper only, no log mode")
-rawget(hlFrame.chronicle, "_scripts").OnClick(hlFrame.chronicle)
+hlFrame:Hide()
+GS:ShowModulePage(H.name)
 check(not hlFrame:IsShown() and GS.optionsModule == "Highlights" and not GS.moduleSettings and LogPage(env):IsShown()
   and lines[#lines]:find("Stufe 60 – Höchststufe!", 1, true),
-  "its CHRONIK link closes the sheet and opens the /rq Highlights tab on the log, test entry last")
+  "the /rq Highlights tab opens on the log, test entry last")
 local noClutter = true
 for _, o in ipairs(H.options) do
   if o.type == "text" or o.key == "logOnlyHighlights" or o.label == "Protokoll öffnen" then noClutter = false end

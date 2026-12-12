@@ -26,6 +26,7 @@ NewsGuild_deDE.lua
 News.lua
 Week.lua
 LogWindow.lua
+Parchment.lua
 RaidParts.lua
 RaidView.lua
 NewsWindow.lua
