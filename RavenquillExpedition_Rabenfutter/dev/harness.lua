@@ -1394,9 +1394,9 @@ if okBuild and parent.list then
   check(heads.COL_KILLS and heads.COL_KILLS.Text:GetText() == "Kills" and heads.COL_NAME.Text:GetText() == "Name",
     "the list has a Kills column and a header button per column")
   local function Arrows()
-    local shown = {}
-    for column, button in pairs(heads) do if button.Arrow:IsShown() then shown[#shown + 1] = column end end
-    return table.concat(shown, " ")
+    local sorted = {}
+    for column, button in pairs(heads) do if button.Arrow:IsShown() then sorted[#sorted + 1] = column end end
+    return table.concat(sorted, " ")
   end
   check(Arrows() == "COL_WHEN" and heads.COL_WHEN.Arrow._atlas == "auctionhouse-ui-sortarrow",
     "the Auction House sort arrow marks the sorted column, When as the list opens (" .. Arrows() .. ")")
