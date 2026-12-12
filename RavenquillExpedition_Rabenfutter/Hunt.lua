@@ -105,7 +105,7 @@ local function SendLater()
 end
 
 local function Claimable(key, e)
-  if not K:BountyLive(e) then return false end
+  if not K:BountyLive(e) or K.Withdrawn(e) then return false end
   if e.hunted and GS:Now() - e.hunted > C.CLAIM_WINDOW then return false end
   return Claims()[key] ~= e.bounty
 end
@@ -138,11 +138,15 @@ local function BountyUnit(unit)
   if key and not GS:IsMe(key) then return key end
 end
 
-local function FallenBountyTarget(trace)
+local function Countable(_, e)
+  return e ~= nil and not (e.killed and GS:Now() - e.killed < K.C.KILL_SAME)
+end
+
+local function Fallen(wanted, trace)
   local seen = false
   for _, unit in ipairs(K.IN_SIGHT) do
     local key = BountyUnit(unit)
-    if key and Claimable(key, K:Entry(key)) then
+    if key and wanted(key, K:Entry(key)) then
       local miss = Miss(key, unit)
       if not miss then return key end
       seen = true
@@ -152,7 +156,15 @@ local function FallenBountyTarget(trace)
   if trace and not seen then Why("no bounty target in sight") end
 end
 
+local function FallenBountyTarget(trace) return Fallen(Claimable, trace) end
+
+local function CountFallen()
+  local key = Fallen(Countable, false)
+  return key ~= nil and K:CountKill(key)
+end
+
 local function LateClaim(since)
+  CountFallen()
   local key = FallenBountyTarget(false)
   if not key then return false end
   Why(("claim %d s after the honor message: %s"):format(math.floor(GetTime() - since), key))
@@ -192,6 +204,7 @@ end
 
 function K:HonorKill(text)
   if GS:InInstance() or K.HonorAmount(text) <= 0 then return end
+  CountFallen()
   Why("honor message, looking for a fallen bounty target:")
   local key = FallenBountyTarget(true)
   local purse, old = Earn(1 + (key and self.C.BOUNTY_REWARD or 0), key and 1 or 0)
@@ -207,7 +220,7 @@ end
 local function Freshen()
   for _, unit in ipairs(K.IN_SIGHT) do
     local key = BountyUnit(unit)
-    if key and K:Bounty(key) then K:SawAlive(key, unit) end
+    if key and K:IsListed(key) then K:SawAlive(key, unit) end
   end
 end
 
