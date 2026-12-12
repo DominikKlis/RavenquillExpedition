@@ -3,7 +3,14 @@ local GS = ns.GS
 local L = GS.OverviewL
 local Text = ns.Text
 
-local HEIGHT = 56
+local CARD = { height = 94, icon = 56, inset = 12, count = 120, bar = 16, gap = 4, barGap = 7 }
+local BAR = { bg = "Professions-skillbar-bg", frame = "Professions-skillbar-frame",
+  fill = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar", tint = { 0.12, 0.7, 0.12 }, inset = 2 }
+local RAID_ICONS = { zg = "Achievement_Boss_Hakkar", mc = "Achievement_Boss_Ragnaros", ony = "Achievement_Boss_Onyxia",
+  bwl = "Achievement_Boss_Nefarion", aq40 = "Achievement_Boss_CThun", naxx = "Achievement_Boss_KelThuzad_01",
+  barrow = "Spell_Shadow_RaiseDead" }
+local FALLBACK_ICON = "INV_Misc_Key_14"
+local CARD_TINT = { 0.2, 0.05, 0.03, 0.75 }
 local RAIDS = GS.GOAL_PICK
 local DAY = 86400
 local PICK = { days = 28, firstHour = 16, slots = 16, slotMin = 30, defaultSlot = 9 }
@@ -44,33 +51,92 @@ function GS.GoalDaysAway(goal)
   return AwayText(days)
 end
 
-function ns.GoalLabel(goal)
-  local when = GS.GoalWhen(goal)
-  return L["RAID_" .. goal.raid] .. (when and " · " .. when or "")
+function GS.GoalRaidIcon(raid) return "Interface\\Icons\\" .. (RAID_ICONS[raid] or FALLBACK_ICON) end
+
+local function ApplyFill(bar)
+  local inner = math.max(0, (bar:GetWidth() or 0) - 2 * BAR.inset)
+  bar.fill:SetShown(bar.value > 0)
+  bar.fill:SetWidth(math.max(1, inner * bar.value))
 end
 
-local function BuildRaid(s)
-  s.label = Text(s, "GameFontHighlightMedium")
-  s.label:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 12, -10)
+local function BuildBar(s)
+  local bar = CreateFrame("Frame", nil, s)
+  bar:SetHeight(CARD.bar)
+  bar.value = 0
+  bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+  bar.bg:SetAllPoints()
+  if not ns.SetAtlas(bar.bg, BAR.bg) then bar.bg:SetColorTexture(0, 0, 0, 0.6) end
+  bar.fill = bar:CreateTexture(nil, "ARTWORK")
+  bar.fill:SetTexture(BAR.fill)
+  bar.fill:SetVertexColor(BAR.tint[1], BAR.tint[2], BAR.tint[3])
+  bar.fill:SetPoint("TOPLEFT", BAR.inset, -BAR.inset)
+  bar.fill:SetPoint("BOTTOMLEFT", BAR.inset, BAR.inset)
+  bar.frame = bar:CreateTexture(nil, "OVERLAY")
+  bar.frame:SetAllPoints()
+  bar.frame:SetShown(ns.SetAtlas(bar.frame, BAR.frame))
+  bar.text = Text(bar, "GameFontHighlightSmall", "CENTER")
+  bar.text:SetPoint("CENTER", 0, 0)
+  bar:SetScript("OnSizeChanged", ApplyFill)
+  return bar
+end
+
+local function BuildCard(s)
+  s.icon = ns.Icon(s, CARD.icon)
+  s.icon:SetPoint("TOPLEFT", CARD.inset, -CARD.inset)
+  s.count = Text(s, "GameFontHighlightHuge", "RIGHT")
+  s.count:SetPoint("TOPRIGHT", -CARD.inset, -CARD.inset)
+  s.countLabel = Text(s, "GameFontDisableSmall", "RIGHT")
+  s.countLabel:SetPoint("TOPRIGHT", s.count, "BOTTOMRIGHT", 0, -2)
+  s.title = Text(s, "GameFontDisableSmall")
+  s.title:SetPoint("TOPLEFT", s.icon, "TOPRIGHT", CARD.inset, 0)
+  s.title:SetText(L.GOAL_TITLE)
+  s.label = Text(s, "GameFontNormalLarge")
+  s.label:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 0, -CARD.gap)
+  s.label:SetPoint("RIGHT", s, "RIGHT", -(CARD.count + CARD.inset), 0)
+  s.label:SetMaxLines(1)
+  s.when = Text(s, "GameFontHighlight")
+  s.when:SetPoint("TOPLEFT", s.label, "BOTTOMLEFT", 0, -CARD.gap)
+  s.bar = BuildBar(s)
+  s.bar:SetPoint("TOPLEFT", s.when, "BOTTOMLEFT", 0, -CARD.barGap)
+  s.bar:SetPoint("RIGHT", s, "RIGHT", -CARD.inset, 0)
   s.about = CreateFrame("Frame", nil, s)
-  s.about:SetAllPoints(s.label)
+  s.about:SetPoint("TOPLEFT", s.title, "TOPLEFT")
+  s.about:SetPoint("BOTTOMRIGHT", s.when, "BOTTOMRIGHT")
   s.about:EnableMouse(true)
   ns.Tip(s.about, L.GOAL_TITLE, function() return { s.goal and L.GOAL_SET_BY:format(s.goal.setBy) } end)
 end
 
 function ns.BuildGoalSection(parent)
-  local s = CreateFrame("Frame", nil, parent)
-  s.title = Text(s, "GameFontNormalLarge")
-  s.title:SetPoint("TOPLEFT", 0, 0)
-  s.title:SetText(L.GOAL_TITLE)
-  BuildRaid(s)
-  s:SetHeight(HEIGHT)
-  local rule = s:CreateTexture(nil, "ARTWORK")
-  rule:SetHeight(1)
-  rule:SetPoint("BOTTOMLEFT", 0, 0)
-  rule:SetPoint("BOTTOMRIGHT", 0, 0)
-  rule:SetColorTexture(ns.GOLD[1], ns.GOLD[2], ns.GOLD[3], 0.25)
+  local s = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+  s:SetHeight(CARD.height)
+  ns.CardBackdrop(s, CARD_TINT)
+  BuildCard(s)
   return s
+end
+
+local function Readiness(goal)
+  for _, name in ipairs(GS.moduleOrder) do
+    local mod = GS.modules[name]
+    local r = mod and mod.OverviewGoal and GS:Call(mod.OverviewGoal, mod, goal)
+    if type(r) == "table" then return r end
+  end
+end
+
+local function WhenText(goal)
+  local away = GS.GoalDaysAway(goal)
+  return (GS.GoalWhen(goal) or L.GOAL_NO_DATE) .. (away and " |cffa0a0a0· " .. away .. "|r" or "")
+end
+
+local function RenderReadiness(s, r)
+  local count, label = r and GS.Plain(r.count, "string"), r and GS.Plain(r.label, "string")
+  local fill, bar = r and GS.Plain(r.fill, "number"), r and GS.Plain(r.bar, "string")
+  s.count:SetText(count or "")
+  s.countLabel:SetText(count and label or "")
+  s.bar:SetShown(fill ~= nil)
+  if not fill then return end
+  s.bar.value = math.max(0, math.min(1, fill))
+  ApplyFill(s.bar)
+  s.bar.text:SetText(bar or "")
 end
 
 function ns.RenderGoalSection(s)
@@ -78,8 +144,11 @@ function ns.RenderGoalSection(s)
   s.goal = goal
   s:SetShown(goal ~= nil)
   if not goal then return nil end
-  s.label:SetText(ns.GoalLabel(goal))
-  return HEIGHT
+  s.icon:SetTexture(GS.GoalRaidIcon(goal.raid))
+  s.label:SetText(L["RAID_" .. goal.raid])
+  s.when:SetText(WhenText(goal))
+  RenderReadiness(s, Readiness(goal))
+  return CARD.height
 end
 
 local function IndexOf(list, v)

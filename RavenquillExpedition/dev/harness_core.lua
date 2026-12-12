@@ -469,11 +469,12 @@ do
     { "Zettel", "Zettelkasten" }, { "Craft", "Gildenwerkstatt" }, { "Map", "Gildenkarte" },
     { "Highlights", "Gilden-Highlights", "Interface\\Icons\\INV_Misc_Note_01", pages = Readiness },
   })
-  check(Tabs(full) == "Übersicht*, Raidbereitschaft, Gilden-Highlights, Gildenkarte, Gildenwerkstatt, Zettelkasten",
-    "registered in any order, the tabs read overview, readiness, chronicle, map, workshop, then unknown modules: " .. Tabs(full))
+  check(Tabs(full) == "Übersicht*, Raidbereitschaft, Gilden-Highlights, Gildenwerkstatt, Zettelkasten, Gildenkarte",
+    "registered in any order, the tabs read overview, readiness, chronicle, workshop, then unknown modules, and the map last: "
+    .. Tabs(full))
   local lean = Suite("Udo Mager", { { "Zettel", "Zettelkasten" }, { "Map", "Gildenkarte" } })
-  check(Tabs(lean) == "Übersicht*, Gildenkarte, Zettelkasten",
-    "without Highlights and Craft the same order closes up: " .. Tabs(lean))
+  check(Tabs(lean) == "Übersicht*, Zettelkasten, Gildenkarte",
+    "without Highlights and Craft the same order closes up, the map still last: " .. Tabs(lean))
   local ov = full.env.RavenquillExpeditionOverview
   local tab
   for _, t in ipairs(ov.tabs) do if t.page == "Readiness" then tab = t end end

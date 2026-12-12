@@ -457,14 +457,13 @@ do
   local c = LayoutClient()
   for _, e in ipairs(BIG_FRIDAY) do c.H:Add(e, "wire") end
   local card
-  for _, row in ipairs(c.H:OverviewNow() or {}) do if (row.kicker or ""):find("^Rabenblatt") then card = row end end
+  card = (c.H:OverviewNews() or {})[1]
   if card then card.open() end
   local paper = c.env.RavenquillExpeditionHighlightsFrame.paper
   check(card and paper.issue.lead.id == ALEX_FIRST.id and card.title == paper.lead.head:GetText(),
     "the card and the paper both lead with Friday's first at 60 (" .. tostring(card and card.title) .. " / "
     .. paper.lead.head:GetText() .. ")")
-  check(card and card.kicker == "Rabenblatt · " .. paper.issue.lead.kicker and card.icon == c.H.StoryImage(paper.issue.lead),
-    "with the lead's section and picture (" .. tostring(card and card.kicker) .. ")")
+  check(card and card.icon == c.H.StoryImage(paper.issue.lead), "with the lead's picture (" .. tostring(card and card.icon) .. ")")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 

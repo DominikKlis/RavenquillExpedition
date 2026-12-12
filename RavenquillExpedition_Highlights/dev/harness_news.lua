@@ -482,11 +482,9 @@ do
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
-Kit.section("Now row: the Rabenblatt card shows the latest issue's lead story while there is news, and opens the paper")
+Kit.section("Rabenblatt card: it leads with the latest issue's story, counts what is new, and opens the paper")
 do
-  local function PaperCard(c)
-    for _, row in ipairs(c.H:OverviewNow() or {}) do if (row.kicker or ""):find("^Rabenblatt") then return row end end
-  end
+  local function PaperCard(c) return (c.H:OverviewNews() or {})[1] end
   local function Textures(_, cl) cl.frameMethods.SetTexture = function(t, path) t._texture = path end end
   local c = Client("Lyra Distelbach", "deDE", Textures)
   check(PaperCard(c) == nil, "no issue yet: no card")
@@ -494,47 +492,47 @@ do
   local row = PaperCard(c)
   if row then row.open() end
   local lead = Frame(c) and Frame(c).paper.lead
-  local section = row and row.kicker:match("^Rabenblatt · (.+)$")
-  check(row and Frame(c):IsShown() and row.title == lead.head:GetText() and section and c.H.Upper(section) == lead.kicker:GetText(),
-    "the card carries the lead's headline as its title and 'Rabenblatt · <section>' above it, and opens the paper ("
-    .. tostring(row and row.kicker) .. " / " .. tostring(row and row.title) .. ")")
-  check(row and row.icon == 135274 and row.icon == lead.photo.icon._texture and row.line == nil and row.action == nil,
-    "its image is the lead story's picture (the blade), not the newspaper icon; no line under it and no 'Lesen'")
+  check(row and Frame(c):IsShown() and row.title == lead.head:GetText() and row.line == "Rabenblatt · 1 neu"
+    and row.action == "Zeitung öffnen",
+    "the card carries the lead's headline, 'Rabenblatt · 1 neu' under it, a 'Zeitung öffnen' button, and opens the paper ("
+    .. tostring(row and row.line) .. " / " .. tostring(row and row.title) .. ")")
+  check(row and row.icon == 135274 and row.icon == lead.photo.icon._texture,
+    "its image is the lead story's picture (the blade), not the newspaper icon")
   Frame(c):Hide()
-  check(PaperCard(c) == nil, "once the paper is read the card goes away")
+  row = PaperCard(c)
+  check(row and row.line == "Rabenblatt", "once the paper is read the card stays, without a count: " .. tostring(row and row.line))
   Heard(c, E("mount", "Mira Sturmfeder", At(20, 21), { lvl = 40 }))
   row = PaperCard(c)
   if row then row.open() end
-  check(row and row.title == Frame(c).paper.lead.head:GetText(), "news again: the card is back with the lead of the day")
+  check(row and row.title == Frame(c).paper.lead.head:GetText(), "news again: the card has the lead of the day")
   Frame(c):Hide()
   local en = Client("Mira Sturmfeder", "enUS")
   Heard(en, E("loot", "Tamo Eichengrund", At(20, 20), { item = 5001, q = 4 }))
   row = PaperCard(en)
-  check(row and row.kicker:find("^Rabenblatt · %S") and row.title ~= "", "English: " .. tostring(row and row.kicker))
+  check(row and row.line == "Rabenblatt · 1 new" and row.action == "Open newspaper" and row.title ~= "",
+    "English: " .. tostring(row and row.line))
   check(#c.errors == 0 and #en.errors == 0, "no Lua errors (" .. tostring(c.errors[1] or en.errors[1]) .. ")")
 end
 
-Kit.section("Overview home: news shows the Rabenblatt card, no addon row stands in for it")
+Kit.section("Overview home: the Rabenblatt card sits on the home with its button, not in 'Jetzt in der Gilde'")
 do
   local function PaperShown(c) return Frame(c) ~= nil and Frame(c):IsShown() end
   local function PaperCard(c)
     c.RQ:ShowHome()
-    for _, card in ipairs(c.env.RavenquillExpeditionOverview.home.now.items) do
-      if rawget(card, "_shown") and (card.kicker:GetText() or ""):find("^Rabenblatt · ") then return card end
-    end
+    local card = c.env.RavenquillExpeditionOverview.home.news.items[1]
+    if card and rawget(card, "_shown") then return card end
   end
   local c = Client("Lyra Distelbach")
   c.RQ:ToggleOverview()
   Heard(c, E("level", "Bodo Kesselring", At(20, 10), { lvl = 30 }))
   Heard(c, E("loot", "Rika Steinbeck", At(20, 20), { item = 5001, q = 4 }))
   local card = PaperCard(c)
-  check(card ~= nil and card.open == nil and (card.title:GetText() or "") ~= "",
-    "with news the home shows the Rabenblatt card, without a 'Lesen' button, in 'Jetzt in der Gilde'")
-  if card then Click(card) end
-  check(PaperShown(c), "and a click anywhere on the card opens the Rabenblatt")
-  if Frame(c) then Frame(c):Hide() end
-  check(PaperCard(c) == nil and c.env.RavenquillExpeditionOverview.home.list == nil,
-    "once read, the card is gone and no Highlights row takes its place")
+  local inNow = false
+  for _, item in ipairs(c.env.RavenquillExpeditionOverview.home.now.items) do if rawget(item, "_shown") then inNow = true end end
+  check(card ~= nil and card.open:GetText() == "Zeitung öffnen" and (card.title:GetText() or "") ~= "" and not inNow,
+    "with news the home shows the Rabenblatt card with 'Zeitung öffnen', and 'Jetzt in der Gilde' stays empty")
+  if card then Click(card.open) end
+  check(PaperShown(c), "the button opens the Rabenblatt")
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 

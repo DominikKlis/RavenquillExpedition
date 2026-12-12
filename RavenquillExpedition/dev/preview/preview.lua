@@ -136,6 +136,15 @@ local function Overview(page, options)
   end
 end
 
+local function WithGoal(raid)
+  local home = Overview(nil)
+  return function()
+    GS.IsOfficer = function() return true end
+    GS:SetGoal({ kind = "raid", raid = raid, at = env.time() + 6 * 86400 })
+    return home()
+  end
+end
+
 local function Paper()
   Hide(env.RavenquillExpeditionOverview)
   H:ShowWindow()
@@ -180,6 +189,7 @@ end
 local SCREENS = {
   { id = "hl-paper-empty", title = "Rabenblatt, erste Ausgabe", before = true, show = Paper },
   { id = "ov-home", title = "/rq Übersicht", show = Overview(nil) },
+  { id = "ov-home-raid", title = "/rq Übersicht mit nächstem Schlachtzug", show = WithGoal("barrow") },
   { id = "hl-log", title = "Gilden-Highlights: Chronik", show = Overview("Highlights") },
   { id = "hl-set", title = "Gilden-Highlights: Einstellungen", show = Overview("Highlights", true) },
   { id = "map-list", title = "Gildenkarte", show = Overview("Map") },

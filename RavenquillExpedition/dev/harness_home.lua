@@ -37,11 +37,7 @@ local function Home(c)
   if c.RQ:OverviewShown() then c.RQ:ShowHome() else c.RQ:ToggleOverview() end
   return c.env.RavenquillExpeditionOverview.home
 end
-local function Lists(home)
-  local out = { home.now, home.online }
-  for _, list in pairs(home.feeds) do out[#out + 1] = list end
-  return out
-end
+local function Lists(home) return { home.now, home.news } end
 local function Headings(home)
   local shown = {}
   for _, list in ipairs(Lists(home)) do if Shown(list) and Shown(list.heading) then shown[#shown + 1] = list.heading end end
@@ -62,10 +58,9 @@ local function Cards(home)
     return table.concat(parts, " / ")
   end)
 end
-local function Online(home)
-  return Items(home.online, function(row) return Plain(row.name:GetText()) .. " " .. row.level:GetText() .. " " .. row.zone:GetText() end)
+local function News(home)
+  return Items(home.news, function(card) return card.title:GetText() .. " / " .. card.line:GetText() .. " [" .. card.open:GetText() .. "]" end)
 end
-local function Feed(list) return Items(list, function(row) return Plain(row.text:GetText()) end) end
 
 local function Modules(c)
   local m = {}
@@ -78,45 +73,21 @@ end
 Modules(ole)
 local hanneMods = Modules(hanne)
 
-section("Home: a member with no goal and no officer rank sees the guild now, the newest notices and who is online")
+section("Home: no chronicle feed and no online list, even when a module offers a feed")
 do
-  local asked
-  function hanneMods.board:OverviewFeed(max)
-    asked = max
-    local rows = {}
-    for i = 1, 7 do rows[i] = { t = WEDNESDAY_NOON - i * 600, text = "|cffff7d0aOle|r · Aushang " .. i, highlight = i == 2 } end
-    rows[5].t = WEDNESDAY_NOON - 2 * 86400
-    rows[6] = { text = "ohne Zeit" }
-    return { title = "Neu am Brett", rows = rows }
-  end
+  function hanneMods.board:OverviewFeed() return { title = "Neu am Brett", rows = { { t = WEDNESDAY_NOON, text = "Aushang" } } } end
   local home = Home(hanne)
-  local feed = home.feeds.Board
-  check(not Shown(home.goal) and Headings(home) == "Neu am Brett | Gerade online",
-    "no goal box and nothing to do now: the sections read the module's feed, then 'Gerade online', with no list of addons: "
-    .. Headings(home))
-  check(asked == 5 and Feed(feed) == "11:50 » Ole · Aushang 1 | 11:40 » Ole · Aushang 2 | 11:30 » Ole · Aushang 3 | "
-    .. "11:20 » Ole · Aushang 4 | 16.11. » Ole · Aushang 5",
-    "the feed asks for five lines and shows them as time » text, today's by the clock, older ones by the date; a line without a time is left out: "
-    .. Feed(feed))
-  local glowing = {}
-  for i, row in ipairs(feed.items) do if Shown(row) and Shown(row.glow[1]) then glowing[#glowing + 1] = i end end
-  check(table.concat(glowing, ",") == "2", "only the line marked as a highlight glows gold (" .. table.concat(glowing, ",") .. ")")
-  check(Online(home) == "Ilsa Brunnhold 36 Rotkammgebirge | Ole Fichtental 33 Tanaris | Rika Steinbeck 58 Brennende Steppe",
-    "'Gerade online' lists the guildmates online by name with level and zone, not Hanne herself and not Bodo, who is offline: "
-    .. Online(home))
-  local oleRow = home.online.items[2]
-  check(oleRow and oleRow.name._ink and oleRow.name._ink[1] == 1 and oleRow.name._ink[2] == 0.49,
-    "each name in its class colour (Ole the druid in orange)")
+  check(home.feeds == nil and home.online == nil and Headings(home) == "",
+    "nothing to do, no goal: the home has no sections, no feed and no 'Gerade online': '" .. Headings(home) .. "'")
   local sync = {}
   for _, fs in ipairs(Layout.Texts(hanne, home)) do if Plain(fs._text):find("Gilden-Sync", 1, true) then sync[#sync + 1] = fs._text end end
   check(#sync == 0 and table.concat(hanne.RQ:DiagLines(), "\n"):find("\nGilden-Sync: ok  ·  1 zugestellt, 0 wartend\n", 1, true),
     "the sync line is not on the home, the diagnostics carry it (" .. table.concat(sync, " / ") .. ")")
-  Click(feed.items[3])
-  check(select(2, hanne.RQ:OverviewShown()) == "Board", "a click on a feed line opens the module's page")
 end
 
 section("Home: the guild message opens the page, whole, and the sections follow below it")
 do
+  function hanneMods.board:OverviewNow() return { { title = "Anschlagbrett", line = "1 Aushang", open = function() end } } end
   local home = Home(hanne)
   check(home.guild == nil and home.peers == nil, "no header card with the guild name and the Ravenquill count")
   check(not Shown(home.motd), "no guild message set: no section for it")
@@ -133,28 +104,46 @@ do
   hanne.motd = ""
   hanne.fire("GUILD_MOTD", "")
   check(not Shown(home.motd), "a cleared guild message removes the section")
+  hanneMods.board.OverviewNow = nil
 end
 
-section("Home: without a next raid there is no goal box, also not for officers; it is set on Raidbereitschaft")
+section("Home: without a next raid there is no raid card, also not for officers; it is set on Raidbereitschaft")
 do
   local home = Home(ole)
-  local headings = Headings(home)
   check(not Shown(home.goal) and home.goal.set == nil and home.goal.change == nil and home.picker == nil,
-    "an officer's home has no goal box, no set button and no picker")
-  check(headings == "Gerade online", "the sections start at the top: " .. headings)
+    "an officer's home has no raid card, no set button and no picker")
 end
 
-section("Home: the next raid an officer set shows on every home, read-only")
+section("Home: the next raid is a card with the raid's picture, its name and when, on every home, read-only")
 do
   check(ole.RQ:SetGoal({ kind = "raid", raid = "bwl" }), "the officer sets Pechschwingenhort")
   sched:advance(15)
   local home, other = Home(ole), Home(hanne)
-  local headings, first = Headings(home)
-  check(Shown(home.goal) and home.goal.title:GetText() == "Nächster Schlachtzug"
-    and home.goal.label:GetText() == "Pechschwingenhort" and Layout.Rect(home.goal.title).top - Layout.Rect(first).top >= 56,
-    "the officer's home names the raid above the sections: " .. headings)
-  check(Shown(other.goal) and other.goal.label:GetText() == "Pechschwingenhort",
-    "a member's home shows the officer's next raid")
+  local card = home.goal
+  check(Shown(card) and card.title:GetText() == "Nächster Schlachtzug" and card.label:GetText() == "Pechschwingenhort"
+    and card.when:GetText() == "noch kein Termin" and card.icon._file == "Interface\\Icons\\Achievement_Boss_Nefarion",
+    "the card: Nefarian's picture, 'Nächster Schlachtzug', the raid's name, and no date yet: " .. tostring(card.when:GetText()))
+  check(not Shown(card.bar) and card.count:GetText() == "",
+    "no module tells how many are ready: no count and no bar")
+  check(Shown(other.goal) and other.goal.label:GetText() == "Pechschwingenhort", "a member's home shows the officer's next raid")
+  local asked
+  function hanneMods.coach:OverviewGoal(goal)
+    asked = goal.raid
+    return { count = "14", label = "auf Stufe 60", fill = 1.4, bar = "14 bereit · 10 Plätze" }
+  end
+  other = Home(hanne)
+  card = other.goal
+  check(asked == "bwl" and Shown(card.bar) and card.count:GetText() == "14" and card.countLabel:GetText() == "auf Stufe 60"
+    and card.bar.text:GetText() == "14 bereit · 10 Plätze" and card.bar.value == 1,
+    "a module that knows the readiness fills the count on the right and the bar, full at most: "
+    .. tostring(card.count:GetText()) .. " / " .. tostring(card.bar.value))
+  function hanneMods.coach:OverviewGoal() error("Bereitschaft kaputt") end
+  local errorsBefore = #hanne.errors
+  other = Home(hanne)
+  check(Shown(other.goal) and not Shown(other.goal.bar) and #hanne.errors == errorsBefore + 1,
+    "a failing readiness hook reaches BugSack and the card stays, without the bar")
+  hanne.errors[#hanne.errors] = nil
+  hanneMods.coach.OverviewGoal = nil
 end
 
 section("Home: 'Jetzt in der Gilde' lists what modules offer to do now, each card opened by a click on it")
@@ -169,9 +158,10 @@ do
       open = function() opened[#opened + 1] = { "Kutsche" } end } }
   end
   local home = Home(hanne)
+  local _, first = Headings(home)
   check(Cards(home) == "Postkutsche / fährt in 5 min | Anschlagbrett / 2 Aushänge für dich"
-    and Shown(home.now),
-    "each module's rows are cards, title over line; what ends soonest comes first; rows with nothing to open are left out: "
+    and Shown(home.now) and Layout.Rect(home.goal).bottom >= Layout.Rect(first).top,
+    "each module's rows are cards below the raid card, title over line; what ends soonest comes first; rows with nothing to open are left out: "
     .. Cards(home))
   local card = home.now.items[2]
   check(card.open == nil and Shown(card.more) and card.more:GetText() == "›", "a card has no button, only a '›' on the right")
@@ -197,11 +187,7 @@ do
   end
   home = Home(hanne)
   local shown = select(2, Cards(home):gsub("Halt ", ""))
-  check(shown == 2 and Headings(home) == "Jetzt in der Gilde | Neu am Brett | Gerade online",
-    "at most two cards, so the feed and the online list keep their room: " .. shown .. " cards; " .. Headings(home))
-  local feedLines, onlineLines = select(2, Feed(home.feeds.Board):gsub("»", "")), select(2, Online(home):gsub(" | ", "")) + 1
-  check(feedLines >= 3 and onlineLines >= 3,
-    "under the goal and two cards, the feed and the online list each keep at least three lines: " .. feedLines .. " and " .. onlineLines)
+  check(shown == 3 and Headings(home) == "Jetzt in der Gilde", "at most three cards: " .. shown .. " cards; " .. Headings(home))
   function hanneMods.coach:OverviewNow() error("Kutsche kaputt") end
   local errorsBefore = #hanne.errors
   home = Home(hanne)
@@ -211,29 +197,30 @@ do
   function hanneMods.board:OverviewNow() return {} end
   hanneMods.coach.OverviewNow = nil
   home = Home(hanne)
-  check(not Shown(home.now) and Headings(home) == "Neu am Brett | Gerade online",
-    "when no module has anything to do, 'Jetzt in der Gilde' is skipped, no addon list takes its place: " .. Headings(home))
+  check(not Shown(home.now) and Headings(home) == "",
+    "when no module has anything to do, 'Jetzt in der Gilde' is skipped, no addon list takes its place: '" .. Headings(home) .. "'")
 end
 
-section("Home: a crowded guild still gets its online list, ending in how many more there are")
+section("Home: a module's news is one card with its button, below the cards, without a heading")
 do
-  for i = 1, 20 do bus:member(("Gast %02d"):format(i), "MAGE", 20 + i, true, "Dämmerwald") end
-  hanne.fire("GUILD_ROSTER_UPDATE")
+  local opened = 0
+  function hanneMods.board:OverviewNow() return { { title = "Anschlagbrett", line = "1 Aushang", open = function() end } } end
+  function hanneMods.coach:OverviewNews()
+    return { { title = "Die Kutsche fährt wieder", line = "Postkutsche · 3 neu", action = "Fahrplan öffnen",
+      open = function() opened = opened + 1 end }, { title = "Ohne Ziel", line = "nichts" } }
+  end
   local home = Home(hanne)
-  local names = {}
-  for _, row in ipairs(home.online.items) do if Shown(row) then names[#names + 1] = row.name:GetText() end end
-  local more = names[#names]
-  check(Shown(home.goal) and #names >= 2 and more == ("… und %d weitere"):format(23 - #names + 1) and names[1] == "Gast 01",
-    "with a goal and the feed above, the online list still shows the first names and then '… und N weitere': "
-    .. table.concat(names, ", "))
-  check(Headings(home) == "Neu am Brett | Gerade online", "both sections stay: " .. Headings(home))
-end
-
-section("Home: a feed with no lines is left out")
-do
-  function hanneMods.board:OverviewFeed() return { title = "Neu am Brett", rows = {} } end
-  local home = Home(hanne)
-  check(Headings(home) == "Gerade online", "a feed with no lines has no heading: " .. Headings(home))
+  check(News(home) == "Die Kutsche fährt wieder / Postkutsche · 3 neu [Fahrplan öffnen]" and Headings(home) == "Jetzt in der Gilde",
+    "the news card shows the headline, its line and the module's button; a row with nothing to open is left out, no heading of its own: "
+    .. News(home))
+  local news, now = Layout.Rect(home.news.items[1]), Layout.Rect(home.now.items[1])
+  check(news.top <= now.top - 44, "it sits below the card in 'Jetzt in der Gilde': " .. news.top .. " vs " .. now.top)
+  Click(home.news.items[1].open)
+  check(opened == 1, "the button runs the row's open")
+  hanneMods.coach.OverviewNews = nil
+  hanneMods.board.OverviewNow = nil
+  home = Home(hanne)
+  check(not Shown(home.news), "no news: no card")
 end
 
 check(#ole.errors + #hanne.errors == 0, "no Lua errors (" .. tostring(ole.errors[1] or hanne.errors[1]) .. ")")

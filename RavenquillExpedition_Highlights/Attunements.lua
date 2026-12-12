@@ -302,6 +302,21 @@ function H.AttunedCount(model, col)
   return done, #model.rows
 end
 
+local function Ready(row, raid)
+  if (row.level or 0) < H.READY_LEVEL then return false end
+  return not raid.attune or (row.raids[1] and row.raids[1].state == "done")
+end
+
+function H.ReadyCount(model, raid)
+  local n = 0
+  for _, row in ipairs(model.rows) do if Ready(row, raid) then n = n + 1 end end
+  return n, #model.rows
+end
+
+function H.ForeverRaid(raid)
+  for _, r in ipairs(H.FOREVER_RAIDS) do if r.raid == raid then return r end end
+end
+
 function H.AtRaidLevel() return GS:AtRaidLevel() end
 
 local function ClientTitle(qid)

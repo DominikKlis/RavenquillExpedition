@@ -192,17 +192,6 @@ end
 H.pages = { { id = H.READINESS, title = L.VIEW_RAID, icon = H.RAID_ICON,
   build = function(page) H:BuildRaidView(page) end, refresh = function() H:Refresh() end } }
 
-local function Ready(row, raid)
-  if (row.level or 0) < H.READY_LEVEL then return false end
-  return not raid.attune or (row.raids[1] and row.raids[1].state == "done")
-end
-
-local function ReadyCount(model, raid)
-  local n = 0
-  for _, row in ipairs(model.rows) do if Ready(row, raid) then n = n + 1 end end
-  return n, #model.rows
-end
-
 local function CardWhen(goal)
   local away = GS.GoalDaysAway(goal)
   return (GS.GoalWhen(goal) or OL.GOAL_NO_DATE) .. (away and " · " .. away or "")
@@ -220,7 +209,7 @@ local function RenderCard(c, raid, model, goal)
   P.ShowRaidCard(c, CARD_ART[raid.raid], isGoal, V.card.w, V.card.h)
   c.name:SetText(L["RAID_" .. raid.raid])
   c.size:SetText(CardSize(raid))
-  c.ready:SetText(L.RAID_CARD_READY:format(ReadyCount(model, raid)))
+  c.ready:SetText(L.RAID_CARD_READY:format(H.ReadyCount(model, raid)))
   c.when:SetText(isGoal and "|cffffd100" .. CardWhen(goal) .. "|r" or "|cffa0a0a0" .. OL.GOAL_NO_DATE .. "|r")
 end
 
