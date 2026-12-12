@@ -73,7 +73,7 @@ local function CanSendOptional()
   if InCombatLockdown and Plain(SafeCall(InCombatLockdown)) then return false, "combat" end
   return CanSend()
 end
-function GS:CanSend() return CanSendOptional() end
+function GS:CanSend(evenInside) return (evenInside and CanSend or CanSendOptional)() end
 
 local function WireLabel(prefix, text) return prefix == PREFIX and text or (prefix .. " " .. text) end
 

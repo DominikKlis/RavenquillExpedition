@@ -284,8 +284,12 @@ function H:ShouldPrint(e)
   return not kind.chatMinQuality or (e.q or 0) >= kind.chatMinQuality
 end
 
-H.CHAT_HOLD = 240
+H.CHAT_HOLD = 60
+H.CHAT_SETTLE = 5
 local toldLines = {}
+
+function H:WasTold(id) return toldLines[id] == true end
+function H:MarkTold(id) toldLines[id] = true end
 
 local function Tell(self, text, private)
   if private then return self:Print(text) end
@@ -299,10 +303,11 @@ local function TellLine(self, e, private)
   Tell(self, self:Format(line), private)
 end
 
-function H:Announce(e, private)
+function H:Announce(e, private, heard)
   if not self:ShouldPrint(e) then return end
   if self:Folding(e) then
-    C_Timer.After(self.CHAT_HOLD, function() GS:Call(TellLine, self, e, private) end)
+    local hold = heard and self.CHAT_HOLD or self.CHAT_SETTLE
+    C_Timer.After(hold, function() GS:Call(TellLine, self, e, private) end)
     return
   end
   if e.item and not Plain(e.link, "string") and not self:ItemCached(e.item) then

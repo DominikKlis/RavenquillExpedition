@@ -32,6 +32,8 @@ H.DUNGEONS = {
   { "The Drowned City", "Die Versunkene Stadt" },
   { "Krol'dok Stronghold", "Feste Krol'dok" },
   { "Alcaz Prison", "Gefängnis von Alcaz" },
+  { "Blackmaw Hold", "Die Schwarzschlundfeste" },
+  { "The Shaper's Terrace", "Die Terrasse des Formers" },
 }
 
 local dungeonKey = {}
@@ -40,6 +42,9 @@ for _, names in ipairs(H.DUNGEONS) do
 end
 
 function H.SameDungeon(a, b) return (dungeonKey[a] or a) == (dungeonKey[b] or b) end
+
+H.WINGED = { ["Scarlet Monastery"] = true, ["Dire Maul"] = true }
+function H.Winged(name) return H.WINGED[dungeonKey[name] or name] == true end
 
 H.DUNGEON_FINALE = {}
 for _, id in ipairs({
