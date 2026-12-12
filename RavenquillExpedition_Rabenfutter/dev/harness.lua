@@ -1393,6 +1393,16 @@ if okBuild and parent.list then
   local function Click(column) heads[column]:GetScript("OnClick")(heads[column]) end
   check(heads.COL_KILLS and heads.COL_KILLS.Text:GetText() == "Kills" and heads.COL_NAME.Text:GetText() == "Name",
     "the list has a Kills column and a header button per column")
+  local overlaps = {}
+  for i = 2, #Page.COLUMNS do
+    local prevLeft, prevWidth = Page.HeaderSpan(Page.COLUMNS[i - 1])
+    local nextLeft = Page.HeaderSpan(Page.COLUMNS[i])
+    overlaps[#overlaps + 1] = prevLeft + prevWidth - nextLeft
+  end
+  local allTwo = #overlaps == #Page.COLUMNS - 1
+  for _, o in ipairs(overlaps) do allTwo = allTwo and o == 2 end
+  check(allTwo, "neighbouring header tabs overlap by 2 px, like the Who list's (" .. table.concat(overlaps, " ") .. ")")
+  check((heads.COL_NAME._anchor or {})[2] == Page.HeaderSpan(Page.COLUMNS[1]), "and the buttons sit where that says")
   check(parent.heads.hunters.buttons.COL_NAME and parent.heads.hunters.buttons.COL_NAME:GetScript("OnClick") == nil,
     "the hunters' ranking keeps its order: its headers don't sort")
   local soundsBeforeSort = #a.sounds

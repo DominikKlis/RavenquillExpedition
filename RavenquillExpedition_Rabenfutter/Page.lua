@@ -5,8 +5,8 @@ local SafeCall = GS.SafeCall
 
 local Page = { VISIBLE_ROWS = 16, ROW_H = 22, LIST_W = 606, TAB_W = 130, LIST_TOP = 28, HEAD_H = 28, BOTTOM_ROW = 30, PLAIN_TABS_ROOM = 30 }
 K.PageView = Page
-Page.COLUMNS = { { "COL_NAME", 8, 100 }, { "COL_LEVEL", 112, 26 }, { "COL_WHO", 142, 92 }, { "COL_WHERE", 238, 92 },
-  { "COL_KILLS", 334, 34 }, { "COL_NOTE", 372, 106 }, { "COL_BY", 482, 66 }, { "COL_WHEN", 552, 54 } }
+Page.COLUMNS = { { "COL_NAME", 8, 96 }, { "COL_LEVEL", 108, 22 }, { "COL_WHO", 134, 80 }, { "COL_WHERE", 218, 80 },
+  { "COL_KILLS", 302, 34 }, { "COL_NOTE", 340, 106 }, { "COL_BY", 450, 90 }, { "COL_WHEN", 544, 62 } }
 
 function Page.Ago(t)
   local age = math.max(0, GS:Now() - (tonumber(t) or 0))
@@ -205,20 +205,23 @@ local function TabPiece(button, left, right, width)
   return piece
 end
 
+function Page.HeaderSpan(col) return col[2] - 8, col[3] + 6 end
+
 local function HeaderButton(head, col)
   local button = CreateFrame("Button", nil, head)
-  button:SetSize(col[3] + 8, Page.HEAD_H)
-  button:SetPoint("TOPLEFT", col[2] - 8, 0)
-  local left = TabPiece(button, 0, 0.078125, 5)
-  left:SetPoint("TOPLEFT")
-  local middle = TabPiece(button, 0.078125, 0.90625, col[3] - 1)
-  middle:SetPoint("LEFT", left, "RIGHT")
+  local left, width = Page.HeaderSpan(col)
+  button:SetSize(width, Page.HEAD_H)
+  button:SetPoint("TOPLEFT", left, 0)
+  local leftEdge = TabPiece(button, 0, 0.078125, 5)
+  leftEdge:SetPoint("TOPLEFT")
+  local middle = TabPiece(button, 0.078125, 0.90625, width - 9)
+  middle:SetPoint("LEFT", leftEdge, "RIGHT")
   local right = TabPiece(button, 0.90625, 0.96875, 4)
   right:SetPoint("LEFT", middle, "RIGHT")
   local glow = button:CreateTexture(nil, "HIGHLIGHT")
   glow:SetTexture(TAB_HIGHLIGHT)
   glow:SetBlendMode("ADD")
-  glow:SetPoint("TOPLEFT", left, "TOPLEFT", -2, 5)
+  glow:SetPoint("TOPLEFT", leftEdge, "TOPLEFT", -2, 5)
   glow:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 2, -7)
   button.Text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   button.Text:SetPoint("LEFT", 8, 0)
