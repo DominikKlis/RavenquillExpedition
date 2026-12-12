@@ -184,6 +184,25 @@ function K:SetBounty(key, note, info)
   return e
 end
 
+function K.Withdrawn(e)
+  return e and e.bounty ~= nil and e.hunted == e.bounty or false
+end
+
+function K:CanWithdraw(key)
+  local e = self:Bounty(key)
+  return e and GS:IsMe(e.bountyBy) and true or false
+end
+
+function K:WithdrawBounty(key)
+  if not self:CanWithdraw(key) then return false end
+  local e = self:Entry(key)
+  local me = GS:PlayerKey()
+  self:Write(key, true, e.note, nil, { bounty = e.bounty, bountyBy = e.bountyBy, hunted = e.bounty })
+  local text = L.BOUNTY_WITHDRAWN:format(me, key)
+  if self.settings.share and GS:GuildKey() then self:PrintGuild(text) else self:Print(text) end
+  return true
+end
+
 function K:GuildBounty(by, key) self:PrintGuild(L.BOUNTY_SET:format(by, key, K.Pennies(self.C.BOUNTY_REWARD))) end
 
 function K:Unmark(key)

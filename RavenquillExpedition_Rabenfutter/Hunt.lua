@@ -105,7 +105,7 @@ local function SendLater()
 end
 
 local function Claimable(key, e)
-  if not K:BountyLive(e) then return false end
+  if not K:BountyLive(e) or K.Withdrawn(e) then return false end
   if e.hunted and GS:Now() - e.hunted > C.CLAIM_WINDOW then return false end
   return Claims()[key] ~= e.bounty
 end
