@@ -714,11 +714,11 @@ local asked = a.popups[#a.popups]
 check(#a.popups == popupsBefore + 1 and asked.which == "RAVENQUILL_RABENFUTTER_NOTE" and asked.arg1 == "Red Rex"
   and not ka:IsListed("Red Rex"), "adding from the menu asks for a reason first")
 local function EditBox(text)
-  local eb = { text = text or "stale" }
-  function eb.SetText(s, v) s.text = v end
-  function eb.GetText(s) return s.text end
-  function eb.HighlightText(s) s.selected = true end
-  return eb
+  local box = { text = text or "stale" }
+  function box.SetText(s, v) s.text = v end
+  function box.GetText(s) return s.text end
+  function box.HighlightText(s) s.selected = true end
+  return box
 end
 local reasonBox = EditBox()
 ka.popups.ShowNote({ editBox = reasonBox }, asked.data)
@@ -1128,7 +1128,7 @@ Page.RenderRow(listRow, paulRow)
 check(listRow.cells[4]:GetText() == "Stormwind City" and listRow.cells[5]:GetText() == "steals ore", "a row shows the place, then the note")
 listRow:GetScript("OnEnter")(listRow)
 local tipHasPlace = false
-for _, line in ipairs(a.tip.lines) do if line == "Place: Stormwind City" then tipHasPlace = true end end
+for _, tipLine in ipairs(a.tip.lines) do if tipLine == "Place: Stormwind City" then tipHasPlace = true end end
 check(tipHasPlace, "and its tooltip names the place")
 
 section("Kill notes from before places move into the place, for everybody")
