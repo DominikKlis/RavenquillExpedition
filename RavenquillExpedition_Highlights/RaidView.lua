@@ -241,6 +241,9 @@ local function RenderNext(q, st, goal)
   q.where:SetText(WhereText(st.next))
   q.check.raid = st.raid
   q.check:SetChecked(false)
+  local canDeclare = not H.TooLowToAttune(GS:PlayerLevel())
+  q.check:SetShown(canDeclare)
+  q.checkText:SetShown(canDeclare)
 end
 
 local function SegState(i, n)
