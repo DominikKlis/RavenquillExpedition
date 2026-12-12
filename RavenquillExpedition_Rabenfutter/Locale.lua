@@ -13,6 +13,7 @@ local L = {
 
   ADDED = "%s is now on the list.",
   REMOVED = "%s is no longer on the list.",
+  REMOVE_DENIED = "Only %s can take %s off the list.",
   GUILD_ADDED = "%s put %s on the list: %s",
   GUILD_ADDED_PLAIN = "%s put %s on the list.",
   KILLED_BY_OFFER = "%s killed you. %s",
@@ -36,7 +37,7 @@ local L = {
   COL_PLACE = "#", COL_HUNTS = "Hunts", COL_PENNIES = "Blood pennies",
   SHOW_HUNTERS = "Bounty hunters", SHOW_LIST = "Raven Food list", SHOW_INFO = "How it works",
   INFO_LIST_HEAD = "The list",
-  INFO_LIST = "Right-click a player: Put on the Raven Food list. When they show up again, you get a warning.",
+  INFO_LIST = "Right-click a player: Put on the Raven Food list. When they show up again, you get a warning. Only whoever listed them can take them off.",
   INFO_BOUNTY_HEAD = "Bounties",
   INFO_BOUNTY = "Right-click a player: Put a bounty on them. Whoever kills them gets 1 blood penny.",
   INFO_PENNIES_HEAD = "Blood pennies",
@@ -94,6 +95,7 @@ local deDE = {
 
   ADDED = "%s steht jetzt auf der Liste.",
   REMOVED = "%s steht nicht mehr auf der Liste.",
+  REMOVE_DENIED = "Nur %s kann %s von der Liste nehmen.",
   GUILD_ADDED = "%s hat %s auf die Liste gesetzt: %s",
   GUILD_ADDED_PLAIN = "%s hat %s auf die Liste gesetzt.",
   KILLED_BY_OFFER = "%s hat dich getötet. %s",
@@ -117,7 +119,7 @@ local deDE = {
   COL_PLACE = "#", COL_HUNTS = "Jagden", COL_PENNIES = "Blut-Groschen",
   SHOW_HUNTERS = "Kopfgeldjäger", SHOW_LIST = "Rabenfutter-Liste", SHOW_INFO = "So funktioniert's",
   INFO_LIST_HEAD = "Die Liste",
-  INFO_LIST = "Rechtsklick auf einen Spieler: Auf die Rabenfutter-Liste. Taucht er wieder auf, wirst du gewarnt.",
+  INFO_LIST = "Rechtsklick auf einen Spieler: Auf die Rabenfutter-Liste. Taucht er wieder auf, wirst du gewarnt. Nur wer ihn eingetragen hat, kann ihn wieder streichen.",
   INFO_BOUNTY_HEAD = "Kopfgeld",
   INFO_BOUNTY = "Rechtsklick auf einen Spieler: Kopfgeld aussetzen. Wer ihn tötet, bekommt 1 Blut-Groschen.",
   INFO_PENNIES_HEAD = "Blut-Groschen",

@@ -109,7 +109,7 @@ function Page.RenderRow(r, e)
   r.cells[3]:SetTextColor(ClassColor(e.class))
   r.cells[4]:SetText(e.place or "")
   r.cells[5]:SetText(e.note or "")
-  r.cells[6]:SetText(tostring(e.by or ""))
+  r.cells[6]:SetText(tostring(e.owner or e.by or ""))
   r.cells[7]:SetText(Page.Ago(e.t))
 end
 

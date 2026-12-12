@@ -103,7 +103,7 @@ function K.FillMenu(root, key, info)
     root:CreateButton(L.MENU_ADD, function() K:AskNote(key, info) end)
   else
     root:CreateButton(L.MENU_EDIT, function() K:AskNote(key, info) end)
-    root:CreateButton(L.MENU_REMOVE, function() K:Unmark(key) end)
+    if K:CanRemove(key) then root:CreateButton(L.MENU_REMOVE, function() K:Unmark(key) end) end
   end
   if not K:Bounty(key) then root:CreateButton(L.LINK_BOUNTY, function() K:SetBounty(key, "", info) end) end
   if K:CanWithdraw(key) then root:CreateButton(L.MENU_WITHDRAW, function() K:WithdrawBounty(key) end) end

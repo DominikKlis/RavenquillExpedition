@@ -148,9 +148,22 @@ local function PlaceOf(info, old)
   return CleanPlace(type(info) == "table" and info.place) or (old and old.place)
 end
 
+function K.Owner(e)
+  if type(e) ~= "table" then return end
+  return e.owner or e.by
+end
+
+local function OwnerOf(by, on, info, old)
+  if not on then return end
+  local named = type(info) == "table" and Plain(info.owner, "string")
+  if named and named ~= "" then return named end
+  if old and old.on then return K.Owner(old) end
+  return by
+end
+
 local function NewEntry(t, by, on, note, info, old, bounty)
   on = on and true or false
-  local e = { t = t, by = by, on = on, note = on and K.CleanNote(note) or "" }
+  local e = { t = t, by = by, on = on, note = on and K.CleanNote(note) or "", owner = OwnerOf(by, on, info, old) }
   e.note, e.place = SplitKillNote(e.note, PlaceOf(info, old))
   info = K.CleanInfo(info)
   for _, f in ipairs(K.INFO) do e[f] = info[f] or (old and old[f]) end
@@ -241,8 +254,22 @@ end
 
 function K:GuildBounty(by, key) self:PrintGuild(L.BOUNTY_SET:format(by, key, K.Pennies(self.C.BOUNTY_REWARD))) end
 
+K.REMOVERS = { ["Melee Ampere"] = true, ["Shabobs Botten"] = true, ["Ängis Aschenbach"] = true,
+  ["Ängis Eisenbach"] = true, ["Ängis Goldbach"] = true, ["Ängis Himmelbach"] = true, ["Ängis Waldbach"] = true }
+
+local function MayRemove(who, e)
+  return who ~= nil and (who == K.Owner(e) or K.REMOVERS[who] == true)
+end
+
+function K:CanRemove(key)
+  local e = self:Entry(key)
+  return e ~= nil and MayRemove(GS:PlayerKey(), e)
+end
+
 function K:Unmark(key)
-  if not self:IsListed(key) then return end
+  local e = self:Entry(key)
+  if not e then return end
+  if not self:CanRemove(key) then return self:Print(L.REMOVE_DENIED:format(K.Owner(e) or "?", key)) end
   self:Write(key, false)
   self:Print(L.REMOVED:format(key))
 end
@@ -252,6 +279,7 @@ function K:Apply(key, incoming)
   local store = self:Store()
   local old = store[key]
   if not Newer(incoming, old) then return false end
+  if old and old.on and not incoming.on and not MayRemove(incoming.by, old) then return false end
   local e = NewEntry(incoming.t, incoming.by, incoming.on, incoming.note, incoming, old)
   store[key] = e
   self:Changed(key)
@@ -276,7 +304,7 @@ function K:Entries()
   local out = {}
   for key, e in pairs(self:Store()) do
     if e.on then
-      out[#out + 1] = { key = key, t = e.t, by = e.by, note = e.note, place = e.place, class = e.class, race = e.race,
+      out[#out + 1] = { key = key, t = e.t, by = e.by, owner = K.Owner(e), note = e.note, place = e.place, class = e.class, race = e.race,
         level = e.level, bounty = e.bounty, bountyBy = e.bountyBy, hunted = e.hunted }
     end
   end

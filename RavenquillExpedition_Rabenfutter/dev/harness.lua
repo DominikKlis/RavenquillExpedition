@@ -140,9 +140,9 @@ sched:advance(20)
 ka:Mark("Sneaky Pete", "bad|cffff0000 colours|r\nand lines")
 sched:advance(20)
 check(kb:Entry("Sneaky Pete") and not kb:Entry("Sneaky Pete").note:find("[|%c]"), "pipes and control characters never go on the wire or the list")
-kb:Unmark("Sneaky Pete")
+ka:Unmark("Sneaky Pete")
 sched:advance(20)
-check(not ka:IsListed("Sneaky Pete") and ka:Store()["Sneaky Pete"].on == false, "a removal reaches Anna and stays as a tombstone")
+check(not kb:IsListed("Sneaky Pete") and kb:Store()["Sneaky Pete"].on == false, "a removal reaches Bert and stays as a tombstone")
 check(not ka:Mark("Anna Stone", "me"), "you can't put yourself on the list")
 
 section("Messages that change nothing")
@@ -1283,6 +1283,54 @@ check(kg:Entry("Killer De").note == "Hat mich getötet" and kg:Entry("Killer De"
   "a newer write of an old kill note from an older version is split the same way")
 sched:advance(600)
 check(#gina.errors == 0, "no Lua errors")
+
+section("Only who listed a player, or the guild's keeper, takes them off")
+ka:Mark("Rude Rick", "spits on the mailbox")
+sched:advance(20)
+kb:Mark("Rude Rick", "spits on the mailbox and dances")
+sched:advance(20)
+local rick = ka:Store()["Rude Rick"]
+check(rick and rick.by == "Bert Hill" and rick.note == "spits on the mailbox and dances" and ka.Owner(rick) == "Anna Stone"
+  and kb.Owner(kb:Store()["Rude Rick"]) == "Anna Stone", "a guildmate editing the note keeps who listed him, for both")
+local rickWire = Wire(";spits on the mailbox and dances;")
+check(rickWire and rickWire:find(";Anna Stone$") ~= nil, "the edit carries who listed him at the end of the message")
+local firstRick
+for _, e in ipairs(bus.log) do if e.prefix == "RQE1" and e.msg:find(";spits on the mailbox$") then firstRick = e.msg end end
+check(firstRick ~= nil,
+  "an entry sent by who listed him has no extra field, so its bytes stay as before")
+local rickRow
+for _, row in ipairs(kb:Entries()) do if row.key == "Rude Rick" then rickRow = row end end
+local rickCells = Page.CreateRow(b.env.CreateFrame("Frame"))
+Page.RenderRow(rickCells, rickRow)
+check(rickCells.cells[6]:GetText() == "Anna Stone", "the By column names who listed him, not who edited last")
+check(not kb:CanRemove("Rude Rick") and ka:CanRemove("Rude Rick"), "only Anna may take him off")
+local bertRoot = Root()
+kb.FillMenu(bertRoot, "Rude Rick")
+local offered = false
+for _, button in ipairs(bertRoot.buttons) do offered = offered or button.text == "Take off the Raven Food list" end
+check(not offered, "Bert's menu doesn't offer to take him off")
+kb:Unmark("Rude Rick")
+sched:advance(20)
+check(kb:IsListed("Rude Rick") and ka:IsListed("Rude Rick") and b.printedMatch("Nur Anna Stone kann Rude Rick von der Liste nehmen.") ~= nil,
+  "Bert trying anyway is told who can, and nothing changes")
+check(ka:Apply("Rude Rick", { t = a.env.time() + 5, by = "Bert Hill", on = false, note = "" }) == false and ka:IsListed("Rude Rick"),
+  "a removal by someone else from an older version is ignored")
+ka:Apply("Rude Rick", { t = a.env.time() + 6, by = "Cora Vale", on = true, note = "old version edit" })
+check(ka.Owner(ka:Store()["Rude Rick"]) == "Anna Stone", "an edit from an older version without the field keeps who listed him")
+check(ka:Apply("Rude Rick", { t = a.env.time() + 7, by = "Ängis Eisenbach", on = false, note = "" }) == true
+  and not ka:IsListed("Rude Rick"), "the guild's keeper may take anyone off")
+ka:Mark("Rude Rick", "back again")
+sched:advance(20)
+kb.REMOVERS["Bert Hill"] = true
+check(kb:CanRemove("Rude Rick"), "a keeper's own client offers it too")
+kb.REMOVERS["Bert Hill"] = nil
+ka:Unmark("Rude Rick")
+sched:advance(20)
+check(not ka:IsListed("Rude Rick") and not kb:IsListed("Rude Rick"), "who listed him takes him off, for the guild too")
+kb:Mark("Rude Rick", "Bert's turn")
+sched:advance(20)
+check(ka.Owner(ka:Store()["Rude Rick"]) == "Bert Hill" and kb:CanRemove("Rude Rick") and not ka:CanRemove("Rude Rick"),
+  "listed again, he belongs to whoever listed him this time")
 
 section("A store that stays small")
 local store = ka:Store()

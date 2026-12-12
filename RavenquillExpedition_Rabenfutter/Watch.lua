@@ -43,7 +43,7 @@ function K:Alert(key, e)
   local noted = e.note and e.note ~= ""
   local text = noted and L.ALERT_NOTE:format(key, e.note) or L.ALERT:format(key)
   local who = noted and L.KILLER_WHO:format(key, e.note) or key
-  local author = K.Author(e.by)
+  local author = K.Author(K.Owner(e))
   if author then
     text = L.ALERT_BY:format(text, author)
     who = L.ALERT_BY:format(who, author)

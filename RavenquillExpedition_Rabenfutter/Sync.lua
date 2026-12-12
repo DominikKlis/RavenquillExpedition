@@ -12,7 +12,7 @@ K.channel = ch
 ch:Define("e", { fields = { { "who", "key" }, { "by", "key" }, { "t", "time" }, { "on", "flag" },
   { "class", "class", opt = true }, { "race", "int", 1, K.C.RACE_MAX, opt = true },
   { "level", "int", 1, K.C.LEVEL_MAX, opt = true }, { "re", "key", opt = true }, { "note", "text", K.C.NOTE_MAX },
-  { "place", "text", K.C.PLACE_MAX, opt = true, tail = true } } })
+  { "place", "text", K.C.PLACE_MAX, opt = true, tail = true }, { "owner", "key", opt = true, tail = true } } })
 ch:Define("b", { fields = { { "who", "key" }, { "setter", "key" }, { "at", "time" }, { "hunted", "time", opt = true },
   { "re", "key", opt = true } } })
 ch:Define("ask", { fields = { { "since", "int", 0, MAX_T } } })
@@ -26,6 +26,7 @@ local function State() return K:GuildStore("sync") end
 local function Message(key, e, re)
   local m = { who = key, by = e.by, t = e.t, on = e.on, class = e.class, race = e.race, level = e.level, re = re,
     note = e.note or "" }
+  if e.on and e.owner and e.owner ~= e.by then m.owner = e.owner end
   local room = GS.Wire.MAX_MSG - #(ch:Encode("e", m) or "") - 1
   if e.place and room > 0 then m.place = GS.Cut(e.place, room) end
   return m
