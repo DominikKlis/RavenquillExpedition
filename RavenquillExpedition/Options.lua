@@ -130,6 +130,7 @@ end
 
 local function PlaceSlice(t, c, col, row, edge)
   local x0, x1, y0, y1 = SLICE_X[col], SLICE_X_END[col], SLICE_Y[row], SLICE_Y_END[row]
+  t:ClearAllPoints()
   t:SetPoint("TOPLEFT", c, y0[1] .. x0[1], x0[2] * edge, y0[2] * edge)
   t:SetPoint("BOTTOMRIGHT", c, y1[1] .. x1[1], x1[2] * edge, y1[2] * edge)
 end
@@ -150,11 +151,23 @@ function ns.SliceAtlas(owner, atlas, edge, layer, sublevel)
       local t = owner:CreateTexture(nil, layer or "BACKGROUND", nil, sublevel)
       t:SetTexture(file)
       t:SetTexCoord(SliceCoords(info, xs[col], xs[col + 1], ys[row], ys[row + 1]))
-      PlaceSlice(t, owner, col, row, edge)
       pieces[#pieces + 1] = t
     end
   end
+  ns.PlaceSlices(pieces, owner, edge)
   return pieces
+end
+
+function ns.PlaceSlices(pieces, owner, drawn)
+  for i, t in ipairs(pieces) do PlaceSlice(t, owner, (i - 1) % 3 + 1, math.floor((i - 1) / 3) + 1, drawn) end
+end
+
+function ns.ScreenPixels(region, pixels)
+  local ok, _, physH = pcall(GetPhysicalScreenSize)
+  physH = ok and GS.Plain(physH, "number")
+  local scale = GS.Plain(GS.SafeCall(region.GetEffectiveScale, region), "number") or 1
+  if not (physH and physH > 0 and scale > 0) then return pixels end
+  return pixels * 768 / (physH * scale)
 end
 
 function ns.SlicedCard(parent, atlas, edge)
@@ -165,6 +178,8 @@ end
 
 GS.SlicedCard = ns.SlicedCard
 GS.SliceAtlas = ns.SliceAtlas
+GS.PlaceSlices = ns.PlaceSlices
+GS.ScreenPixels = ns.ScreenPixels
 
 local SIDETAB_W, SIDETAB_H, SIDETAB_ART_H = 55, 55, 60
 

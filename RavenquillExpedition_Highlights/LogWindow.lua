@@ -113,6 +113,11 @@ do
     H.parchmentPreload = tex
   end
 
+  function H.FitParchment(paper)
+    local p = paper.parchment
+    if p and p.pieces then GS.PlaceSlices(p.pieces, paper, GS.ScreenPixels(paper, H.PARCHMENT_SLICE)) end
+  end
+
   local function ApplyFileParchment(tex)
     if not (FileOK(H.PARCHMENT) and tex:SetTexture(H.PARCHMENT) ~= false) then return false end
     local crop = H.PARCHMENT_CROP
@@ -140,6 +145,7 @@ do
     vignette:SetShown(vigLoaded)
     paper.parchment = { base = base, texture = grain, pieces = pieces, vignette = vignette, torn = pieces ~= nil,
       source = loaded and "texture" or "color" }
+    H.FitParchment(paper)
   end
 end
 
@@ -371,6 +377,7 @@ function H:OpenLog(view)
 end
 
 local function OpenPaper(view)
+  H.FitParchment(view)
   view.issueDay = nil
   H:Refresh()
 end

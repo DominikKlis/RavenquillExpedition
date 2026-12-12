@@ -119,6 +119,19 @@ do
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
+Kit.section("Paper: on a 1440 px high screen the torn edges are drawn one texture pixel per screen pixel, so they stay crisp")
+do
+  local c, f = Busy("Lyra Distelbach", "deDE", function(env)
+    env.GetPhysicalScreenSize = function() return 3440, 1440 end
+  end)
+  local fr, corner = R(f), R(f.parchment.pieces[1])
+  local far, middle = R(f.parchment.pieces[9]), R(f.parchment.pieces[5])
+  local exact = 70 * 768 / 1440
+  check(Near(corner.width, exact) and Near(corner.height, exact) and Near(far.right, fr.right) and Near(far.bottom, fr.bottom)
+    and Near(middle.width, fr.width - 2 * exact), "the 70 px corners take " .. exact .. " UI units: 70 screen pixels (" .. corner.width .. ")")
+  check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
+end
+
 Kit.section("Paper: without the card atlas it falls back to QuestBG, and without either to the paper-coloured base")
 do
   local c, f, paper = Busy("Tamo Eichengrund", "deDE", function(env)
