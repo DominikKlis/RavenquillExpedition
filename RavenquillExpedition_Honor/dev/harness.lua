@@ -252,6 +252,90 @@ do
   check(#sun.errors == 0, "no Lua errors in cross-module Sunday edition")
 end
 
+section("PvP rank-up and guild #1 ladder announcements")
+do
+  local function CountMatch(c, needle)
+    local n = 0
+    for _, line in ipairs(c.printed) do
+      if line.text:find(needle, 1, true) then n = n + 1 end
+    end
+    return n
+  end
+  local s3, b3 = Kit.Setup()
+  local a3 = Kit.Client(s3, b3, "Anna Stone", {
+    locale = "enUS", class = "WARRIOR", level = 60, epoch = FRI_NOON, random = Kit.Random(61),
+    addons = { "RavenquillExpedition_Honor" },
+    setup = PvpSetup({ rank = 3, total = 100, today = 10, yesterday = 0, faction = "Alliance" }),
+  })
+  local bt3 = Kit.Client(s3, b3, "Bert Hill", {
+    locale = "deDE", class = "ROGUE", level = 60, epoch = FRI_NOON, random = Kit.Random(62),
+    addons = { "RavenquillExpedition_Honor" },
+    setup = PvpSetup({ rank = 4, total = 200, today = 12, yesterday = 0, faction = "Horde" }),
+  })
+  a3.login(); bt3.login()
+  s3:advance(120)
+  local PA3, PB3 = a3.module("Honor"), bt3.module("Honor")
+  check(PA3:Option("announce").get() == true, "announce option defaults to enabled")
+  check(CountMatch(a3, "PvP Rank") == 0 and CountMatch(a3, "weekly HKs") == 0,
+    "login and initial sync produce no announcements")
+
+  local c3 = Kit.Client(s3, b3, "Cora Vale", {
+    locale = "enUS", class = "SHAMAN", level = 55, epoch = FRI_NOON, random = Kit.Random(63),
+    addons = { "RavenquillExpedition_Honor" },
+    setup = PvpSetup({ rank = 1, total = 20, today = 5, yesterday = 0, faction = "Alliance" }),
+  })
+  c3.login()
+  s3:advance(400)
+  check(CountMatch(c3, "PvP Rank") == 0 and CountMatch(c3, "weekly HKs") == 0,
+    "late-joiner catch-up produces no announcements")
+
+  a3.pvpTotal, a3.pvpToday = 102, 12
+  a3.fire("PLAYER_PVP_KILLS_CHANGED")
+  s3:advance(PA3.C.SEND_AFTER + 10)
+  check(CountMatch(a3, "took #1 in weekly HKs") == 0, "tying #1 in weekly HKs does not announce")
+
+  a3.pvpTotal, a3.pvpToday = 103, 13
+  a3.fire("PLAYER_PVP_KILLS_CHANGED")
+  s3:advance(PA3.C.SEND_AFTER + 10)
+  check(CountMatch(a3, "Anna Stone took #1 in weekly HKs (13, ahead of Bert Hill)!") == 1
+    and CountMatch(bt3, "Anna Stone übernimmt Platz 1 bei den Wochen-ES (13, vor Bert Hill)!") == 1,
+    "taking sole #1 in weekly HKs announces on both EN and DE clients")
+
+  a3.pvpTotal, a3.pvpToday = 104, 14
+  a3.fire("PLAYER_PVP_KILLS_CHANGED")
+  s3:advance(PA3.C.SEND_AFTER + 10)
+  check(CountMatch(a3, "took #1 in weekly HKs") == 1, "staying #1 on the next kill does not spam")
+
+  a3.pvpRank = 5
+  a3.fire("PLAYER_PVP_RANK_CHANGED")
+  s3:advance(10)
+  check(CountMatch(a3, "Anna Stone reached PvP Rank 5 (Sergeant Major)!") == 1
+    and CountMatch(a3, "Anna Stone now holds the highest PvP rank in the guild: Rank 5 (Sergeant Major)!") == 1
+    and CountMatch(bt3, "Anna Stone hat PvP-Rang 5 (First Sergeant) erreicht!") == 1
+    and CountMatch(bt3, "Anna Stone hält jetzt den höchsten PvP-Rang der Gilde: Rang 5 (First Sergeant)!") == 1,
+    "rank-up and new highest guild PvP rank announce on both EN and DE clients")
+
+  local origGet = a3.RQ.GetModule
+  a3.RQ.GetModule = function(self, name)
+    if name == "Highlights" then return { Settings = function() return { chat = true } end } end
+    return origGet(self, name)
+  end
+  a3.pvpRank = 6
+  a3.fire("PLAYER_PVP_RANK_CHANGED")
+  a3.RQ.GetModule = origGet
+  check(CountMatch(a3, "reached PvP Rank 6") == 0,
+    "rank-up line is skipped when Highlights already announces to chat")
+
+  PB3:Option("announce").set(false)
+  local beforeOff = #bt3.printed
+  a3.pvpTotal, a3.pvpToday = 105, 15
+  a3.pvpRank = 7
+  a3.fire("PLAYER_PVP_RANK_CHANGED")
+  s3:advance(10)
+  check(#bt3.printed == beforeOff, "turning announce off suppresses Honor announcements")
+  check(#a3.errors + #bt3.errors + #c3.errors == 0, "no Lua errors in announcements test")
+end
+
 local overA, busA = bus:overGameLimits("Anna Stone")
 local overB, busB = bus:overGameLimits("Bert Hill")
 check(overA == 0 and overB == 0 and busA <= Kit.GAME.CHANNEL_PER_SECOND and busB <= Kit.GAME.CHANNEL_PER_SECOND,

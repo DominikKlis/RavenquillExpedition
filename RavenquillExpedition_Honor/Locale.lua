@@ -31,6 +31,12 @@ local L = {
   HEADER_GUILD = "Guild",
   SETTING_SHARE = "Share my PvP stats with the guild",
   TT_SHARE = "Shares your PvP rank, weekly honorable kills and total honorable kills with guildmates who run Hall of Honor.",
+  SETTING_ANNOUNCE = "Announce PvP rank-ups and #1 changes",
+  TT_ANNOUNCE = "Prints a guild chat line when someone ranks up in PvP, takes #1 in weekly HKs, or holds the highest PvP rank in the guild.",
+  ANN_RANK_UP = "%s reached PvP Rank %d (%s)!",
+  ANN_TOP_RANK = "%s now holds the highest PvP rank in the guild: Rank %d (%s)!",
+  ANN_TOP_WEEK = "%s leads the guild in weekly HKs (%d)!",
+  ANN_TOP_WEEK_OVER = "%s took #1 in weekly HKs (%d, ahead of %s)!",
 }
 
 local deDE = {
@@ -64,6 +70,12 @@ local deDE = {
   HEADER_GUILD = "Gilde",
   SETTING_SHARE = "Meine PvP-Werte mit der Gilde teilen",
   TT_SHARE = "Teilt deinen PvP-Rang, die ehrenhaften Siege dieser Woche und insgesamt mit Gildenmitgliedern, die die Ehrenhalle nutzen.",
+  SETTING_ANNOUNCE = "PvP-Rangaufstiege und Platz-1-Wechsel melden",
+  TT_ANNOUNCE = "Zeigt eine Gildenmeldung im Chat, wenn jemand im PvP-Rang aufsteigt, Platz 1 bei den Wochen-ES übernimmt oder den höchsten PvP-Rang der Gilde hält.",
+  ANN_RANK_UP = "%s hat PvP-Rang %d (%s) erreicht!",
+  ANN_TOP_RANK = "%s hält jetzt den höchsten PvP-Rang der Gilde: Rang %d (%s)!",
+  ANN_TOP_WEEK = "%s führt die Gilde bei den Wochen-ES an (%d)!",
+  ANN_TOP_WEEK_OVER = "%s übernimmt Platz 1 bei den Wochen-ES (%d, vor %s)!",
 }
 
 ns.Locales = { enUS = L, deDE = deDE }

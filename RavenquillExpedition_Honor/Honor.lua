@@ -8,7 +8,7 @@ local P = RQ:NewModule("Honor", {
   icon = "Interface\\Icons\\INV_BannerPVP_02",
   sv = "RavenquillExpeditionHonorDB", svChar = "RavenquillExpeditionHonorCharDB", dbVersion = 1,
   locale = ns.Locales, openFirst = true,
-  defaults = { share = true },
+  defaults = { share = true, announce = true },
   charDefaults = {},
 })
 ns.P = P
@@ -26,6 +26,7 @@ P.C = {
 }
 
 local shareDue = false
+local leaders = { week = nil, rank = nil, ws = nil, ready = false }
 
 local function Clamp(n, max)
   n = math.floor(tonumber(n) or 0)
@@ -154,12 +155,84 @@ local function Accept(key, m)
   }
 end
 
+local function Say(text)
+  if P.settings and P.settings.share and RQ:GuildKey() then return P:PrintGuild(text) end
+  P:Print(text)
+end
+
+local function HighlightsAnnouncesChat()
+  local hl = RQ.GetModule and RQ:GetModule("Highlights")
+  return hl ~= nil and type(hl.Settings) == "function" and hl:Settings().chat == true
+end
+
+local function FieldValue(e, field)
+  return tonumber(e[field]) or 0
+end
+
+local function SoleLeader(entries, field)
+  local top, tied, best = nil, false, 0
+  for _, e in ipairs(entries) do
+    local v = FieldValue(e, field)
+    if v > best then
+      top, best, tied = e, v, false
+    elseif v == best and v > 0 then
+      tied = true
+    end
+  end
+  if tied then return nil end
+  return top
+end
+
+local function SyncLeaders()
+  local entries = P:Entries()
+  local topWeek = SoleLeader(entries, "weekHK")
+  local topRank = SoleLeader(entries, "rank")
+  leaders.ws = P.CurrentWeekStart(RQ:Now())
+  leaders.week = topWeek and topWeek.key or nil
+  leaders.rank = topRank and topRank.key or nil
+  leaders.ready = true
+end
+
+local function AnnounceRankUp(key, rec, old)
+  local prev = old and (tonumber(old.rank) or 0) or 0
+  if not old or rec.rank <= prev or HighlightsAnnouncesChat() then return end
+  Say(L.ANN_RANK_UP:format(key, rec.rank, P.RankTitle(rec.rank)))
+end
+
+local function CheckWeekLeader(entries, ws)
+  if not P.SameWeek(leaders.ws, ws) then leaders.week, leaders.ws = nil, ws end
+  local top = SoleLeader(entries, "weekHK")
+  if not top or top.key == leaders.week then return end
+  local prev = leaders.week
+  leaders.week = top.key
+  if prev then return Say(L.ANN_TOP_WEEK_OVER:format(top.key, top.weekHK, prev)) end
+  Say(L.ANN_TOP_WEEK:format(top.key, top.weekHK))
+end
+
+local function CheckRankLeader(entries)
+  local top = SoleLeader(entries, "rank")
+  if not top or top.key == leaders.rank then return end
+  leaders.rank = top.key
+  Say(L.ANN_TOP_RANK:format(top.key, top.rank, P.RankTitle(top.rank)))
+end
+
+local function OnLiveUpdate(key, rec, old)
+  if not old or not leaders.ready or not (P.settings and P.settings.announce) then return SyncLeaders() end
+  AnnounceRankUp(key, rec, old)
+  local entries = P:Entries()
+  CheckWeekLeader(entries, P.CurrentWeekStart(RQ:Now()))
+  CheckRankLeader(entries)
+end
+
 local store = P:NewSyncedStore({
   tag = "PV", version = 1, store = "members", key = "who", max = P.C.MAX_ENTRIES,
   fields = FIELDS, accept = Accept,
   expired = function(rec, now) return rec.t < now - P.C.MAX_AGE end,
   enabled = function() return P.settings and P.settings.share end,
-  onChange = function() P:Changed() end,
+  onChange = function(key, rec, old, _, relayed)
+    if relayed then SyncLeaders() else OnLiveUpdate(key, rec, old) end
+    P:Changed()
+  end,
 })
 P.store = store
 
@@ -188,7 +261,7 @@ local function ScheduleShare(me, immediate)
   end)
 end
 
-function P:RecordOwn(immediate)
+function P:RecordOwn(immediate, silent)
   local stats = self:ReadOwnStats()
   local me = RQ:PlayerKey()
   if not (stats and me) then return false end
@@ -196,10 +269,12 @@ function P:RecordOwn(immediate)
   if not StatsChanged(old, stats) then return false end
   local now = RQ:Now()
   local t = (old and old.t >= now) and (old.t + 1) or now
-  store:All()[me] = {
+  local rec = {
     by = me, t = t, rank = stats.rank, wk = stats.wk, hk = stats.hk, ws = stats.ws,
     cls = stats.cls, lvl = stats.lvl,
   }
+  store:All()[me] = rec
+  if silent then SyncLeaders() else OnLiveUpdate(me, rec, old) end
   self:Changed()
   ScheduleShare(me, immediate)
   return true
@@ -267,14 +342,18 @@ local EVENTS = {
 }
 
 for event, immediate in pairs(EVENTS) do
-  P:RegisterEvent(event, function(self) self:RecordOwn(immediate) end)
+  P:RegisterEvent(event, function(self)
+    local silent = event == "PLAYER_ENTERING_WORLD" and not leaders.ready
+    self:RecordOwn(immediate, silent)
+  end)
 end
 
-function P:OnLogin() self:RecordOwn(true) end
-function P:OnGuildChanged() self:RecordOwn(true); self:Changed() end
+function P:OnLogin() self:RecordOwn(true, true); SyncLeaders() end
+function P:OnGuildChanged() self:RecordOwn(true, true); SyncLeaders(); self:Changed() end
 function P:Open() RQ:ShowModulePage("Honor") end
 
 P:SetOptions({
   { type = "header", label = L.HEADER_GUILD },
   { type = "toggle", key = "share", label = L.SETTING_SHARE, tooltip = L.TT_SHARE },
+  { type = "toggle", key = "announce", label = L.SETTING_ANNOUNCE, tooltip = L.TT_ANNOUNCE },
 })
