@@ -107,6 +107,13 @@ end
 local TOGETHER = { run = true, group = true }
 local function Together(g) return TOGETHER[g.kind] and #g.people >= 2 end
 
+local function ActivePvpWeek(w, ctx)
+  local pvp = type(ctx) == "table" and ctx.pvpWeek
+  if type(pvp) ~= "table" then return nil end
+  if not w.from then return pvp end
+  if type(pvp.day) == "string" and pvp.day >= w.from and pvp.day <= w.to then return pvp end
+end
+
 News.WEEK_COUNTS = {
   { key = "levels", count = function(w) return Gained(w.spans) end },
   { key = "bosses", count = function(w)
@@ -114,6 +121,10 @@ News.WEEK_COUNTS = {
     return Sum(w.groups, function(g) return Kills(g, last) end)
   end },
   { key = "epics", count = function(w) return Sum(w.groups, Epic) end },
+  { key = "hks", count = function(w, ctx)
+    local pvp = ActivePvpWeek(w, ctx)
+    return pvp and tonumber(pvp.totalHK) or 0
+  end },
 }
 
 local function BestSkill(w, T)
@@ -157,10 +168,50 @@ local function Finds(w, _, ctx)
   return out
 end
 
+local function PvpKills(pvp)
+  local out = {}
+  for who, rec in pairs(pvp.byPlayer or {}) do
+    local n = type(rec) == "table" and tonumber(rec.hk) or 0
+    if n > 0 then out[who] = { n = n, vars = { hk = "" } } end
+  end
+  return out
+end
+
+local function PvpRanks(entries)
+  local out = {}
+  for _, e in ipairs(entries) do
+    local pr = tonumber(e.pr) or 0
+    if e.k == "pvp" and e.pk == "rank" and pr > (out[e.who] and out[e.who].n or 0) then
+      out[e.who] = { n = pr, vars = { prank = pr } }
+    end
+  end
+  return out
+end
+
+local function DuelWins(entries)
+  local out = {}
+  for _, e in ipairs(entries) do
+    if e.k == "duel" then
+      out[e.who] = { n = (out[e.who] and out[e.who].n or 0) + 1, vars = { duel = "" } }
+    end
+  end
+  return out
+end
+
+local function BestPvp(w, _, ctx)
+  local pvp = ActivePvpWeek(w, ctx)
+  local kills = pvp and PvpKills(pvp)
+  if kills and next(kills) then return kills end
+  local ranks = PvpRanks(w.entries)
+  if next(ranks) then return ranks end
+  return DuelWins(w.entries)
+end
+
 News.HONORS = {
   { key = "crafter", score = BestSkill },
   { key = "climber", score = Climb },
   { key = "companion", score = SharedRuns },
+  { key = "pvp", score = BestPvp },
   { key = "lucky", score = Finds },
 }
 
@@ -192,11 +243,11 @@ local function Honors(w, T, ctx)
   return honors
 end
 
-function News.Week(entries, T, ctx, told)
-  local w = { entries = entries, groups = News.Groups(entries, ctx), spans = Spans(entries), told = told or {} }
+function News.Week(entries, T, ctx, told, from, to)
+  local w = { entries = entries, groups = News.Groups(entries, ctx), spans = Spans(entries), told = told or {}, from = from, to = to }
   local counts = {}
   for _, c in ipairs(News.WEEK_COUNTS) do
-    local n = c.count(w)
+    local n = c.count(w, ctx)
     if n > 0 then counts[#counts + 1] = { key = c.key, n = n, label = News.Counted(T.WEEK_COUNTS[c.key], n, T) } end
   end
   if not counts[1] then return nil end
@@ -268,20 +319,21 @@ local function WeekOf(days, i)
   for j = 1, i do
     if days[j].day >= sunday.from then week[#week + 1] = days[j] end
   end
-  return week, sunday.no
+  return week, sunday.no, sunday.from
 end
 
-local function Review(week, no, T, ctx, told)
-  local review = News.Week(AllEntries(week), T, ctx, told)
+local function Review(week, no, T, ctx, told, from, to)
+  local review = News.Week(AllEntries(week), T, ctx, told, from, to)
   if review then review.no = no end
   return review
 end
 
 function News.Edition(days, i, T, ctx)
   if not days[i] then return nil end
-  local week, no = WeekOf(days, i)
-  local review = week and Review(week, no, T, ctx)
+  local week, no, from = WeekOf(days, i)
+  local to = days[i].day
+  local review = week and Review(week, no, T, ctx, nil, from, to)
   local issue = News.Issue(days[i], T, ctx, review and week)
-  issue.week = review and Review(week, no, T, ctx, issue.told)
+  issue.week = review and Review(week, no, T, ctx, issue.told, from, to)
   return issue
 end

@@ -12,6 +12,7 @@ H.SKILL_TOP = 300
 H.DUEL_SESSION = 7200
 H.DUEL_SCORE_MAX = 999
 H.PVP_RANK_FACTION = 2800
+H.PVP_HK_MILESTONES = { 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000 }
 
 local function Store(key)
   local t = H.cdb[key]
@@ -77,6 +78,27 @@ local function CheckPvpRank()
   if had ~= nil then Report("pvp", { pk = "rank", pr = number, name = name }, true) end
 end
 
+local function CrossedMilestone(had, now)
+  local reached
+  for _, m in ipairs(H.PVP_HK_MILESTONES) do
+    if m > had and m <= now then reached = m end
+  end
+  return reached
+end
+
+local function CheckPvpKills()
+  local fn = rawget(_G, "GetPVPLifetimeStats")
+  local hk = type(fn) == "function" and Plain(SafeCall(fn), "number")
+  if not hk then return end
+  hk = math.floor(hk)
+  local had = H.cdb.pvpHK
+  if had == nil then H.cdb.pvpHK = hk return end
+  if hk <= had then return end
+  local m = CrossedMilestone(had, hk)
+  H.cdb.pvpHK = hk
+  if m then Report("pvp", { pk = "hk", pr = m }, true) end
+end
+
 local mountRecordMadeNow = false
 
 function H:SeedMilestones()
@@ -86,6 +108,7 @@ function H:SeedMilestones()
   end
   if type(self.cdb.reps) ~= "table" then self.cdb.reps = CurrentStandings() end
   CheckPvpRank()
+  CheckPvpKills()
 end
 
 function H:EndMountSeeding()
@@ -220,8 +243,10 @@ local HANDLERS = {
   CHAT_MSG_SKILL = OnSkill,
   PLAYER_PVP_RANK_CHANGED = CheckPvpRank,
   MAJOR_FACTION_RENOWN_LEVEL_CHANGED = CheckPvpRank,
+  PLAYER_PVP_KILLS_CHANGED = CheckPvpKills,
+  CHAT_MSG_COMBAT_HONOR_GAIN = CheckPvpKills,
 }
-local NOISY = { UNIT_AURA = true, CHAT_MSG_SYSTEM = true }
+local NOISY = { UNIT_AURA = true, CHAT_MSG_SYSTEM = true, CHAT_MSG_COMBAT_HONOR_GAIN = true }
 
 for event, handle in pairs(HANDLERS) do
   H:RegisterEvent(event, function(_, ...)

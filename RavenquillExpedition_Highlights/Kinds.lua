@@ -164,9 +164,10 @@ H.KINDS = {
     format = function(_, e) return L.SKILL:format(Gold(NonEmpty(ns.News.LocalName(e.skill, L.LOCALE), "?")), e.rank or 0) end,
   },
   pvp = {
-    code = "p", chat = true, icon = "INV_BannerPVP_02", hidden = function(e) return e.pk ~= "rank" end,
+    code = "p", chat = true, icon = "INV_BannerPVP_02", hidden = function(e) return e.pk ~= "rank" and e.pk ~= "hk" end,
     format = function(_, e)
       if e.pk == "rank" then return L.PVP_RANK:format(e.pr or 0, NonEmpty(e.name, "?")) end
+      if e.pk == "hk" then return L.PVP_HK:format(e.pr or 0) end
       return L.PVP_WIN:format(Gold(NonEmpty(ns.News.LocalName(e.name, L.LOCALE), "?")))
     end,
   },

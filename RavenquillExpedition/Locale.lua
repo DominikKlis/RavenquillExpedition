@@ -16,7 +16,7 @@ end
 
 GS.OverviewL = GS.NewLocale({
   enUS = {
-    TITLE = "Ravenquill Expedition", CRAFT_TITLE = "Guild Workshop",
+    TITLE = "Ravenquill Expedition", CRAFT_TITLE = "Guild Workshop", HONOR_TITLE = "Hall of Honor",
     OPEN = "Open", OPEN_WINDOW = "Open %s", BACK = "« Back", OVERVIEW = "Overview", SETTINGS = "Settings",
     ENABLE_HINT = "Disabled – enable it in the AddOns list at character select.",
     MISSING = "Not installed.", DISABLED = "Disabled", NOT_INSTALLED = "Not installed",
@@ -53,7 +53,7 @@ GS.OverviewL = GS.NewLocale({
     MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" },
   },
   deDE = {
-    CRAFT_TITLE = "Gildenwerkstatt",
+    CRAFT_TITLE = "Gildenwerkstatt", HONOR_TITLE = "Ehrenhalle",
     OPEN = "Öffnen", OPEN_WINDOW = "%s öffnen", BACK = "« Zurück", OVERVIEW = "Übersicht", SETTINGS = "Einstellungen",
     ENABLE_HINT = "Deaktiviert – in der AddOn-Liste bei der Charakterauswahl einschalten.",
     MISSING = "Nicht installiert.", DISABLED = "Deaktiviert", NOT_INSTALLED = "Nicht installiert",

@@ -1276,4 +1276,27 @@ do
   check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
 end
 
+section("PvP honorable kill milestones: seeded on login, fired when crossing a milestone, synced and formatted")
+do
+  local w = World()
+  local ole = w.join("Ole Fichtental")
+  local lyra = w.join("Lyra Distelbach")
+  local hkCount = 48
+  ole.env.GetPVPLifetimeStats = function() return hkCount, 0, 0 end
+  w.start()
+  check(Count(ole.H:Log(), OfKind("pvp")) == 0 and ole.H.cdb.pvpHK == 48,
+    "existing HK count is seeded on login without firing retroactively")
+  hkCount = 49
+  ole.fire("PLAYER_PVP_KILLS_CHANGED")
+  check(Count(ole.H:Log(), OfKind("pvp")) == 0, "49 HKs crosses no milestone")
+  hkCount = 50
+  ole.fire("PLAYER_PVP_KILLS_CHANGED")
+  w.settle(30)
+  check(Count(ole.H:Log(), OfKind("pvp")) == 1 and Count(lyra.H:Log(), OfKind("pvp")) == 1,
+    "crossing 50 HKs logs a PvP highlight and syncs to the guild")
+  local line = lyra.H:Format(lyra.H:ShownLog()[1])
+  check(line:find("50 ehrenhafte Siege", 1, true) ~= nil, "formatted cleanly in Chronicle: " .. line)
+  check(Errors(w) == 0, "no Lua errors (" .. tostring(select(2, Errors(w))) .. ")")
+end
+
 Kit.finish()

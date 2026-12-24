@@ -6,7 +6,7 @@ ignore = { "212", "542", "211/ADDON", "211/ns" }
 
 globals = {
   "RQDevInbox", "RavenquillExpedition", "RavenquillExpeditionWorkshopDB", "RavenquillExpeditionDB",
-  "RavenquillExpeditionBankDB", "RavenquillExpeditionDevDB", "RavenquillExpeditionHighlightsCharDB", "RavenquillExpeditionHighlightsDB", "RavenquillExpeditionRabenfutterDB", "StaticPopupDialogs",
+  "RavenquillExpeditionBankDB", "RavenquillExpeditionDevDB", "RavenquillExpeditionHighlightsCharDB", "RavenquillExpeditionHighlightsDB", "RavenquillExpeditionHonorCharDB", "RavenquillExpeditionHonorDB", "RavenquillExpeditionRabenfutterDB", "StaticPopupDialogs",
   "RavenquillExpeditionMap", "RavenquillExpeditionMapDB", "RavenquillExpedition_Workshop_OnCompartmentClick",
   "RavenquillExpedition_OnCompartmentClick", "SLASH_RAVENQUILL1", "SLASH_RAVENQUILL2", "SlashCmdList",
 }
@@ -14,7 +14,7 @@ globals = {
 read_globals = {
   "Ambiguate", "AutoLootMailItem", "BACKSLOT", "BANK_CONTAINER", "ButtonFrameTemplate_HideButtonBar",
   "ButtonFrameTemplate_HidePortrait", "CHESTSLOT", "CLASS_ICON_TCOORDS", "CUSTOM_CLASS_COLORS", "C_AddOns",
-  "C_CVar", "C_ChatInfo", "C_ClassTalents", "C_Container", "C_GuildInfo", "C_Item", "C_Map", "C_PartyInfo", "C_QuestLog",
+  "C_CVar", "C_ChatInfo", "C_ClassTalents", "C_Container", "C_DateAndTime", "C_GuildInfo", "C_Item", "C_Map", "C_PartyInfo", "C_QuestLog",
   "C_Reputation", "C_Spell", "C_SpellBook", "C_SuperTrack", "C_Texture", "C_Timer", "C_TooltipInfo",
   "C_TradeSkillUI", "C_Traits", "C_UnitAuras", "C_XMLUtil", "CanInspect", "ChatEdit_GetActiveWindow", "ChatFontNormal",
   "ChatFrameUtil", "ChatFrame_OpenChat", "ChatFrame_SendTell", "CheckInteractDistance", "ClearSendMail", "Constants", "CreateColor", "CreateFrame",
@@ -25,7 +25,7 @@ read_globals = {
   "GetInventoryItemLink", "GetInventorySlotInfo", "GetItemCount", "GetItemInfo", "GetItemInfoInstant",
   "GetItemStats", "GetLocale", "GetMaxPlayerLevel", "GetMoneyString", "GetNormalizedRealmName",
   "GetNumGroupMembers", "GetNumGuildMembers", "GetNumQuestLogEntries", "GetNumSubgroupMembers",
-  "GetNumTradeSkills", "GetProfessionInfo", "GetProfessions", "GetQuestLogTitle", "GetQuestTagInfo",
+  "GetNumTradeSkills", "GetPVPLifetimeStats", "GetPVPSessionStats", "GetPVPYesterdayStats", "GetProfessionInfo", "GetProfessions", "GetQuestLogTitle", "GetQuestTagInfo",
   "GetRealZoneText", "GetPhysicalScreenSize", "GetScreenHeight", "GetSendMailCOD", "GetSendMailMoney", "Screenshot", "GetRealmName", "GetServerTime", "GetSpellInfo", "GetTime", "debugprofilestop", "GetTradeSkillItemLink",
   "GetTradeSkillLine", "GetTradeSkillRecipeLink", "GuildRoster", "HANDSSLOT", "HBD_PINS_WORLDMAP_SHOW_WORLD",
   "HEADSLOT", "HandleModifiedItemClick", "ITEM_CLASSES_ALLOWED", "ITEM_QUALITY_COLORS", "ITEM_REQ_SKILL",
