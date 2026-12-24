@@ -160,11 +160,6 @@ local function Say(text)
   P:Print(text)
 end
 
-local function HighlightsAnnouncesChat()
-  local hl = RQ.GetModule and RQ:GetModule("Highlights")
-  return hl ~= nil and type(hl.Settings) == "function" and hl:Settings().chat == true
-end
-
 local function FieldValue(e, field)
   return tonumber(e[field]) or 0
 end
@@ -195,7 +190,7 @@ end
 
 local function AnnounceRankUp(key, rec, old)
   local prev = old and (tonumber(old.rank) or 0) or 0
-  if not old or rec.rank <= prev or HighlightsAnnouncesChat() then return end
+  if not old or rec.rank <= prev then return end
   Say(L.ANN_RANK_UP:format(key, rec.rank, P.RankTitle(rec.rank)))
 end
 
