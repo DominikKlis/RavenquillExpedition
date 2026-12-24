@@ -320,11 +320,12 @@ do
     if name == "Highlights" then return { Settings = function() return { chat = true } end } end
     return origGet(self, name)
   end
-  a3.pvpRank = 6
-  a3.fire("PLAYER_PVP_RANK_CHANGED")
+  bt3.pvpRank = 6
+  bt3.fire("PLAYER_PVP_RANK_CHANGED")
+  s3:advance(10)
   a3.RQ.GetModule = origGet
-  check(CountMatch(a3, "reached PvP Rank 6") == 0,
-    "rank-up line is skipped when Highlights already announces to chat")
+  check(CountMatch(a3, "Bert Hill reached PvP Rank 6") == 1,
+    "rank-up from a guildmate without Highlights still announces even when Highlights chat is on")
 
   PB3:Option("announce").set(false)
   local beforeOff = #bt3.printed
