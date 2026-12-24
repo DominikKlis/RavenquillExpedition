@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Ravenquill Expedition: Hall of Honor
+## Notes: Guild PvP leaderboard with PvP rank, weekly honorable kills, and lifetime honorable kills.
+## Notes-deDE: Gilden-PvP-Rangliste mit PvP-Rang, ehrenhaften Siegen dieser Woche und insgesamt.
+## Author: domin
+## Version: 0.22.4-beta
+## Dependencies: RavenquillExpedition
+## SavedVariables: RavenquillExpeditionHonorDB
+## SavedVariablesPerCharacter: RavenquillExpeditionHonorCharDB
+## IconTexture: Interface\Icons\INV_BannerPVP_02
+
+Locale.lua
+Honor.lua
+Page.lua

@@ -422,8 +422,14 @@ end
 
 local function Standing(st) return Plain(_G["FACTION_STANDING_LABEL" .. tostring(st)], "string") end
 
+local function PvpWeek()
+  local honor = GS.GetModule and GS:GetModule("Honor")
+  if honor and type(honor.WeekSummary) == "function" then return GS:Call(honor.WeekSummary, honor) end
+end
+
 function H:NewsContext()
-  return { maxLevel = Plain(SafeCall(GetMaxPlayerLevel), "number"), time = Clock, item = ItemFacts, standing = Standing }
+  return { maxLevel = Plain(SafeCall(GetMaxPlayerLevel), "number"), time = Clock, item = ItemFacts, standing = Standing,
+    pvpWeek = PvpWeek() }
 end
 
 function H:Issues() return News.Days(self:ShownLog(), DayOf) end

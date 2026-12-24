@@ -180,7 +180,7 @@ local KNOWN = {
   raid = OUTING, boss = OUTING, run = "inst lastboss n nf first lo hi", visit = "inst lastboss n lo hi", epic = ITEM, gear = ITEM,
   levelmax = LEVEL, level = LEVEL,
   mount = "mount epic plain", quest = "quest quests rest n lastquest legend", rep = "fac standing exalted", skill = "skill rank top",
-  pvp = "bg prank", duel = "foe", group = "inst firsts allnew", clear = "inst grp", ready = "raid", first = "lvl boss inst grp",
+  pvp = "bg prank rankname hk", duel = "foe", group = "inst firsts allnew", clear = "inst grp", ready = "raid", first = "lvl boss inst grp",
 }
 local REQUIRED_SLOTS = { "kicker", "head", "dek", "body", "caption", "brief" }
 
@@ -430,6 +430,22 @@ do
   local log = reader.H:Format(E("skill", "Ole Fichtental", At(20, 3, 11), { skill = "Leatherworking", rank = 150 }))
   check(log:find("Lederverarbeitung", 1, true) and not log:find("Leatherworking", 1, true),
     "the chronicle prints the reader's profession name too (" .. log .. ")")
+end
+
+Kit.section("PvP rank and honorable kill milestone stories in both languages")
+do
+  for _, L in ipairs({ DE, EN }) do
+    local hk = News.Groups({ E("pvp", "Bodo Kesselring", At(20, 14), { pk = "hk", pr = 100 }) }, Ctx())[1]
+    local hkStory, hkBrief = News.Story(hk, L, Ctx()), News.Brief(hk, L, Ctx())
+    local hkAll = table.concat({ hkStory.head, hkStory.dek or "", hkStory.body[1] or "", hkBrief.text }, " ")
+    check(hkAll:find("100", 1, true) ~= nil and not hkAll:find("[{}]"),
+      L.LOCALE .. ": HK milestone story and brief mention 100 (" .. hkBrief.text .. ")")
+    local rank = News.Groups({ E("pvp", "Mira Sturmfeder", At(20, 15), { pk = "rank", pr = 4, name = "Corporal" }) }, Ctx())[1]
+    local rStory, rBrief = News.Story(rank, L, Ctx()), News.Brief(rank, L, Ctx())
+    local rAll = table.concat({ rStory.head, rStory.dek or "", rStory.body[1] or "", rBrief.text }, " ")
+    check(rAll:find("4", 1, true) ~= nil and not rAll:find("[{}]"),
+      L.LOCALE .. ": PvP rank story and brief mention rank 4 (" .. rBrief.text .. ")")
+  end
 end
 
 local function Click(button) button:GetScript("OnClick")(button) end

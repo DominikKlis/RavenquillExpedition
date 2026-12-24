@@ -11,7 +11,7 @@ News.PAPER_HEX = { [2] = "1f6b12", [3] = "0b5cad", [4] = "7b2cbf", [5] = "b35900
 News.SUBJECT, News.PERSONAL = { name = true, names = true }, { clvl = true, lo = true, hi = true }
 News.KEY = { raid = "n boss lastboss night", boss = "n boss lastboss night", run = "n nf first lastboss night", visit = "n lastboss night",
   epic = "il item night", gear = "il item gain night", quest = "n rest night", rep = "standing night", skill = "rank night",
-  level = "left night", levelmax = "people night", mount = "night", pvp = "night", duel = "night", group = "inst firsts allnew night",
+  level = "left night", levelmax = "people night", mount = "night", pvp = "prank rankname hk bg night", duel = "night", group = "inst firsts allnew night",
   clear = "inst grp night", ready = "raid night", first = "lvl boss night" }
 News.FACT_OF = { thingnom = "thing", quests = "quest rest", lastquest = "quest", before = "boss middle prev",
   middle = "middle prev", timeline = "boss start middle prev", lead = "order time", leadtime = "order time",
@@ -488,7 +488,14 @@ end
 
 local function Pvp(v, g, _, T)
   local e = g.first
-  if e.pk == "rank" then v.prank = e.pr else v.bg = News.LocalName(e.name, T.LOCALE) end
+  if e.pk == "rank" then
+    v.prank = e.pr
+    if e.name and e.name ~= "" then v.rankname = e.name end
+  elseif e.pk == "hk" then
+    v.hk = e.pr
+  else
+    v.bg = News.LocalName(e.name, T.LOCALE)
+  end
 end
 
 local function GroupVars(v, g, _, T)

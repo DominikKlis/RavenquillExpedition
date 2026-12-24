@@ -562,4 +562,34 @@ do
   check(#c.errors == 0, "no Lua errors (" .. tostring(c.errors[1]) .. ")")
 end
 
+Kit.section("PvP activity in the weekly review: HK count and Blade of the week")
+do
+  local pvpCtx = Ctx()
+  pvpCtx.pvpWeek = { day = "2026-11-22", totalHK = 42, byPlayer = { ["Rika Steinbeck"] = { hk = 27 }, ["Ole Fichtental"] = { hk = 15 } } }
+  local week = News.Week({ E("mount", "Hanne Moosgrund", At(22, 12), { lvl = 40 }) }, DE, pvpCtx)
+  check(Counts(week) == "42 ehrenhafte Siege" and Honors(week) == "Klinge der Woche · Rika Steinbeck · 27 ehrenhafte Siege diese Woche",
+    "German PvP weekly review: " .. Counts(week) .. " | " .. Honors(week))
+  local en = News.Week({ E("mount", "Hanne Moosgrund", At(22, 12), { lvl = 40 }) }, EN, pvpCtx)
+  check(Counts(en) == "42 honorable kills" and Honors(en) == "Blade of the week · Rika Steinbeck · 27 honorable kills this week",
+    "English PvP weekly review: " .. Counts(en) .. " | " .. Honors(en))
+  local rankWeek = News.Week({ E("level", "Ole Fichtental", At(20, 12), { lvl = 40 }),
+    E("level", "Ole Fichtental", At(21, 12), { lvl = 41 }),
+    E("pvp", "Mira Sturmfeder", At(22, 10), { pk = "rank", pr = 5, name = "Sergeant Major" }) }, DE, Ctx())
+  check(Honors(rankWeek):find("Klinge der Woche · Mira Sturmfeder · PvP-Rang 5", 1, true) ~= nil,
+    "PvP rank-up grants Blade of the week when no HK summary exists: " .. Honors(rankWeek))
+  local duelWeek = News.Week({ E("level", "Ole Fichtental", At(20, 12), { lvl = 40 }),
+    E("level", "Ole Fichtental", At(21, 12), { lvl = 41 }),
+    E("duel", "Bodo Kesselring", At(22, 9), { foe = "Ole Fichtental" }),
+    E("duel", "Bodo Kesselring", At(22, 10), { foe = "Ole Fichtental" }) }, EN, Ctx())
+  check(Honors(duelWeek):find("Blade of the week · Bodo Kesselring · two duels won", 1, true) ~= nil,
+    "duels grant Blade of the week when no HKs or rank-ups exist: " .. Honors(duelWeek))
+  local days = News.Days({ E("level", "Ole Fichtental", At(15, 10), { lvl = 30 }),
+    E("level", "Ole Fichtental", At(22, 10), { lvl = 31 }) }, News.DayOf)
+  local prevEd = News.Edition(days, 1, DE, pvpCtx)
+  local currEd = News.Edition(days, 2, DE, pvpCtx)
+  check(Counts(currEd.week):find("42 ehrenhafte Siege", 1, true) ~= nil
+    and not Counts(prevEd.week or { counts = {} }):find("ehrenhafte Siege", 1, true),
+    "pvpWeek applies only to the Sunday edition whose week contains pvpWeek.day")
+end
+
 Kit.finish()

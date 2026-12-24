@@ -36,7 +36,7 @@ local KIND_FIELDS = {
   m = Fields({ { "epic", "flag" } }),
   f = Fields({ { "st", "int", 1, 8 }, { "fac", "text", 48 } }),
   s = Fields({ { "rank", "int", 1, 999 }, { "skill", "text", 48 } }),
-  p = Fields({ { "pk", "enum", { "rank", "win" } }, { "pr", "int", 0, 30, opt = true }, { "name", "text", 48 } }),
+  p = Fields({ { "pk", "enum", { "rank", "win", "hk" } }, { "pr", "int", 0, 1000000, opt = true }, { "name", "text", 48 } }),
   u = Fields({ { "foe", "key" }, { "w", "int", 0, 999, opt = true }, { "l", "int", 0, 999, opt = true } }),
   a = Fields({ { "raid", "enum", H.RAID_KEYS } }),
   o = Fields({ { "inst", "text", 48 }, { "with", "text", H.GROUP_NAMES_MAX } }),
